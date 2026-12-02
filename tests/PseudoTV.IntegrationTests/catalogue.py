@@ -144,6 +144,9 @@ with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler,
         upgraded["Channels"][0]["Name"] = "Rollback candidate marker"
         if "Watermark" in upgraded["Channels"][0]:
             upgraded["Channels"][0]["Watermark"]["Enabled"] = True
+        if tuple(map(int, versions[-1].split("."))) >= (0, 2, 0, 5):
+            upgraded["Channels"][0]["Subtitles"] = {"Mode": "Preferred", "Language": "en"}
+            upgraded["Channels"][0]["GraphicWatermark"] = {"Enabled": True, "UseChannelArtwork": True}
         saved = api("PseudoTV/Configuration", "PUT", upgraded)
         assert saved["Revision"] > state["Revision"]
         assert normalized(saved["Channels"][0]) == normalized(upgraded["Channels"][0])

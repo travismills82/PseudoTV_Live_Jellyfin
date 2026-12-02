@@ -63,6 +63,13 @@ try
     var segmentCaptions = LiveSubtitleCues.Read(caption).ForSegment(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(2));
     using var subtitleFiles = new LiveSubtitleFiles(fixture.FullName);
     using var rendered = subtitleFiles.Create(segmentCaptions!) ?? throw new InvalidOperationException("Caption fixture was refused.");
+    var overlapped = graphic with { Settings = graphic.Settings with { SizePercent = 40 } };
+    var overlayArguments = FfmpegArguments.Segment(ffmpeg, null, profile, mode, device,
+        TimeSpan.Zero, sampleDuration, TimeSpan.Zero, station, overlapped, rendered).ArgumentList;
+    var overlayGraph = overlayArguments[overlayArguments.IndexOf("-filter_complex") + 1];
+    Check(overlayGraph.IndexOf("overlay=", StringComparison.Ordinal) < overlayGraph.IndexOf("subtitles=", StringComparison.Ordinal)
+        && overlayGraph.IndexOf("subtitles=", StringComparison.Ordinal) < overlayGraph.LastIndexOf("format=", StringComparison.Ordinal),
+        "captions render above graphics before output pixel conversion and hardware upload");
     var continuity = new MpegTsContinuity();
     var position = TimeSpan.FromSeconds(1);
     var stopwatch = Stopwatch.StartNew();

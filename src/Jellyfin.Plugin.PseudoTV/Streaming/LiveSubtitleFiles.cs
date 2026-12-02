@@ -85,13 +85,10 @@ internal sealed class LiveSubtitleFiles : IDisposable
         var owner = new FileStream(ownership, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         try
         {
-            var cutoff = DateTime.UtcNow.AddDays(-2);
+            // With exclusive ownership, recognized render files belong to a stopped instance.
             foreach (var path in RecognizedFiles(directory))
             {
-                if (File.GetLastWriteTimeUtc(path) < cutoff)
-                {
-                    Delete(path);
-                }
+                Delete(path);
             }
 
             return new CacheDirectory(directory, owner);

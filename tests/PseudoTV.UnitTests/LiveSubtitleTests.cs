@@ -37,6 +37,30 @@ public sealed class LiveSubtitleTests
     }
 
     [Fact]
+    public void ReclaimsRecentRenderOrphansAfterAnInterruptedServer()
+    {
+        var directory = Directory.CreateTempSubdirectory("pseudotv-caption-orphans-");
+        try
+        {
+            var cache = directory.CreateSubdirectory("pseudotv-subtitles-v1");
+            var orphan = Path.Combine(cache.FullName, $"caption-{Guid.NewGuid():N}.srt");
+            var unrelated = Path.Combine(cache.FullName, "notes.srt");
+            File.WriteAllText(orphan, "interrupted result");
+            File.WriteAllText(unrelated, "keep");
+            using var files = new LiveSubtitleFiles(directory.FullName);
+            using var current = files.Create("new caption");
+            Assert.NotNull(current);
+            Assert.False(File.Exists(orphan));
+            Assert.True(File.Exists(current.Path));
+            Assert.Equal("keep", File.ReadAllText(unrelated));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void RejectsNewRenderFilesWhileTheBoundedCacheContainsActiveReaders()
     {
         var directory = Directory.CreateTempSubdirectory("pseudotv-caption-test-");

@@ -58,10 +58,11 @@ internal static class FfmpegArguments
         filters.Add("setsar=1");
         filters.Add("setpts=PTS-STARTPTS");
         filters.Add($"fps={rate}");
+        string? subtitleFilter = null;
         if (subtitles is not null)
         {
             info.WorkingDirectory = subtitles.Directory;
-            filters.Add($"subtitles=filename={subtitles.Name}:force_style='FontSize=22,Outline=2'");
+            subtitleFilter = $"subtitles=filename={subtitles.Name}:force_style='FontSize=22,Outline=2'";
         }
 
         if (channel?.Watermark is { Enabled: true } watermark)
@@ -73,6 +74,11 @@ internal static class FfmpegArguments
         var audio = input is { HasAudio: true } ? "0:a:0" : input is { HasVideo: false } ? "2:a:0" : "1:a:0";
         if (graphic is null)
         {
+            if (subtitleFilter is not null)
+            {
+                filters.Add(subtitleFilter);
+            }
+
             AddHardwareFilters(filters, acceleration);
             Add(info, "-map", video, "-map", audio, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
                 "-vf", string.Join(',', filters));
@@ -84,7 +90,7 @@ internal static class FfmpegArguments
                 "-protocol_whitelist", "pipe", "-i", "pipe:0");
             var extraInput = 1 + (input is { HasVideo: false } ? 1 : 0) + (input is not { HasAudio: true } ? 1 : 0);
             Add(info, "-filter_complex_threads", "2", "-filter_complex",
-                GraphicFilter(filters, video, extraInput, graphic.Settings, profile, acceleration),
+                GraphicFilter(filters, video, extraInput, graphic.Settings, profile, acceleration, subtitleFilter),
                 "-map", "[station_video]", "-map", audio, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1");
         }
 
@@ -197,7 +203,7 @@ internal static class FfmpegArguments
     }
 
     private static string GraphicFilter(List<string> filters, string video, int graphicIndex, GraphicWatermark settings,
-        NativeTvOptions profile, HardwareAcceleration acceleration)
+        NativeTvOptions profile, HardwareAcceleration acceleration, string? subtitleFilter)
     {
         var marginX = profile.Width * settings.HorizontalMarginPercent / 100;
         var marginY = profile.Height * settings.VerticalMarginPercent / 100;
@@ -209,6 +215,11 @@ internal static class FfmpegArguments
         var y = center ? "(H-h)/2" : settings.Position is GraphicWatermarkPosition.BottomLeft or GraphicWatermarkPosition.BottomRight
             ? FormattableString.Invariant($"H-h-{marginY}") : marginY.ToString(CultureInfo.InvariantCulture);
         var output = new List<string>();
+        if (subtitleFilter is not null)
+        {
+            output.Add(subtitleFilter);
+        }
+
         AddHardwareFilters(output, acceleration);
         return FormattableString.Invariant(
             $"[{video}]{string.Join(',', filters)}[station_base];[{graphicIndex}:v:0]scale={maximumWidth}:{maximumHeight}:force_original_aspect_ratio=decrease,setsar=1,format=rgba,colorchannelmixer=aa={settings.OpacityPercent / 100d:0.00}[station_logo];[station_base][station_logo]overlay=x={x}:y={y}:format=yuv420:eof_action=repeat,{string.Join(',', output)}[station_video]");

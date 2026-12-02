@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.6 development
+
+- Keep live captions visible above station graphics and reclaim abandoned subtitle render files on restart.
+- Associate the subtitle control with its accessible label in the embedded channel editor.
+
 ## 0.2.0.5 development
 
 - Add opt-in live text captions with channel or viewer language selection and scheduled cue timing.
