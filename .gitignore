@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/TestResults/
+.artifacts/
+.test-server/
+.sdk/
+*.log
+*.user
+.env
+.env.*
+*.key
+*.pfx
+*.db
+*.db-shm
+*.db-wal
+*.ts
+*.m3u8
