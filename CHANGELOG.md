@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0.4 development
+
+- Added a configurable per-channel number watermark, disabled by default.
+- Added upstream output rules for export group exclusions, playlist numbering and channel labels.
+- Added native MPEG-TS recording format negotiation for compatible clients.
+- Added decoded mid-roll qualification and expanded catalogue rollback coverage.
+
 ## 0.2.0.3 development
 
 - Added migration and scheduling support for the upstream Series Marathon and Recent First rules.

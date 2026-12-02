@@ -61,9 +61,15 @@ def restart():
         subprocess.run([str(project / "scripts" / script)], check=True)
 
 
+# Jellyfin loads the new watermark setting as disabled for pre-0.2.0.4
+# channel records. The old server cannot represent that same default.
+default_watermark = {"Enabled": False, "Position": "TopRight", "OpacityPercent": 70, "SizePercent": 10}
+
+
 def normalized(value):
     if isinstance(value, dict):
-        return {key: normalized(item) for key, item in value.items() if item is not None}
+        return {key: normalized(item) for key, item in value.items()
+                if item is not None and (key != "Watermark" or item != default_watermark)}
     if isinstance(value, list):
         return [normalized(item) for item in value]
     return value
@@ -136,9 +142,11 @@ with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler,
         # Persist a candidate-only edit before restoring the earlier configuration.
         upgraded = api("PseudoTV/Configuration")
         upgraded["Channels"][0]["Name"] = "Rollback candidate marker"
+        if "Watermark" in upgraded["Channels"][0]:
+            upgraded["Channels"][0]["Watermark"]["Enabled"] = True
         saved = api("PseudoTV/Configuration", "PUT", upgraded)
         assert saved["Revision"] > state["Revision"]
-        assert saved["Channels"][0]["Name"] == upgraded["Channels"][0]["Name"]
+        assert normalized(saved["Channels"][0]) == normalized(upgraded["Channels"][0])
         remove_plugin()
         print("PASS Isolated catalogue removal. Jellyfin started and retained plugin data.", flush=True)
 
