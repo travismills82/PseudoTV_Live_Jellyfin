@@ -10,6 +10,14 @@ Jellyfin artwork item. Use the artwork section to choose a permitted item
 or leave it unset for a generated station logo. The native guide applies its
 sharing policy.
 
+To show a channel-number badge during playback, enable **Show channel number
+on video** in Channel artwork. Choose one of four corners, an opacity from
+10% to 100%, and an approximate badge height from 5% to 20% of the frame.
+The option is off by default. When enabled, it defaults to the top right
+at 70% opacity and 10% size. New programme or filler segments use the
+saved settings. To see the change immediately, reconnect to the channel.
+See [streaming](streaming.md#station-watermark) for the output behaviour.
+
 Each row has Edit, Duplicate, Preview and Delete actions. The channel number
 sets display order. Use the channel search and row checkboxes to enable or
 disable the selected channels. Save uses a revision check so a second

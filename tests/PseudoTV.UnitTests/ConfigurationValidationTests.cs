@@ -10,6 +10,54 @@ public sealed class ConfigurationValidationTests
     private static readonly ScheduleSettings Settings = new() { GuideDays = 1 };
 
     [Fact]
+    public void AChannelWithoutWatermarkSettingsRetainsAnOffDefault()
+    {
+        var legacy = JsonSerializer.Deserialize<ChannelDefinition>("""
+            {"Id":"6b84227e-2126-4f72-85e5-79288c47a384","Name":"Fixture","Number":8}
+            """)!;
+
+        Assert.False(legacy.Watermark.Enabled);
+        Assert.Equal(WatermarkPosition.TopRight, legacy.Watermark.Position);
+        Assert.Empty(ConfigurationValidation.Validate(legacy));
+    }
+
+    [Theory]
+    [InlineData(9, 4)]
+    [InlineData(101, 21)]
+    public void StationWatermarkValidatesBoundsAndPosition(int opacity, int size)
+    {
+        var channel = Channel() with
+        {
+            Watermark = new StationWatermark
+            {
+                Enabled = true, Position = (WatermarkPosition)99, OpacityPercent = opacity, SizePercent = size
+            }
+        };
+        var errors = ConfigurationValidation.Validate(channel);
+        Assert.Collection(errors,
+            error => Assert.Equal("Station watermark position is invalid.", error),
+            error => Assert.Contains("Station watermark opacity must be in the range", error),
+            error => Assert.Contains("Station watermark size must be in the range", error));
+        Assert.Contains("Station watermark must be an object.",
+            ConfigurationValidation.Validate(channel with { Watermark = null! }));
+    }
+
+    [Theory]
+    [InlineData(10, 5)]
+    [InlineData(100, 20)]
+    public void StationWatermarkAcceptsBoundarySettings(int opacity, int size)
+    {
+        var channel = Channel() with
+        {
+            Watermark = new StationWatermark
+            {
+                Enabled = true, Position = WatermarkPosition.BottomLeft, OpacityPercent = opacity, SizePercent = size
+            }
+        };
+        Assert.Empty(ConfigurationValidation.Validate(channel));
+    }
+
+    [Fact]
     public void SchedulerRejectsMalformedPlaybackAndUnscopedFillerRules()
     {
         var rules = JsonSerializer.Deserialize<ChannelRules>("""

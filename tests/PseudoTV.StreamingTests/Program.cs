@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
 using Jellyfin.Plugin.PseudoTV.Streaming;
+using PseudoTV.Core;
 
 var ffmpeg = Environment.GetEnvironmentVariable("PSEUDOTV_FFMPEG") ?? "/usr/lib/jellyfin-ffmpeg/ffmpeg";
 var ffprobe = Environment.GetEnvironmentVariable("PSEUDOTV_FFPROBE") ?? "/usr/lib/jellyfin-ffmpeg/ffprobe";
@@ -27,6 +28,22 @@ try
     var profile = new NativeTvOptions { Width = 640, Height = 360, VideoBitrateKbps = 1200 };
     var mode = Enum.Parse<HardwareAcceleration>(Environment.GetEnvironmentVariable("PSEUDOTV_TEST_ACCELERATION") ?? "Software", true);
     var device = Environment.GetEnvironmentVariable("PSEUDOTV_TEST_RENDER_DEVICE") ?? "/dev/dri/renderD128";
+    var station = new ChannelDefinition { Number = 8, Watermark = new StationWatermark { Enabled = true, OpacityPercent = 90 } };
+    var sampleDuration = TimeSpan.FromSeconds(1);
+    var unmarked = FfmpegArguments.Segment(ffmpeg, null, profile, mode, device, TimeSpan.Zero, sampleDuration, TimeSpan.Zero);
+    var disabled = FfmpegArguments.Segment(ffmpeg, null, profile, mode, device, TimeSpan.Zero, sampleDuration, TimeSpan.Zero,
+        station with { Watermark = station.Watermark with { Enabled = false } });
+    Check(unmarked.ArgumentList.SequenceEqual(disabled.ArgumentList), "disabled watermark preserves output arguments");
+    foreach (var hardware in new[] { HardwareAcceleration.Vaapi, HardwareAcceleration.QuickSync })
+    {
+        var hardwareArgs = FfmpegArguments.Segment(ffmpeg, null, profile, hardware, device, TimeSpan.Zero,
+            sampleDuration, TimeSpan.Zero, station).ArgumentList;
+        var graph = hardwareArgs[hardwareArgs.IndexOf("-vf") + 1];
+        Check(graph.Contains("fps=30,drawbox", StringComparison.Ordinal)
+            && graph.LastIndexOf("drawbox", StringComparison.Ordinal) < graph.IndexOf("format=nv12,hwupload", StringComparison.Ordinal),
+            $"{hardware} scales and normalizes frame rate before drawing and uploads after drawing");
+    }
+
     if (mode != HardwareAcceleration.Software)
     {
         await Execute(FfmpegArguments.Probe(ffmpeg, mode, device));
@@ -45,7 +62,8 @@ try
         async Task AppendSegment(VideoInput? input, double seekSeconds, double seconds)
         {
             var duration = TimeSpan.FromSeconds(seconds);
-            var arguments = FfmpegArguments.Segment(ffmpeg, input, profile, mode, device, TimeSpan.FromSeconds(seekSeconds), duration, position);
+            var arguments = FfmpegArguments.Segment(ffmpeg, input, profile, mode, device,
+                TimeSpan.FromSeconds(seekSeconds), duration, position, station);
             var bytes = await Execute(arguments);
             Check(bytes.Length > 0 && bytes.Length % MpegTsContinuity.PacketSize == 0, "MPEG-TS packet alignment");
             var pcr = continuity.Normalize(bytes, position);
@@ -128,6 +146,27 @@ try
     Check(fragments >= 5 && measuredDuration is > 5.8 and < 6.2, "HLS fragment timing matches the normalized programme timeline");
     await Run(ffmpeg, "-v", "error", "-xerror", "-i", reconstructed, "-f", "null", "-");
     Console.WriteLine($"PASS {mode}: {fragments} HLS fragments stream-copied and decoded across transitions ({measuredDuration:F2}s).");
+
+    foreach (var path in new[] { transport, reconstructed })
+    {
+        const int cropWidth = 12;
+        const int cropHeight = 8;
+        const int cropFrame = cropWidth * cropHeight;
+        // Read a crop from every frame so the observation does not depend on container seeking.
+        var pixels = await Run(ffmpeg, "-v", "error", "-i", path, "-vf", "crop=12:8:614:10,format=gray",
+            "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1");
+        foreach (var frame in new[] { 15, 75, 135, 165 })
+        {
+            var start = frame * cropFrame;
+            Check(pixels.Length >= start + cropFrame, $"watermark fixture frame {frame} decoded");
+            var stroke = pixels[start + cropWidth + 6];
+            var badgeBackground = pixels[start + (4 * cropWidth) + 6];
+            Check(stroke > 198 && stroke - badgeBackground > 80,
+                $"channel number appears in the top-right on {Path.GetFileName(path)} at frame {frame} ({stroke}/{badgeBackground})");
+        }
+    }
+
+    Console.WriteLine($"PASS {mode}: Station badge decoded on programme, episode, filler and slate in MPEG-TS and fMP4.");
 }
 finally
 {

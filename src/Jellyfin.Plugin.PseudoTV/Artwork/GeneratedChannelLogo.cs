@@ -10,12 +10,6 @@ internal static class GeneratedChannelLogo
 {
     private const int Width = 128;
     private const int Height = 80;
-    private static readonly byte[] Digits = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
-    private static readonly (int X, int Y, int Width, int Height)[] Strokes =
-    [
-        (1, 0, 5, 1), (6, 1, 1, 5), (6, 7, 1, 5), (1, 12, 5, 1), (0, 7, 1, 5), (0, 1, 1, 5), (1, 6, 5, 1)
-    ];
-
     internal static byte[] Draw(int number, bool colored)
     {
         var pixels = new byte[Height * ((Width * 4) + 1)];
@@ -25,24 +19,11 @@ internal static class GeneratedChannelLogo
 
         var text = number.ToString(CultureInfo.InvariantCulture);
         var scale = Math.Clamp(112 / (text.Length * 9), 1, 4);
-        var startX = (Width - ((text.Length * 9 - 2) * scale)) / 2;
-        var startY = (Height - (13 * scale)) / 2 - 2;
-        foreach (var digit in text)
+        var startX = (Width - (StationDigits.Width(text.Length) * scale)) / 2;
+        var startY = (Height - (StationDigits.Height * scale)) / 2 - 2;
+        foreach (var stroke in StationDigits.Draw(text, startX, startY, scale))
         {
-            var pattern = Digits[digit - '0'];
-            for (var i = 0; i < Strokes.Length; i++)
-            {
-                if ((pattern & (1 << i)) == 0)
-                {
-                    continue;
-                }
-
-                var stroke = Strokes[i];
-                Paint(startX + (stroke.X * scale), startY + (stroke.Y * scale),
-                    stroke.Width * scale, stroke.Height * scale, 245, 248, 255, 255);
-            }
-
-            startX += 9 * scale;
+            Paint(stroke.X, stroke.Y, stroke.Width, stroke.Height, 245, 248, 255, 255);
         }
 
         using var png = new MemoryStream();

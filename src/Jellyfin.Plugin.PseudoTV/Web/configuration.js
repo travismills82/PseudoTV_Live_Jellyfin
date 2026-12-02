@@ -1,4 +1,5 @@
 const orders = ['Sequential', 'Shuffle', 'Random', 'EpisodeOrder', 'InterleavedSeries', 'PremiereDate', 'RecentlyAdded'];
+const watermarkPositions = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'];
 const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
 const channelPageSize = 25;
@@ -173,6 +174,10 @@ export default function (view) {
         for (const name of ['Name', 'Number', 'Group', 'LogoItemId']) fields[name].value = channel[name] ?? '';
         fields.Enabled.checked = channel.Enabled;
         fields.ShowInGuide.checked = channel.ShowInGuide;
+        fields.WatermarkEnabled.checked = channel.Watermark?.Enabled ?? false;
+        fields.WatermarkPosition.value = enumValue(channel.Watermark?.Position, watermarkPositions) || 'TopRight';
+        fields.WatermarkOpacity.value = channel.Watermark?.OpacityPercent ?? 70;
+        fields.WatermarkSize.value = channel.Watermark?.SizePercent ?? 10;
         const sources = channel.Sources ?? {};
         pickedItems = new Set(sources.ItemIds ?? []);
         const selectedScopes = Object.values(scopeFields).flatMap(name => sources[name] ?? []);
@@ -346,6 +351,10 @@ export default function (view) {
             ...editing, Name: fields.Name.value.trim(), Number: Number(fields.Number.value),
             Group: fields.Group.value.trim() || undefined, LogoItemId: fields.LogoItemId.value.trim() || undefined,
             Enabled: fields.Enabled.checked, ShowInGuide: fields.ShowInGuide.checked,
+            Watermark: {
+                Enabled: fields.WatermarkEnabled.checked, Position: fields.WatermarkPosition.value,
+                OpacityPercent: Number(fields.WatermarkOpacity.value), SizePercent: Number(fields.WatermarkSize.value)
+            },
             Sources: sources, Rules: rules, Blocks: blocks
         };
     }

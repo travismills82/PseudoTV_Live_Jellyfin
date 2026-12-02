@@ -49,6 +49,13 @@
               <legend>Channel artwork</legend>
               <label>Logo source item ID <input name="LogoItemId" maxlength="36"></label>
               <p>Manage the source image in Jellyfin and enable authorized programme details to display it in Live TV.</p>
+              <p><label><input name="WatermarkEnabled" type="checkbox"> Show channel number on video</label></p>
+              <p><label>Watermark position <select name="WatermarkPosition">
+                <option value="TopLeft">Top left</option><option value="TopRight">Top right</option>
+                <option value="BottomLeft">Bottom left</option><option value="BottomRight">Bottom right</option>
+              </select></label>
+              <label>Watermark opacity (%) <input name="WatermarkOpacity" type="number" required min="10" max="100"></label>
+              <label>Watermark size (% of frame height) <input name="WatermarkSize" type="number" required min="5" max="20"></label></p>
             </fieldset>
             <fieldset>
               <legend>Channel rules</legend>

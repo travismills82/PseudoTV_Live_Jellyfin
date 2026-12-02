@@ -37,6 +37,17 @@ of audio DTS across multiple programme changes. Maximum sampled gaps were
 was 0.55 seconds. The standalone six-second normalized fixture had a 33.3 ms
 maximum video DTS gap and 40.0 ms audio DTS gap in both software and VA-API.
 
+The station watermark development change passed 74 unit tests. Software
+and Intel VA-API fixtures decoded the badge in MPEG-TS and fMP4 across four
+segments, including a filler and a generated slate. The maximum DTS gaps
+were 33.3 ms for video and 40.0 ms for audio in each encoder run. Disabled
+watermark settings produced the original FFmpeg arguments. An isolated
+native tune on port 18896 showed a blank sampled region with the setting
+off and the expected bottom-left digits after enabling it through the
+administrator configuration API. The stock Web dashboard saved and
+reopened the selected settings. The fixtures qualified the watermark
+development build. Android watermark presentation is NOT TESTED.
+
 ## Resume
 
 1. Build and start the isolated instance using [development](development.md).

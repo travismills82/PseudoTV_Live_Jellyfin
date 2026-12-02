@@ -8,11 +8,28 @@ public sealed record ChannelDefinition
     public bool Enabled { get; init; } = true;
     public string? Group { get; init; }
     public Guid? LogoItemId { get; init; }
+    public StationWatermark Watermark { get; init; } = new();
     public bool ShowInGuide { get; init; } = true;
     public string? AutoKey { get; init; }
     public MediaFilter Sources { get; init; } = new();
     public ChannelRules Rules { get; init; } = new();
     public ScheduleBlock[] Blocks { get; init; } = [];
+}
+
+public enum WatermarkPosition
+{
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight
+}
+
+public sealed record StationWatermark
+{
+    public bool Enabled { get; init; }
+    public WatermarkPosition Position { get; init; } = WatermarkPosition.TopRight;
+    public int OpacityPercent { get; init; } = 70;
+    public int SizePercent { get; init; } = 10;
 }
 
 public enum PlaybackOrder

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
+using Jellyfin.Plugin.PseudoTV.Artwork;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
+using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Streaming;
 
@@ -10,7 +12,7 @@ internal static class FfmpegArguments
 {
     internal static ProcessStartInfo Segment(
         string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration,
-        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset)
+        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition? channel = null)
     {
         var info = Common(ffmpeg);
         var size = FormattableString.Invariant($"{profile.Width}x{profile.Height}");
@@ -49,6 +51,11 @@ internal static class FfmpegArguments
         filters.Add("setsar=1");
         filters.Add("setpts=PTS-STARTPTS");
         filters.Add($"fps={rate}");
+        if (channel?.Watermark is { Enabled: true } watermark)
+        {
+            AddWatermarkFilters(filters, channel.Number, watermark, profile.Width, profile.Height);
+        }
+
         AddHardwareFilters(filters, acceleration);
         var video = input is { HasVideo: false } ? "1:v:0" : "0:v:0";
         var audio = input is { HasAudio: true } ? "0:a:0" : input is { HasVideo: false } ? "2:a:0" : "1:a:0";
@@ -114,6 +121,32 @@ internal static class FfmpegArguments
                 Add(info, "-init_hw_device", $"vaapi=va:{renderDevice}", "-init_hw_device", "qsv=pseudotv@va",
                     "-filter_hw_device", "pseudotv");
                 break;
+        }
+    }
+
+    private static void AddWatermarkFilters(List<string> filters, int channelNumber, StationWatermark watermark,
+        int width, int height)
+    {
+        const int padding = 2;
+        const int badgeHeight = StationDigits.Height + (2 * padding);
+        var digits = channelNumber.ToString(CultureInfo.InvariantCulture);
+        var badgeWidth = StationDigits.Width(digits.Length) + (2 * padding);
+        var margin = Math.Max(4, Math.Min(width, height) / 50);
+        var desiredHeight = height * watermark.SizePercent / 100;
+        var scale = Math.Clamp((desiredHeight + (badgeHeight / 2)) / badgeHeight, 1, (width - (2 * margin)) / badgeWidth);
+        var x = watermark.Position is WatermarkPosition.TopRight or WatermarkPosition.BottomRight
+            ? width - (badgeWidth * scale) - margin
+            : margin;
+        var y = watermark.Position is WatermarkPosition.BottomLeft or WatermarkPosition.BottomRight
+            ? height - (badgeHeight * scale) - margin
+            : margin;
+        var opacity = watermark.OpacityPercent / 100d;
+        filters.Add(FormattableString.Invariant(
+            $"drawbox=x={x}:y={y}:w={badgeWidth * scale}:h={badgeHeight * scale}:color=black@{opacity * 0.6:0.00}:t=fill"));
+        foreach (var stroke in StationDigits.Draw(digits, x + (padding * scale), y + (padding * scale), scale))
+        {
+            filters.Add(FormattableString.Invariant(
+                $"drawbox=x={stroke.X}:y={stroke.Y}:w={stroke.Width}:h={stroke.Height}:color=white@{opacity:0.00}:t=fill"));
         }
     }
 

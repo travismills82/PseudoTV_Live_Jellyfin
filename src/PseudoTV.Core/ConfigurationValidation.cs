@@ -26,6 +26,21 @@ public static class ConfigurationValidation
             errors.Add("Logo item ID is invalid.");
         }
 
+        if (channel.Watermark is { } watermark)
+        {
+            if (!Enum.IsDefined(watermark.Position))
+            {
+                errors.Add("Station watermark position is invalid.");
+            }
+
+            Range(errors, watermark.OpacityPercent, 10, 100, "Station watermark opacity");
+            Range(errors, watermark.SizePercent, 5, 20, "Station watermark size");
+        }
+        else
+        {
+            errors.Add("Station watermark must be an object.");
+        }
+
         Filter(errors, channel.Sources, "Channel sources");
         Rules(errors, channel.Rules, "Channel rules");
         if (channel.Blocks is null || channel.Blocks.Length > 64)

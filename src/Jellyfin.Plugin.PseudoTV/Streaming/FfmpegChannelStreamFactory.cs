@@ -14,6 +14,7 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.MediaInfo;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Streaming;
 
@@ -179,7 +180,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (_broadcast.GetChannel(channelId) is null || !_access.IsSessionAllowed(viewerId))
+            if (_broadcast.GetChannel(channelId) is not { } channel || !_access.IsSessionAllowed(viewerId))
             {
                 onAccessRevoked();
                 return;
@@ -211,7 +212,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 sourceTime?.Invoke(sourceId.Value, (transportOffset + duration).TotalSeconds);
             }
 
-            var result = await RunAuthorized(input, sourceId, acceleration, seek, duration, transportOffset)
+            var result = await RunAuthorized(channel, input, sourceId, acceleration, seek, duration, transportOffset)
                 .ConfigureAwait(false);
 
             if (!result.Passed && acceleration != HardwareAcceleration.Software)
@@ -223,7 +224,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 var remaining = duration - rendered;
                 if (remaining >= frame)
                 {
-                    var backup = await RunAuthorized(input, sourceId, acceleration, seek + rendered,
+                    var backup = await RunAuthorized(channel, input, sourceId, acceleration, seek + rendered,
                         remaining, transportOffset + rendered).ConfigureAwait(false);
                     result = new SegmentResult(backup.Passed, backup.LastPcr == TimeSpan.Zero ? result.LastPcr : backup.LastPcr);
                 }
@@ -238,7 +239,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             if (complete < duration - TimeSpan.FromMilliseconds(180))
             {
                 _logger.LogWarning("A PseudoTV programme ended early. Inserting a generated station slate.");
-                var slate = await RunAuthorized(null, null, HardwareAcceleration.Software, TimeSpan.Zero,
+                var slate = await RunAuthorized(channel, null, null, HardwareAcceleration.Software, TimeSpan.Zero,
                     duration - complete, transportOffset + complete).ConfigureAwait(false);
                 if (slate.LastPcr == TimeSpan.Zero)
                 {
@@ -250,14 +251,14 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             cursor = end;
         }
 
-        async Task<SegmentResult> RunAuthorized(VideoInput? source, Guid? mediaId, HardwareAcceleration mode,
+        async Task<SegmentResult> RunAuthorized(ChannelDefinition channel, VideoInput? source, Guid? mediaId, HardwareAcceleration mode,
             TimeSpan offset, TimeSpan length, TimeSpan timestamp)
         {
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var guard = GuardSourceAccess(mediaId, lifetime);
             try
             {
-                return await RunSegment(ffmpeg, source, profile, mode, renderDevice, offset, length, timestamp,
+                return await RunSegment(ffmpeg, source, profile, mode, renderDevice, offset, length, timestamp, channel,
                     continuity, output, lifetime.Token).ConfigureAwait(false);
             }
             finally
@@ -444,11 +445,12 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
     private async Task<SegmentResult> RunSegment(
         string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration, string renderDevice,
-        TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, MpegTsContinuity continuity,
+        TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition channel, MpegTsContinuity continuity,
         System.IO.Pipelines.PipeWriter output, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var process = StartTracked(FfmpegArguments.Segment(ffmpeg, input, profile, acceleration, renderDevice, seek, duration, transportOffset));
+        using var process = StartTracked(FfmpegArguments.Segment(ffmpeg, input, profile, acceleration, renderDevice,
+            seek, duration, transportOffset, channel));
         using var closeProcess = cancellationToken.Register(static state => Kill((Process)state!), process);
         var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
         var latestPcr = TimeSpan.Zero;
