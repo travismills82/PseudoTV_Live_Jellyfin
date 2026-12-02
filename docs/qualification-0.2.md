@@ -37,8 +37,8 @@ See [streaming](streaming.md), [artwork](artwork.md) and
 | Hosted dependencies | PASS for the locked NuGet dependency audit. No applicable advisory reported. See [automation](automation.md). |
 | Core performance | PASS for all 20 standard scenarios and the optional 250,000-item stress scenario. Native server and cache scaling beyond the controlled fixtures remain open. |
 | Production | PASS. The original Jellyfin process on port 8096 remained active. Qualification used separate loopback instances and generated media. |
-| Original MPEG-TS endurance | NOT TESTED for 24 hours. Stopped by owner request on the preserved exact 0.1.0.0 build. Current 24-hour gate deferred. |
-| 0.2.0.2 HLS endurance | NOT TESTED for 24 hours. The exact-build decoded HLS run was stopped by owner request. Current 24-hour gate deferred. |
+| Original MPEG-TS endurance | DEFERRED. Stopped by owner request on the preserved exact 0.1.0.0 build. Current 24-hour gate deferred. |
+| 0.2.0.2 HLS endurance | DEFERRED. The exact-build decoded HLS run was stopped by owner request. Current 24-hour gate deferred. |
 | Stable readiness | BLOCKED on remaining parity, DVR policy, instrumented playback, physical Android qualification and final security qualification. Stable publication and production installation require administrator approval. |
 
 The complete source-based inventory and unresolved behaviors are in

@@ -35,7 +35,7 @@ their separate partial evidence. See [endurance](endurance.md).
 | Protected DVR negotiation and authorization | PASS in the exact hosted integration. Jellyfin recorded 20.80 seconds of H.264/AAC. The Android device profile negotiated authorized static MPEG-TS ranges. Incompatible and unauthorized requests were rejected. The native suite exercised timer management, revocation before and during a recording, protected static playback, download and deletion. |
 | Upstream rules | PASS on the isolated feature branches for authenticated export group exclusions, sequential M3U numbering and channel labels, and optional generated watermarks. Native guide identity and permission boundaries remained in force. |
 | Performance | PASS for all 20 scenarios and the 250,000-item stress case. Repeated 100,000-item, 500-channel medians were 478.3 ms initial and 125.7 ms for a two-hour extension. Guide counts and byte lengths matched 0.2.0.3. The [performance report](performance-report.md) records the first-run variance and comparison. |
-| 24-hour runs | NOT TESTED. Deferred for current qualification. |
+| 24-hour endurance | DEFERRED. Both historical runs remain stopped. |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
 
 [Exact hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976750661) ·

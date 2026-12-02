@@ -30,7 +30,7 @@ The source and fixture commands are in [testing](testing.md).
 | Jellyfin Web | PASS | Real browser UI, guide and HLS playback. Fullscreen, subtitles and longer retention remain open. |
 | Physical Jellyfin Android | PASS | Jellyfin Android 2.7.3 on a physical OnePlus 7 Pro displayed native channel listings, played past a programme boundary and switched channels over USB loopback. Audio, subtitles, grid and fullscreen remain open. |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE | Android TV, Media Player, iOS, Roku, smart TVs and third-party clients. |
-| 24-hour endurance | NOT TESTED | The original run began at 13:18 CST on 2026-12-02 and was stopped by owner request. Partial evidence is preserved. The 24-hour gate is deferred for current qualification. |
+| 24-hour endurance | DEFERRED | The original run began at 13:18 CST on 2026-12-02 and was stopped by owner request. Partial evidence is preserved. The 24-hour gate is deferred for current qualification. |
 | Production isolation | PASS | Localhost-only development services. Production remained active with its original process throughout validation. |
 | Hosted GitHub workflows | NOT TESTED | Workflow YAML and pinned action refs passed local validation. No hosted run was visible for the development branch. |
 | Stable release and catalogue publication | BLOCKED | Remaining qualification work and owner approval. |

@@ -1,6 +1,6 @@
 # Endurance qualification
 
-The owner has deferred 24-hour runs for current qualification. Both historical
+**Status for current qualification — DEFERRED.** Both historical
 long runs were stopped at the owner's request. Their partial sample files
 and exact packages remain available. Both isolated servers had zero active
 readers and FFmpeg workers after cleanup. The HLS cache returned to zero.

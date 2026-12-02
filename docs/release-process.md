@@ -14,9 +14,12 @@ playback accuracy and sync, benchmark results and completed documentation.
 Run automated stock Jellyfin Web integration and qualify the exact
 candidate in the official Jellyfin Android app. Android is the only
 required physical client. Record other platforms as NOT TESTED —
-OUTSIDE REQUIRED QUALIFICATION SCOPE. The owner has deferred 24-hour
-runs for the current qualification. Record all untested, blocked and
-failed cases in [progress](progress.md).
+OUTSIDE REQUIRED QUALIFICATION SCOPE. The 24-hour endurance status is
+DEFERRED for the current qualification. Keep historical runs stopped.
+Use short targeted tests for timing, resource growth, failure recovery,
+recording and cleanup. Neither 24-hour nor 72-hour runs are required for
+the next candidate. Record all untested, blocked and failed cases in
+[progress](progress.md).
 
 ## Production preparation
 
