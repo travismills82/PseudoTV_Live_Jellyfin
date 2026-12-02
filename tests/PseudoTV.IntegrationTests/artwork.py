@@ -66,7 +66,7 @@ def get_image(path, cookie=None, token=None, expected=200):
             raise AssertionError(f"image request expected {expected}, got {error.code}") from None
 
 
-def create_user(label):
+def create_user(label, users):
     name = f"PseudoTV artwork {label} {secrets.token_hex(5)}"
     password = secrets.token_urlsafe(24)
     user = api("Users/New", "POST", {"Name": name, "Password": password})
@@ -168,97 +168,102 @@ def web_artwork(programme):
     print("PASS stock Jellyfin Web loaded native channel and programme artwork", flush=True)
 
 
-fixture = next(f for f in api("Library/VirtualFolders") if f["Name"] == FIXTURE)
-assert fixture["Locations"] == [str(root / "media")], "Require the isolated synthetic library"
-fixture_ids = [entry["Id"] for entry in api("PseudoTV/Items")["Items"] if entry["Title"].startswith("PseudoTV Fixture")]
-assert len(fixture_ids) == 3
-original = api("PseudoTV/Configuration")
-original_station = next(c for c in original["Channels"] if UUID(c["Id"]) == UUID(CHANNEL["configured"]))
-users = []
-try:
-    viewer_id, viewer = create_user("A")
-    _, other = create_user("B")
-    for identifier in fixture_ids:
-        upload(identifier, "Primary", 47, 31, (20, 80, 180, 128))
-        upload(identifier, "Backdrop", 59, 33, (90, 35, 145, 255))
-    configure(fixture_ids[0], True)
-    station, grant = channel(viewer)
-    image_path = route(station)
-    protected = get_image(image_path, cookie=grant)
-    assert dimensions(protected) == (47, 31)
-    assert get_image(image_path, token=viewer) == protected
-    indexed_logo = image_path.replace("/Primary?", "/Primary/1?")
-    get_image(indexed_logo, cookie=grant, expected=404)
-    get_image(image_path, expected=404)
-    _, unrelated_cookie = channel(other)
-    get_image(image_path, cookie=unrelated_cookie, expected=404)
-    get_image(image_path, cookie=grant, token="invalid-credential", expected=404)
-
-    query = "LiveTv/Programs?" + urlencode({
-        "channelIds": CHANNEL["native"], "limit": 12, "sortBy": "StartDate",
-        "minEndDate": datetime.now(timezone.utc).isoformat(),
-    })
-    guide, guide_cookie = native(query, viewer)
-    assert guide_cookie == grant, "Parallel guide requests must retain their artwork scope"
-    for programme in (guide["Items"][0], guide["Items"][-1]):
-        detail, detail_cookie = native("LiveTv/Programs/" + programme["Id"], viewer)
-        assert dimensions(get_image(route(detail), cookie=detail_cookie)) == (47, 31)
-        assert dimensions(get_image(route(detail, "Backdrop"), cookie=detail_cookie)) == (59, 33)
-    for detail_path in (f'Items/{programme["Id"]}', f'Users/{viewer_id}/Items/{programme["Id"]}'):
-        detail, detail_cookie = native(detail_path, viewer)
-        assert dimensions(get_image(route(detail), cookie=detail_cookie)) == (47, 31)
-
-    if os.environ.get("PSEUDOTV_TEST_ARTWORK_WEB") == "1":
-        web_artwork(guide["Items"][-1]["Id"])
-
-    upload(fixture_ids[0], "Primary", 49, 35, (180, 80, 20, 255))
-    updated, grant = channel(viewer)
-    assert route(updated) != image_path
-    assert dimensions(get_image(route(updated), cookie=grant)) == (49, 35)
-    get_image(image_path, cookie=grant, expected=404)
-
-    configure(str(uuid4()), True)
-    fallback, grant = channel(viewer)
-    assert dimensions(get_image(route(fallback), cookie=grant)) == (128, 80)
-
+def main():
+    fixture = next(f for f in api("Library/VirtualFolders") if f["Name"] == FIXTURE)
+    assert fixture["Locations"] == [str(root / "media")], "Require the isolated synthetic library"
+    fixture_ids = [entry["Id"] for entry in api("PseudoTV/Items")["Items"] if entry["Title"].startswith("PseudoTV Fixture")]
+    assert len(fixture_ids) == 3
+    original = api("PseudoTV/Configuration")
+    original_station = next(c for c in original["Channels"] if UUID(c["Id"]) == UUID(CHANNEL["configured"]))
+    users = []
     try:
-        upload_image(fixture_ids[0], "Primary", b"\x89PNG\r\n\x1a\ninvalid fixture")
-    except HTTPError as error:
-        assert error.code in (400, 415, 422), error.code
-    else:
+        viewer_id, viewer = create_user("A", users)
+        _, other = create_user("B", users)
+        for identifier in fixture_ids:
+            upload(identifier, "Primary", 47, 31, (20, 80, 180, 128))
+            upload(identifier, "Backdrop", 59, 33, (90, 35, 145, 255))
         configure(fixture_ids[0], True)
-        invalid, grant = channel(viewer)
-        assert dimensions(get_image(route(invalid), cookie=grant)) == (128, 80)
-        upload(fixture_ids[0], "Primary", 49, 35, (180, 80, 20, 255))
+        station, grant = channel(viewer)
+        image_path = route(station)
+        protected = get_image(image_path, cookie=grant)
+        assert dimensions(protected) == (47, 31)
+        assert get_image(image_path, token=viewer) == protected
+        indexed_logo = image_path.replace("/Primary?", "/Primary/1?")
+        get_image(indexed_logo, cookie=grant, expected=404)
+        get_image(image_path, expected=404)
+        _, unrelated_cookie = channel(other)
+        get_image(image_path, cookie=unrelated_cookie, expected=404)
+        get_image(image_path, cookie=grant, token="invalid-credential", expected=404)
 
-    configure(fixture_ids[0], True)
-    station, grant = channel(viewer)
-    saved_image = route(station)
-    policy = api("Users/" + viewer_id)["Policy"]
-    policy["EnableAllFolders"] = False
-    policy["EnabledFolders"] = []
-    api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
-    get_image(saved_image, cookie=grant, expected=404)
-    get_image(saved_image, token=viewer, expected=404)
-    get_image(route(guide["Items"][0], "Backdrop"), cookie=grant, expected=404)
-    policy["EnableAllFolders"] = True
-    api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
-    assert dimensions(get_image(saved_image, cookie=grant)) == (49, 35)
-    for permission in ("EnableLiveTvAccess", "EnableMediaPlayback", "IsDisabled"):
-        previous = policy[permission]
-        policy[permission] = not previous
+        query = "LiveTv/Programs?" + urlencode({
+            "channelIds": CHANNEL["native"], "limit": 12, "sortBy": "StartDate",
+            "minEndDate": datetime.now(timezone.utc).isoformat(),
+        })
+        guide, guide_cookie = native(query, viewer)
+        assert guide_cookie == grant, "Parallel guide requests must retain their artwork scope"
+        for programme in (guide["Items"][0], guide["Items"][-1]):
+            detail, detail_cookie = native("LiveTv/Programs/" + programme["Id"], viewer)
+            assert dimensions(get_image(route(detail), cookie=detail_cookie)) == (47, 31)
+            assert dimensions(get_image(route(detail, "Backdrop"), cookie=detail_cookie)) == (59, 33)
+        for detail_path in (f'Items/{programme["Id"]}', f'Users/{viewer_id}/Items/{programme["Id"]}'):
+            detail, detail_cookie = native(detail_path, viewer)
+            assert dimensions(get_image(route(detail), cookie=detail_cookie)) == (47, 31)
+
+        if os.environ.get("PSEUDOTV_TEST_ARTWORK_WEB") == "1":
+            web_artwork(guide["Items"][-1]["Id"])
+
+        upload(fixture_ids[0], "Primary", 49, 35, (180, 80, 20, 255))
+        updated, grant = channel(viewer)
+        assert route(updated) != image_path
+        assert dimensions(get_image(route(updated), cookie=grant)) == (49, 35)
+        get_image(image_path, cookie=grant, expected=404)
+
+        configure(str(uuid4()), True)
+        fallback, grant = channel(viewer)
+        assert dimensions(get_image(route(fallback), cookie=grant)) == (128, 80)
+
+        try:
+            upload_image(fixture_ids[0], "Primary", b"\x89PNG\r\n\x1a\ninvalid fixture")
+        except HTTPError as error:
+            assert error.code in (400, 415, 422), error.code
+        else:
+            configure(fixture_ids[0], True)
+            invalid, grant = channel(viewer)
+            assert dimensions(get_image(route(invalid), cookie=grant)) == (128, 80)
+            upload(fixture_ids[0], "Primary", 49, 35, (180, 80, 20, 255))
+
+        configure(fixture_ids[0], True)
+        station, grant = channel(viewer)
+        saved_image = route(station)
+        policy = api("Users/" + viewer_id)["Policy"]
+        policy["EnableAllFolders"] = False
+        policy["EnabledFolders"] = []
         api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
         get_image(saved_image, cookie=grant, expected=404)
         get_image(saved_image, token=viewer, expected=404)
-        policy[permission] = previous
+        get_image(route(guide["Items"][0], "Backdrop"), cookie=grant, expected=404)
+        policy["EnableAllFolders"] = True
         api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
-    remaining_viewer, remaining_grant = channel(other)
-    remaining_image = route(remaining_viewer)
-    assert dimensions(get_image(remaining_image, cookie=remaining_grant)) == (49, 35)
-    api("Sessions/Logout", "POST", token=other, status=204)
-    get_image(remaining_image, cookie=remaining_grant, expected=404)
-    print("PASS native channel logos, programme posters and backdrops, generated PNG, scoped browser images, artwork updates, and immediate access revocation")
-finally:
-    for viewer in users:
-        api("Users/" + viewer, "DELETE", status=204)
-    configure(original_station.get("LogoItemId"), original["Broadcast"]["PublishProgrammeMetadata"])
+        assert dimensions(get_image(saved_image, cookie=grant)) == (49, 35)
+        for permission in ("EnableLiveTvAccess", "EnableMediaPlayback", "IsDisabled"):
+            previous = policy[permission]
+            policy[permission] = not previous
+            api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
+            get_image(saved_image, cookie=grant, expected=404)
+            get_image(saved_image, token=viewer, expected=404)
+            policy[permission] = previous
+            api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
+        remaining_viewer, remaining_grant = channel(other)
+        remaining_image = route(remaining_viewer)
+        assert dimensions(get_image(remaining_image, cookie=remaining_grant)) == (49, 35)
+        api("Sessions/Logout", "POST", token=other, status=204)
+        get_image(remaining_image, cookie=remaining_grant, expected=404)
+        print("PASS native channel logos, programme posters and backdrops, generated PNG, scoped browser images, artwork updates, and immediate access revocation")
+    finally:
+        for viewer in users:
+            api("Users/" + viewer, "DELETE", status=204)
+        configure(original_station.get("LogoItemId"), original["Broadcast"]["PublishProgrammeMetadata"])
+
+
+if __name__ == "__main__":
+    main()

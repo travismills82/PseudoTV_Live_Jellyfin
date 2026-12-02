@@ -5,7 +5,8 @@ Turn on **Publish programme metadata** and explicitly select the libraries eligi
 ## Selecting artwork
 
 - To assign an existing logo, edit the channel's **Logo item ID**. Use an item from an eligible library. Use Jellyfin's item image editor to upload your own logo. Available images are checked in Logo, Primary and Thumb order.
-- Collection, playlist and series sources can supply their configured logos or covers when the source item itself is eligible under the shared-library policy.
+- Collection and series sources can supply their logos or covers when the source item is eligible under the shared-library policy.
+- A selected Jellyfin-managed public playlist can supply its own logo or cover while its owner is enabled and every enabled account can see it. It must have one to 128 direct item links, all in permitted shared libraries. The channel uses eligible series imagery or the generated logo for other playlists.
 - Otherwise the channel receives a generated transparent PNG with its number. A genre-filtered channel receives a colored variant.
 - Programme details use movie covers or episode thumbnails. Eligible series artwork fills missing episode artwork. Programme backdrops, thumbnails, and title logos are exposed when available. A missing primary image receives the generated channel artwork.
 - Library images must be local PNG, JPEG or WebP files. Source files are limited to 16 MiB and 5,000 pixels per dimension. Remote images need to be downloaded through Jellyfin's metadata system before PseudoTV can use them.
@@ -24,8 +25,10 @@ Library item images served under their original item IDs follow Jellyfin's own i
 
 Run `scripts/test-artwork.sh` against the isolated synthetic test instance after it has a native test channel. This exercises native route authorization, scoped image tags, revocation, changed and missing art, logo rendering, programme posters and backdrops. Set `PSEUDOTV_TEST_ARTWORK_WEB=1` and `PSEUDOTV_BROWSER_PYTHON` to a Python environment with Playwright and use `PSEUDOTV_CHROME` if Chrome is installed at a nonstandard path. Web tests save screenshots under `.artifacts/screenshots`.
 
+Set `PSEUDOTV_TEST_ARTWORK_SOURCES=1` for the separate source qualification. It builds a synthetic television library from the isolated test clips, creates a native collection and playlist, verifies mixed movie and TV Autotune, and checks image selection from those sources. The playlist test reuses a known artwork URL after changes to the playlist's public status, shared-library eligibility and a viewer's access.
+
 The Jellyfin 12.4 isolated browser fixture captured the guide and upcoming programme details with generated artwork. See the [native guide](screenshots/native-artwork-guide.png) and [programme details](screenshots/native-artwork-programme.png).
 
-Episode and group artwork, recorded programme images, and Android artwork have yet to receive dedicated runtime qualification. Browsers without same-origin cookie support need to send native Jellyfin credentials on image requests.
+Recorded programme images and Android artwork have yet to receive dedicated runtime qualification. Browsers without same-origin cookie support need to send native Jellyfin credentials on image requests.
 
 Jellyfin server and Web source revisions are listed in [Upstream revisions](upstream-versions.md).

@@ -1,10 +1,12 @@
 using System.Globalization;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
 using MediaBrowser.Controller.Drawing;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Controller.Playlists;
 using MediaBrowser.Model.Drawing;
 using MediaBrowser.Model.Entities;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +21,7 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
     private const string ProgrammePrefix = "pseudotv-slot-";
     private const int MaximumImageBytes = 16 * 1024 * 1024;
     private const int MaximumSourceDimension = 5000;
+    private const int MaximumPlaylistArtworkMembers = 128;
     private readonly SemaphoreSlim _imageProcessors = new(2);
 
     internal bool IsNativeItem(BaseItem item) => item switch
@@ -55,7 +58,8 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         return (channel, slot);
     }
 
-    internal Asset? ForChannel(ChannelDefinition channel, ImageType requested, Func<Guid, BaseItem?> shared)
+    internal Asset? ForChannel(ChannelDefinition channel, ImageType requested, Func<Guid, BaseItem?> shared,
+        IReadOnlyList<User> audience)
     {
         if (requested is not (ImageType.Primary or ImageType.Logo) ||
             lineup.GetSchedule(channel.Id)?.Programmes.FirstOrDefault(entry => entry.MediaId is Guid id && shared(id) is not null) is not { } programme)
@@ -71,7 +75,10 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
 
         foreach (var candidate in candidates)
         {
-            if (shared(candidate) is { } item && Select(item, ImageType.Logo, ImageType.Primary, ImageType.Thumb) is { } image)
+            var item = channel.Sources.PlaylistIds.Contains(candidate)
+                ? FindSharedPlaylist(candidate, shared, audience)
+                : shared(candidate);
+            if (Select(item, ImageType.Logo, ImageType.Primary, ImageType.Thumb) is { } image)
             {
                 return image;
             }
@@ -84,6 +91,20 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         }
 
         return Fallback(channel);
+    }
+
+    private Playlist? FindSharedPlaylist(Guid id, Func<Guid, BaseItem?> shared, IReadOnlyList<User> audience)
+    {
+        if (library.GetItemById<Playlist>(id) is not { OpenAccess: true, IsFile: false } playlist ||
+            !audience.Any(user => user.Id == playlist.OwnerUserId) ||
+            !audience.All(playlist.IsVisibleStandalone) ||
+            playlist.LinkedChildren.Length is 0 or > MaximumPlaylistArtworkMembers ||
+            !playlist.LinkedChildren.All(link => link.ItemId is Guid member && shared(member) is { IsFolder: false }))
+        {
+            return null;
+        }
+
+        return playlist;
     }
 
     internal Asset? ForProgramme(Programme programme, BaseItem? media, ImageType requested, Func<Guid, BaseItem?> shared)

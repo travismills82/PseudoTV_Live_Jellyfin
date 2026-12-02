@@ -92,7 +92,7 @@ public sealed class PseudoTvArtworkFilter(
                         ? artwork.ForProgrammePrimary(item.Channel, programme, media, Shared)
                         : artwork.ForProgramme(programme, media, type, Shared)
                     : null
-                : artwork.ForChannel(item.Channel, type, Shared);
+                : artwork.ForChannel(item.Channel, type, Shared, audience);
 
             BaseItem? Shared(Guid source)
             {

@@ -181,7 +181,7 @@ public sealed class PseudoTvGuideResultFilter(
         {
             if (!channelArtwork.TryGetValue(channel.Id, out var asset))
             {
-                asset = artwork.ForChannel(channel, ImageType.Primary, FindShared);
+                asset = artwork.ForChannel(channel, ImageType.Primary, FindShared, audience);
                 channelArtwork.Add(channel.Id, asset);
             }
 
