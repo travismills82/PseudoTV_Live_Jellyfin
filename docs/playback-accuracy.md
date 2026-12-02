@@ -1,0 +1,111 @@
+# Instrumented playback accuracy
+
+The accuracy fixture adds three native Live TV channels to a dedicated
+isolated Jellyfin server. Channel 871 sequences a movie and a television
+episode. Channel 872 adds a post-roll bumper to that sequence. Channel 873
+loops the movie. The source set includes H.264, HEVC, AAC, AC-3 and MP3 at
+three raster sizes and frame rates. The source clock is visible on each
+picture and readable by machine at 30 ticks per second. A flash and
+100 ms audio cue start on each whole source second. The cue frequency
+cycles through 800, 1000, 1200 and 1400 Hz.
+
+Start and bootstrap a dedicated loopback test instance using
+[development setup](development.md). Use a free isolated port and
+keep the fixture separate from any active qualification run. Install
+the candidate ZIP in its test plugin directory. Then run:
+
+```bash
+export PSEUDOTV_TEST_PORT=18596
+scripts/test-playback-accuracy.sh --setup
+scripts/test-playback-accuracy.sh 30 /path/to/qualified-plugin.zip
+```
+
+Setup registers synthetic libraries, publishes the three instrumented
+channels, and sets their server profile to software H.264/AAC at
+640×360 and 30 fps. The probe verifies the two installed assemblies
+against the specified ZIP. The local evidence file is
+`.test-server/playback-accuracy.json`. It stores the ZIP digest, assembly
+digests, resolved channel/clip combination, measurement per attempt,
+and median, nearest-rank 95th percentile and maximum.
+
+## Host timing methodology
+
+The probe opens Jellyfin's native stream reservation and reads native
+MPEG-TS. The primary expected source position comes from the plugin's
+schedule and UTC at the start of the transport request. The first visibly
+decoded clock and source ID establish the actual position. For a request
+that straddles a programme boundary, the matching slot is selected by
+the encoded source ID and proximity to the request. The signed error
+uses that slot's UTC and source offset. This measures programme
+positioning at the tune boundary.
+
+The host records transport startup separately from decoder output.
+Switch time includes both the PlaybackInfo and reservation requests.
+The first audio measurement uses the first decoded audio frame, which
+can contain silence. Differences between due wall-clock position and
+programme clock at first decode include buffering and decode latency
+of the fixture path.
+
+The probe measures A/V skew from the decoded presentation times of
+whole-second visual clocks and matching audio cue onsets within
+450 ms. The one-second cue cadence does not distinguish a shift of
+one whole second from a correctly timed cue. The cue's distinct
+frequency within each four-second cycle permits that check with a
+separate audio capture. Programme-transition gaps record both decoded
+video PTS and the host's received-frame monotonic clock. The full run
+additionally targets movie-to-episode, movie-to-bumper and
+bumper-to-episode transitions. These measurements apply to the host
+decoder and native transport.
+
+## Preserved 0.2.0.2 host baseline
+
+The exact 0.2.0.2 rollback ZIP, SHA-256
+`d0a23db46a86501fd064aabed9af1870112b2a63c12775ef141b5689976a3dd5`,
+passed 30 native MPEG-TS tune attempts on the isolated Jellyfin 12.4.0
+software fixture. The readings covered the movie, television episode
+and bumper from 0.000 to 21.333 seconds into the source. The programme
+positioning target for this run was an absolute error of 2 seconds or
+less.
+
+| Measurement | Samples | Median (ms) | P95 (ms) | Max (ms) |
+|---|---:|---:|---:|---:|
+| Absolute programme position error | 30 | 54.3 | 94.9 | 114.3 |
+| Transport request to first bytes | 30 | 128.1 | 279.1 | 298.4 |
+| Transport request to first decoded video | 30 | 544.9 | 714.1 | 750.1 |
+| Transport request to first decoded audio | 30 | 545.0 | 714.7 | 750.2 |
+| Switch request to first decoded video | 30 | 623.7 | 807.2 | 984.8 |
+| Schedule-to-first-marked-frame delay at host decoder | 30 | 496.9 | 655.3 | 662.5 |
+| Absolute A/V cue skew | 109 | 33.2 | 59.7 | 66.9 |
+| Video presentation timestamp gap across programme changes | 8 | 83.3 | 100.0 | 100.0 |
+
+In explicit transition probes, the decoded video timestamp gap was
+33.3 ms for movie-to-bumper, 66.7 ms for bumper-to-episode, and
+66.7 ms for movie-to-episode. The isolated fixture reported zero
+reservations, active readers and FFmpeg workers after playback
+cleanup. These are observations of the host transport and decoder.
+
+## Physical Android evidence
+
+Use the official Android app with the same isolated fixture. Store
+the exact APK app version, candidate ZIP SHA-256, device model, and
+host and device timing source with the captured measurements. For an
+ADB screenshot containing letterboxing, supply the full video content
+rectangle measured in screenshot pixels:
+
+```bash
+adb exec-out screencap -p > playback.png
+python3 tests/PseudoTV.IntegrationTests/accuracy_markers.py \
+    screenshot playback.png /usr/lib/jellyfin-ffmpeg/ffmpeg \
+    --crop WIDTHxHEIGHT+X+Y
+```
+
+The parser returns a clip ID and source position. A screenshot marks
+the acquisition window of one displayed frame. To measure the first
+displayed frame, frame-by-frame transition gaps and client buffering,
+capture the device output on a shared timebase and record the tap
+or interruption boundary on that timebase. For measured first audio
+and A/V sync, also capture the device audio on the same timebase.
+With separate capture paths, calibrate their relative offsets using
+a simultaneous audio/video reference. Use the marked clip and source
+position to compare Android's presentation delay with the independent
+host tune-position measurement.
