@@ -25,6 +25,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddSingleton<SharedTvAccess>();
         services.AddSingleton<RecordingSecurity>();
         services.AddSingleton<PseudoTvArtwork>();
+        services.AddSingleton<GraphicWatermarks>();
         services.AddSingleton<PseudoTvArtworkSessions>();
         services.AddSingleton<PseudoTvBroadcast>();
         services.AddSingleton<PseudoTvNativeRegistration>();

@@ -8,6 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from artwork import png
+
 root = Path(sys.argv[1])
 site = f"http://127.0.0.1:{int(sys.argv[2])}/web/index.html"
 screenshots = Path(sys.argv[3])
@@ -44,6 +46,22 @@ with sync_playwright() as playwright:
     editor.get_by_label("Watermark position").select_option("BottomLeft")
     editor.get_by_label("Watermark opacity (%)").fill("85")
     editor.get_by_label("Watermark size (% of frame height)").fill("14")
+    editor.get_by_text("Graphic watermark", exact=True).click()
+    editor.get_by_label("Overlay a station graphic").check()
+    editor.locator('[data-graphic-file]').set_input_files({
+        "name": "station-fixture.png", "mimeType": "image/png", "buffer": png(32, 24, (255, 255, 255, 255)),
+    })
+    editor.get_by_role("button", name="Upload graphic", exact=True).click()
+    expect(dashboard.locator("[data-status]")).to_contain_text("Graphic uploaded")
+    graphic_id = editor.locator('[name="GraphicChoice"]').input_value()
+    assert len(graphic_id) in (32, 36)
+    editor.get_by_label("Graphic position").select_option("Center")
+    editor.get_by_role("button", name="Preview graphic placement", exact=True).click()
+    canvas = editor.locator("[data-graphic-preview]")
+    expect(canvas).to_be_visible()
+    color = canvas.evaluate("(canvas) => Array.from(canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data)")
+    assert min(color[:3]) > 180 and color[3] == 255
+    canvas.screenshot(path=screenshots / "graphic-watermark-preview.png")
     editor.get_by_text("Playlist and XMLTV exports", exact=True).click()
     editor.get_by_label("Export channel name", exact=True).fill("Browser export name")
     editor.locator('textarea[name="HiddenExportGroups"]').fill("Fixture group A\nFixture group B")
@@ -59,6 +77,12 @@ with sync_playwright() as playwright:
     expect(editor.get_by_label("Watermark position")).to_have_value("BottomLeft")
     expect(editor.get_by_label("Watermark opacity (%)")).to_have_value("85")
     expect(editor.get_by_label("Watermark size (% of frame height)")).to_have_value("14")
+    expect(editor.locator('[name="GraphicEnabled"]')).to_be_checked()
+    expect(editor.locator('[name="GraphicChoice"]')).to_have_value(graphic_id)
+    expect(editor.locator('[name="GraphicPosition"]')).to_have_value("Center")
+    page.once("dialog", lambda dialog: dialog.accept())
+    editor.get_by_role("button", name="Delete selected upload", exact=True).click()
+    expect(editor.locator('[name="GraphicChoice"]')).to_have_value("")
     expect(editor.locator('input[name="ExportLabel"]')).to_have_value("Browser export name")
     expect(editor.locator('textarea[name="HiddenExportGroups"]')).to_have_value("Fixture group A\nFixture group B")
     expect(editor.locator('input[name="PlaylistStartNumber"]')).to_have_value("800")

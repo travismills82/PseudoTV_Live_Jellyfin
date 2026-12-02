@@ -36,3 +36,32 @@ including fillers and generated slates. Recordings made with the setting
 enabled capture it in the video. The option controls a fixed channel number
 badge. Logo images, arbitrary text and client-side overlay controls are
 outside this option.
+
+### Graphic watermark
+
+A channel can also composite a transparent PNG, JPEG or WebP station graphic.
+In Channel artwork, enable the graphic overlay and select an upload, the
+global default graphic, or the channel's artwork. Channel artwork uses the
+configured logo item, or the generated station logo when no item is selected.
+Preview graphic placement draws the same opacity, frame height, corner and
+margins on a sample frame. The center option ignores margins. Channels can
+suppress the graphic on scheduled fillers while keeping their number badge.
+
+Uploads are limited to 2 MiB per request, four million input pixels, 64
+stored graphics and 32 MiB total. Jellyfin FFmpeg decodes the selected raster
+codec with bounded process and I/O limits, then stores one sanitized PNG
+frame no larger than 512×512 in the plugin's data directory. JPEG remains
+opaque. Use a transparent PNG or WebP to preserve an alpha channel. Animated
+graphics are outside the supported format. The authorization checks use
+Jellyfin's administrator policy for upload and preview. Library artwork
+is resolved by item ID, requires shared audience access, and participates
+in the same active and buffered stream authorization checks as programme
+media. A missing or deleted graphic leaves an unbranded programme.
+
+The overlay composites on the CPU after software normalization and before
+the existing hardware upload. Intel VA-API continues to encode the output
+without transferring an already-uploaded frame back to system memory.
+The composite is part of H.264 picture data, so it survives the HLS remux
+and is included in native MPEG-TS recordings. Each recording keeps the
+graphics that were on air when it was captured. Graphics are disabled by
+default, and blank settings preserve the existing pipeline.

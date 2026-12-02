@@ -21,6 +21,7 @@ public sealed record NativeTvOptions
     public bool PublishProgrammeMetadata { get; init; }
     public bool EnableAuthenticatedExports { get; init; }
     public bool AllowNativeRecordings { get; init; }
+    public Guid? DefaultGraphicWatermarkId { get; init; }
     public HlsCacheOptions Hls { get; init; } = new();
     public int Width { get; init; } = 1280;
     public int Height { get; init; } = 720;
@@ -33,7 +34,7 @@ public sealed record NativeTvOptions
 
     public void Validate()
     {
-        if (Hls is null || SharedLibraryIds is null || SharedLibraryIds.Length > 1024 || SharedLibraryIds.Contains(Guid.Empty)
+        if (Hls is null || DefaultGraphicWatermarkId == Guid.Empty || SharedLibraryIds is null || SharedLibraryIds.Length > 1024 || SharedLibraryIds.Contains(Guid.Empty)
             || Width is < 320 or > 3840 || Width % 2 != 0
             || Height is < 180 or > 2160 || Height % 2 != 0
             || FramesPerSecond is < 20 or > 60

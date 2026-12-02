@@ -9,6 +9,7 @@ public sealed record ChannelDefinition
     public string? Group { get; init; }
     public Guid? LogoItemId { get; init; }
     public StationWatermark Watermark { get; init; } = new();
+    public GraphicWatermark? GraphicWatermark { get; init; }
     public bool ShowInGuide { get; init; } = true;
     public ChannelExportRules? ExportRules { get; init; }
     public string? AutoKey { get; init; }
@@ -31,6 +32,28 @@ public sealed record StationWatermark
     public WatermarkPosition Position { get; init; } = WatermarkPosition.TopRight;
     public int OpacityPercent { get; init; } = 70;
     public int SizePercent { get; init; } = 10;
+}
+
+public enum GraphicWatermarkPosition
+{
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    Center
+}
+
+public sealed record GraphicWatermark
+{
+    public bool Enabled { get; init; }
+    public Guid? UploadId { get; init; }
+    public bool UseChannelArtwork { get; init; }
+    public GraphicWatermarkPosition Position { get; init; } = GraphicWatermarkPosition.TopRight;
+    public int OpacityPercent { get; init; } = 75;
+    public int SizePercent { get; init; } = 18;
+    public int HorizontalMarginPercent { get; init; } = 3;
+    public int VerticalMarginPercent { get; init; } = 3;
+    public bool SuppressFillers { get; init; }
 }
 
 public sealed record ChannelExportRules

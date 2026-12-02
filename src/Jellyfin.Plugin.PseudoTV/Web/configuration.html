@@ -56,6 +56,28 @@
               </select></label>
               <label>Watermark opacity (%) <input name="WatermarkOpacity" type="number" required min="10" max="100"></label>
               <label>Watermark size (% of frame height) <input name="WatermarkSize" type="number" required min="5" max="20"></label></p>
+              <details>
+                <summary>Graphic watermark</summary>
+                <p><label><input name="GraphicEnabled" type="checkbox"> Overlay a station graphic</label></p>
+                <p>Graphics are composited before video encoding. The channel can still use hardware encoding.</p>
+                <p><label>Graphic source <select name="GraphicChoice"></select></label></p>
+                <p><label>Upload a station graphic <input type="file" data-graphic-file accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"></label>
+                <button is="emby-button" type="button" data-graphic-upload>Upload graphic</button>
+                <button is="emby-button" type="button" data-graphic-delete>Delete selected upload</button></p>
+                <p>PNG, JPEG or WebP, up to 2 MiB.</p>
+                <p><label>Graphic position <select name="GraphicPosition">
+                  <option value="TopLeft">Top left</option><option value="TopRight">Top right</option>
+                  <option value="BottomLeft">Bottom left</option><option value="BottomRight">Bottom right</option>
+                  <option value="Center">Center</option>
+                </select></label>
+                <label>Graphic opacity (%) <input name="GraphicOpacity" type="number" min="10" max="100"></label>
+                <label>Graphic height (% of frame) <input name="GraphicSize" type="number" min="5" max="40"></label></p>
+                <p><label>Horizontal margin (%) <input name="GraphicHorizontalMargin" type="number" min="0" max="25"></label>
+                <label>Vertical margin (%) <input name="GraphicVerticalMargin" type="number" min="0" max="25"></label></p>
+                <p><label><input name="GraphicSuppressFillers" type="checkbox"> Hide graphic during commercials and fillers</label></p>
+                <p><button is="emby-button" type="button" data-graphic-preview-button>Preview graphic placement</button></p>
+                <canvas data-graphic-preview hidden style="width:100%;max-width:36rem" aria-label="Graphic position preview on a sample frame"></canvas>
+              </details>
             </fieldset>
             <details>
               <summary>Playlist and XMLTV exports</summary>
@@ -124,6 +146,7 @@
             <legend>Streaming and hardware acceleration</legend>
             <p><label><input name="AllowNativeRecordings" type="checkbox"> Enable administrator-owned native recordings</label></p>
             <p>Recordings require an administrator-only Jellyfin recording location under the PseudoTV data root.</p>
+            <p><label>Default station graphic <select name="DefaultGraphic"></select></label></p>
             <p><label>Hardware acceleration <select name="HardwareAcceleration"></select></label>
             <label>Width <input name="Width" type="number" min="320" max="3840" step="2"></label>
             <label>Height <input name="Height" type="number" min="180" max="2160" step="2"></label>

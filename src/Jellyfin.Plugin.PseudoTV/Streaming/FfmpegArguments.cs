@@ -8,11 +8,13 @@ namespace Jellyfin.Plugin.PseudoTV.Streaming;
 
 internal sealed record VideoInput(string Path, bool HasVideo, bool HasAudio);
 
+internal sealed record GraphicOverlay(byte[] Image, GraphicWatermark Settings, Guid? SourceItemId = null);
+
 internal static class FfmpegArguments
 {
     internal static ProcessStartInfo Segment(
         string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration,
-        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition? channel = null)
+        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition? channel = null, GraphicOverlay? graphic = null)
     {
         var info = Common(ffmpeg);
         var size = FormattableString.Invariant($"{profile.Width}x{profile.Height}");
@@ -56,11 +58,26 @@ internal static class FfmpegArguments
             AddWatermarkFilters(filters, channel.Number, watermark, profile.Width, profile.Height);
         }
 
-        AddHardwareFilters(filters, acceleration);
         var video = input is { HasVideo: false } ? "1:v:0" : "0:v:0";
         var audio = input is { HasAudio: true } ? "0:a:0" : input is { HasVideo: false } ? "2:a:0" : "1:a:0";
-        Add(info, "-map", video, "-map", audio, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-vf", string.Join(',', filters), "-af", "aresample=48000:async=1:first_pts=0,asetpts=PTS-STARTPTS+1024/SR/TB,apad",
+        if (graphic is null)
+        {
+            AddHardwareFilters(filters, acceleration);
+            Add(info, "-map", video, "-map", audio, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
+                "-vf", string.Join(',', filters));
+        }
+        else
+        {
+            info.RedirectStandardInput = true;
+            Add(info, "-f", "png_pipe", "-c:v", "png", "-threads", "1", "-max_pixels", "262144",
+                "-protocol_whitelist", "pipe", "-i", "pipe:0");
+            var extraInput = 1 + (input is { HasVideo: false } ? 1 : 0) + (input is not { HasAudio: true } ? 1 : 0);
+            Add(info, "-filter_complex_threads", "2", "-filter_complex",
+                GraphicFilter(filters, video, extraInput, graphic.Settings, profile, acceleration),
+                "-map", "[station_video]", "-map", audio, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1");
+        }
+
+        Add(info, "-af", "aresample=48000:async=1:first_pts=0,asetpts=PTS-STARTPTS+1024/SR/TB,apad",
             "-t", Seconds(duration), "-shortest");
         AddVideoEncoder(info, acceleration, profile);
         Add(info, "-c:a", "aac", "-profile:a", "aac_low", "-ar", "48000", "-ac", "2",
@@ -148,6 +165,24 @@ internal static class FfmpegArguments
             filters.Add(FormattableString.Invariant(
                 $"drawbox=x={stroke.X}:y={stroke.Y}:w={stroke.Width}:h={stroke.Height}:color=white@{opacity:0.00}:t=fill"));
         }
+    }
+
+    private static string GraphicFilter(List<string> filters, string video, int graphicIndex, GraphicWatermark settings,
+        NativeTvOptions profile, HardwareAcceleration acceleration)
+    {
+        var marginX = profile.Width * settings.HorizontalMarginPercent / 100;
+        var marginY = profile.Height * settings.VerticalMarginPercent / 100;
+        var center = settings.Position == GraphicWatermarkPosition.Center;
+        var maximumWidth = center ? profile.Width : profile.Width - 2 * marginX;
+        var maximumHeight = Math.Min(profile.Height * settings.SizePercent / 100, center ? profile.Height : profile.Height - 2 * marginY);
+        var x = center ? "(W-w)/2" : settings.Position is GraphicWatermarkPosition.TopRight or GraphicWatermarkPosition.BottomRight
+            ? FormattableString.Invariant($"W-w-{marginX}") : marginX.ToString(CultureInfo.InvariantCulture);
+        var y = center ? "(H-h)/2" : settings.Position is GraphicWatermarkPosition.BottomLeft or GraphicWatermarkPosition.BottomRight
+            ? FormattableString.Invariant($"H-h-{marginY}") : marginY.ToString(CultureInfo.InvariantCulture);
+        var output = new List<string>();
+        AddHardwareFilters(output, acceleration);
+        return FormattableString.Invariant(
+            $"[{video}]{string.Join(',', filters)}[station_base];[{graphicIndex}:v:0]scale={maximumWidth}:{maximumHeight}:force_original_aspect_ratio=decrease,setsar=1,format=rgba,colorchannelmixer=aa={settings.OpacityPercent / 100d:0.00}[station_logo];[station_base][station_logo]overlay=x={x}:y={y}:format=yuv420:eof_action=repeat,{string.Join(',', output)}[station_video]");
     }
 
     private static void AddHardwareFilters(List<string> filters, HardwareAcceleration acceleration)

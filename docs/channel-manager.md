@@ -16,6 +16,9 @@ on video** in Channel artwork. Choose one of four corners, an opacity from
 The option is off by default. When enabled, it defaults to the top right
 at 70% opacity and 10% size. New programme or filler segments use the
 saved settings. To see the change immediately, reconnect to the channel.
+Use the Graphic watermark controls in Channel artwork to upload or select a
+station graphic and preview its placement. Select a default upload in
+Streaming and hardware acceleration to reuse it across channels.
 See [streaming](streaming.md#station-watermark) for the output behaviour.
 
 Each row has Edit, Duplicate, Preview and Delete actions. The channel number

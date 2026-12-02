@@ -16,6 +16,7 @@ try
     var episode = Path.Combine(fixture.FullName, "episode.mkv");
     var filler = Path.Combine(fixture.FullName, "filler.mp4");
     var transport = Path.Combine(fixture.FullName, "broadcast.ts");
+    var logo = Path.Combine(fixture.FullName, "station-logo.png");
     await Run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "nullsrc=s=480x270:r=30",
         "-f", "lavfi", "-i", "sine=f=440:r=44100", "-vf", "geq=lum='min(220,24+22*T)':cb=128:cr=128",
         "-t", "6", "-c:v", "libx264", "-threads:v", "2", "-c:a", "aac", "-ac", "2", ramp);
@@ -24,6 +25,15 @@ try
         "-x265-params", "pools=2:frame-threads=2:log-level=error", "-c:a", "ac3", episode);
     await Run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25",
         "-t", "2", "-c:v", "libx264", "-threads:v", "2", filler);
+
+    await Run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "nullsrc=s=40x30",
+        "-vf", "format=rgba,geq=r=255:g=255:b=255:a='if(lt(X,W/2),255,0)'",
+        "-frames:v", "1", "-c:v", "png", "-threads:v", "1", logo);
+    var graphic = new GraphicOverlay(await File.ReadAllBytesAsync(logo), new GraphicWatermark
+    {
+        Enabled = true, Position = GraphicWatermarkPosition.BottomLeft, OpacityPercent = 100, SizePercent = 10,
+        HorizontalMarginPercent = 5, VerticalMarginPercent = 5
+    });
 
     var profile = new NativeTvOptions { Width = 640, Height = 360, VideoBitrateKbps = 1200 };
     var mode = Enum.Parse<HardwareAcceleration>(Environment.GetEnvironmentVariable("PSEUDOTV_TEST_ACCELERATION") ?? "Software", true);
@@ -56,15 +66,15 @@ try
     {
         await AppendSegment(new VideoInput(ramp, true, true), seekSeconds: 3, seconds: 2);
         await AppendSegment(new VideoInput(episode, true, true), seekSeconds: 1, seconds: 2);
-        await AppendSegment(new VideoInput(filler, true, false), seekSeconds: 0.5, seconds: 1);
+        await AppendSegment(new VideoInput(filler, true, false), seekSeconds: 0.5, seconds: 1, includeGraphic: false);
         await AppendSegment(null, seekSeconds: 0, seconds: 1);
 
-        async Task AppendSegment(VideoInput? input, double seekSeconds, double seconds)
+        async Task AppendSegment(VideoInput? input, double seekSeconds, double seconds, bool includeGraphic = true)
         {
             var duration = TimeSpan.FromSeconds(seconds);
             var arguments = FfmpegArguments.Segment(ffmpeg, input, profile, mode, device,
-                TimeSpan.FromSeconds(seekSeconds), duration, position, station);
-            var bytes = await Execute(arguments);
+                TimeSpan.FromSeconds(seekSeconds), duration, position, station, includeGraphic ? graphic : null);
+            var bytes = await Execute(arguments, includeGraphic ? logo : null);
             Check(bytes.Length > 0 && bytes.Length % MpegTsContinuity.PacketSize == 0, "MPEG-TS packet alignment");
             var pcr = continuity.Normalize(bytes, position);
             Check(pcr >= position + duration - TimeSpan.FromMilliseconds(200), $"PCR range for segment at {position}");
@@ -167,6 +177,27 @@ try
     }
 
     Console.WriteLine($"PASS {mode}: Station badge decoded on programme, episode, filler and slate in MPEG-TS and fMP4.");
+    foreach (var path in new[] { transport, reconstructed })
+    {
+        const int width = 48;
+        const int height = 8;
+        var pixels = await Run(ffmpeg, "-v", "error", "-i", path, "-vf", "crop=48:8:32:312,format=gray",
+            "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1");
+        foreach (var frame in new[] { 15, 75, 165 })
+        {
+            var start = frame * width * height;
+            Check(pixels.Length >= start + width * height, $"graphic fixture frame {frame} decoded");
+            var opaque = pixels[start + 10];
+            var alpha = pixels[start + 40];
+            Check(opaque > 235 && (frame == 75 || opaque - alpha > 65),
+                $"graphic pixels and transparency on {Path.GetFileName(path)} at frame {frame} ({opaque}/{alpha})");
+        }
+
+        var fillerPixel = pixels[(135 * width * height) + 10];
+        Check(fillerPixel < 230, $"no graphic on omitted filler frame ({fillerPixel})");
+    }
+
+    Console.WriteLine($"PASS {mode}: Transparent graphic appeared on both programme codecs and slate, with no graphic on filler, in MPEG-TS and fMP4.");
 }
 finally
 {

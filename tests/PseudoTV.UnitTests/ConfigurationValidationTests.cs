@@ -17,6 +17,7 @@ public sealed class ConfigurationValidationTests
             """)!;
 
         Assert.False(legacy.Watermark.Enabled);
+        Assert.Null(legacy.GraphicWatermark);
         Assert.Equal(WatermarkPosition.TopRight, legacy.Watermark.Position);
         Assert.Empty(ConfigurationValidation.Validate(legacy));
     }
@@ -55,6 +56,35 @@ public sealed class ConfigurationValidationTests
             }
         };
         Assert.Empty(ConfigurationValidation.Validate(channel));
+    }
+
+    [Fact]
+    public void GraphicWatermarkValidatesSourceAndGeometry()
+    {
+        var graphic = new GraphicWatermark
+        {
+            Enabled = true, UploadId = Id(650), UseChannelArtwork = true,
+            Position = (GraphicWatermarkPosition)99, OpacityPercent = 9, SizePercent = 41,
+            HorizontalMarginPercent = -1, VerticalMarginPercent = 26
+        };
+        var channel = Channel() with { GraphicWatermark = graphic };
+        Assert.Collection(ConfigurationValidation.Validate(channel),
+            error => Assert.Contains("source or position", error),
+            error => Assert.Contains("opacity", error),
+            error => Assert.Contains("size", error),
+            error => Assert.Contains("horizontal margin", error),
+            error => Assert.Contains("vertical margin", error));
+
+        channel = channel with { GraphicWatermark = graphic with
+        {
+            UploadId = null, Position = GraphicWatermarkPosition.Center, OpacityPercent = 100, SizePercent = 40,
+            HorizontalMarginPercent = 25, VerticalMarginPercent = 0
+        } };
+        Assert.Empty(ConfigurationValidation.Validate(channel));
+        Assert.Contains("Graphic watermark source or position is invalid.", ConfigurationValidation.Validate(channel with
+        {
+            GraphicWatermark = channel.GraphicWatermark with { UploadId = Guid.Empty, UseChannelArtwork = false }
+        }));
     }
 
     [Fact]

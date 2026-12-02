@@ -1,5 +1,6 @@
 const orders = ['Sequential', 'Shuffle', 'Random', 'EpisodeOrder', 'InterleavedSeries', 'PremiereDate', 'RecentlyAdded'];
 const watermarkPositions = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'];
+const graphicPositions = [...watermarkPositions, 'Center'];
 const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
 const channelPageSize = 25;
@@ -71,6 +72,7 @@ export default function (view) {
     const chosen = new Set();
     let config;
     let sourceChoices = [];
+    let graphicChoices = [];
     let editing;
     let pickedItems = new Set();
     let migration;
@@ -87,6 +89,28 @@ export default function (view) {
             request.data = JSON.stringify(input);
         }
         return ApiClient.ajax(request);
+    }
+
+    async function graphics(path = '', method = 'GET', file) {
+        const headers = { Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' };
+        if (file) headers['Content-Type'] = 'application/octet-stream';
+        const response = await fetch(ApiClient.getUrl('PseudoTV/Watermarks' + path), {
+            method, body: file, headers, cache: 'no-store'
+        });
+        if (!response.ok) throw response;
+        return response;
+    }
+
+    function setGraphicOptions(select, selected, extra) {
+        const rows = graphicChoices.map(entry => [entry.Id, 'Graphic ' + entry.Id.slice(0, 8)]);
+        if (selected && !extra.some(([value]) => value === selected) && !rows.some(([value]) => value === selected)) {
+            rows.push([selected, 'Unavailable graphic ' + selected.slice(0, 8)]);
+        }
+        options(select, [...extra, ...rows], [selected ?? '']);
+    }
+
+    async function loadGraphics() {
+        graphicChoices = await (await graphics()).json();
     }
 
     async function run(action, message) {
@@ -178,6 +202,18 @@ export default function (view) {
         fields.WatermarkPosition.value = enumValue(channel.Watermark?.Position, watermarkPositions) || 'TopRight';
         fields.WatermarkOpacity.value = channel.Watermark?.OpacityPercent ?? 70;
         fields.WatermarkSize.value = channel.Watermark?.SizePercent ?? 10;
+        const graphic = channel.GraphicWatermark;
+        fields.GraphicEnabled.checked = graphic?.Enabled ?? false;
+        setGraphicOptions(fields.GraphicChoice, graphic?.UseChannelArtwork ? 'artwork' : graphic?.UploadId,
+            [['', 'Default station graphic'], ['artwork', 'Channel artwork']]);
+        fields.GraphicPosition.value = enumValue(graphic?.Position, graphicPositions) || 'TopRight';
+        fields.GraphicOpacity.value = graphic?.OpacityPercent ?? 75;
+        fields.GraphicSize.value = graphic?.SizePercent ?? 18;
+        fields.GraphicHorizontalMargin.value = graphic?.HorizontalMarginPercent ?? 3;
+        fields.GraphicVerticalMargin.value = graphic?.VerticalMarginPercent ?? 3;
+        fields.GraphicSuppressFillers.checked = graphic?.SuppressFillers ?? false;
+        query('[data-graphic-file]').value = '';
+        query('[data-graphic-preview]').hidden = true;
         fields.ExportLabel.value = channel.ExportRules?.Label ?? '';
         fields.HiddenExportGroups.value = (channel.ExportRules?.HiddenGroups ?? []).join('\n');
         fields.PlaylistStartNumber.value = channel.ExportRules?.PlaylistStartNumber ?? '';
@@ -213,6 +249,7 @@ export default function (view) {
         fields.PublishProgrammeMetadata.checked = config.Broadcast.PublishProgrammeMetadata;
         fields.EnableAuthenticatedExports.checked = config.Broadcast.EnableAuthenticatedExports;
         fields.AllowNativeRecordings.checked = config.Broadcast.AllowNativeRecordings;
+        setGraphicOptions(fields.DefaultGraphic, config.Broadcast.DefaultGraphicWatermarkId, [['', 'No default graphic']]);
         options(fields.SharedLibraryIds, sourceChoices
             .filter(source => source.Kind === 'Library').map(source => [source.Id, source.Name]), config.Broadcast.SharedLibraryIds);
         options(fields.HardwareAcceleration, accelerators.map(mode => [mode, mode]), [enumValue(config.Broadcast.HardwareAcceleration, accelerators)]);
@@ -227,7 +264,7 @@ export default function (view) {
     }
 
     async function load() {
-        const [loaded, index] = await Promise.all([api('Configuration'), api('Sources')]);
+        const [loaded, index] = await Promise.all([api('Configuration'), api('Sources'), loadGraphics()]);
         config = loaded;
         sourceChoices = index.Sources;
         renderChannels();
@@ -312,6 +349,82 @@ export default function (view) {
         if (result.HasMore) list.append(element('p', 'Use a more specific search to see other matches.'));
     }));
 
+    function readGraphic() {
+        const fields = form.elements;
+        const image = fields.GraphicChoice.value;
+        return {
+            Enabled: fields.GraphicEnabled.checked, UploadId: image && image !== 'artwork' ? image : undefined,
+            UseChannelArtwork: image === 'artwork', Position: fields.GraphicPosition.value,
+            OpacityPercent: optionalNumber(fields.GraphicOpacity) ?? 75, SizePercent: optionalNumber(fields.GraphicSize) ?? 18,
+            HorizontalMarginPercent: optionalNumber(fields.GraphicHorizontalMargin) ?? 3,
+            VerticalMarginPercent: optionalNumber(fields.GraphicVerticalMargin) ?? 3,
+            SuppressFillers: fields.GraphicSuppressFillers.checked
+        };
+    }
+
+    function updateGraphicChoices(selected) {
+        setGraphicOptions(form.elements.GraphicChoice, selected, [['', 'Default station graphic'], ['artwork', 'Channel artwork']]);
+        setGraphicOptions(settings.elements.DefaultGraphic, settings.elements.DefaultGraphic.value, [['', 'No default graphic']]);
+    }
+
+    bind('[data-graphic-upload]', () => run(async () => {
+        const file = query('[data-graphic-file]').files[0];
+        if (!file || file.size > 2097152) throw new Error('Select a station graphic up to 2 MiB.');
+        const uploaded = await (await graphics('', 'POST', file)).json();
+        await loadGraphics();
+        updateGraphicChoices(uploaded.Id);
+        query('[data-graphic-file]').value = '';
+    }, 'Graphic uploaded. Save the channel to use it.'));
+
+    bind('[data-graphic-delete]', () => run(async () => {
+        const selected = form.elements.GraphicChoice.value;
+        if (!graphicChoices.some(entry => entry.Id === selected) ||
+            !window.confirm('Delete this station graphic? Channels using it will lose the overlay.')) return;
+        await graphics('/' + encodeURIComponent(selected), 'DELETE');
+        await loadGraphics();
+        updateGraphicChoices('');
+        query('[data-graphic-preview]').hidden = true;
+    }));
+
+    bind('[data-graphic-preview-button]', () => {
+        if (!form.reportValidity()) return;
+        run(async () => {
+            const graphic = readGraphic();
+            const canvas = query('[data-graphic-preview]');
+            canvas.hidden = true;
+            if (!graphic.Enabled) throw new Error('Enable the graphic to preview its placement.');
+            const id = graphic.UploadId ?? config.Broadcast.DefaultGraphicWatermarkId;
+            const fields = form.elements;
+            const params = new URLSearchParams({ number: fields.Number.value });
+            if (fields.LogoItemId.value.trim()) params.set('itemId', fields.LogoItemId.value.trim());
+            if (!graphic.UseChannelArtwork && !id) throw new Error('Select or upload a graphic first.');
+            const response = await graphics(graphic.UseChannelArtwork ? '/ChannelArtwork?' + params : '/' + encodeURIComponent(id));
+            const picture = await createImageBitmap(await response.blob());
+            try {
+                const { Width: width, Height: height } = config.Broadcast;
+                const middle = graphic.Position === 'Center';
+                const marginX = middle ? 0 : Math.floor(width * graphic.HorizontalMarginPercent / 100);
+                const marginY = middle ? 0 : Math.floor(height * graphic.VerticalMarginPercent / 100);
+                const scale = Math.min((width - 2 * marginX) / picture.width,
+                    (height - 2 * marginY) / picture.height, (height * graphic.SizePercent / 100) / picture.height);
+                const imageWidth = Math.round(picture.width * scale);
+                const imageHeight = Math.round(picture.height * scale);
+                const x = middle ? (width - imageWidth) / 2 : graphic.Position.endsWith('Right') ? width - imageWidth - marginX : marginX;
+                const y = middle ? (height - imageHeight) / 2 : graphic.Position.startsWith('Bottom') ? height - imageHeight - marginY : marginY;
+                canvas.width = width;
+                canvas.height = height;
+                const brush = canvas.getContext('2d');
+                brush.fillStyle = '#182638';
+                brush.fillRect(0, 0, width, height);
+                brush.globalAlpha = graphic.OpacityPercent / 100;
+                brush.drawImage(picture, x, y, imageWidth, imageHeight);
+                canvas.hidden = false;
+            } finally {
+                picture.close();
+            }
+        });
+    });
+
     function readEditor() {
         const fields = form.elements;
         const sources = JSON.parse(fields.SourceFilters.value);
@@ -364,6 +477,7 @@ export default function (view) {
                 Enabled: fields.WatermarkEnabled.checked, Position: fields.WatermarkPosition.value,
                 OpacityPercent: Number(fields.WatermarkOpacity.value), SizePercent: Number(fields.WatermarkSize.value)
             },
+            GraphicWatermark: fields.GraphicEnabled.checked || editing.GraphicWatermark ? readGraphic() : undefined,
             Sources: sources, Rules: rules, Blocks: blocks, ExportRules: exportRules
         };
     }
@@ -412,6 +526,7 @@ export default function (view) {
             broadcast.PublishProgrammeMetadata = fields.PublishProgrammeMetadata.checked;
             broadcast.EnableAuthenticatedExports = fields.EnableAuthenticatedExports.checked;
             broadcast.AllowNativeRecordings = fields.AllowNativeRecordings.checked;
+            broadcast.DefaultGraphicWatermarkId = fields.DefaultGraphic.value || undefined;
             broadcast.SharedLibraryIds = selection(fields.SharedLibraryIds);
             broadcast.HardwareAcceleration = fields.HardwareAcceleration.value;
             await save({ ...config, Broadcast: broadcast, Schedule: schedule, AutoTune: autoTune,

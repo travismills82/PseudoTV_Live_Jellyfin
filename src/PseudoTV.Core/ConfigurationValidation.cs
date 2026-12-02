@@ -43,6 +43,20 @@ public static class ConfigurationValidation
             errors.Add("Station watermark must be an object.");
         }
 
+        if (channel.GraphicWatermark is { } graphic)
+        {
+            if (!Enum.IsDefined(graphic.Position) || graphic.UploadId == Guid.Empty
+                || (graphic.UseChannelArtwork && graphic.UploadId.HasValue))
+            {
+                errors.Add("Graphic watermark source or position is invalid.");
+            }
+
+            Range(errors, graphic.OpacityPercent, 10, 100, "Graphic watermark opacity");
+            Range(errors, graphic.SizePercent, 5, 40, "Graphic watermark size");
+            Range(errors, graphic.HorizontalMarginPercent, 0, 25, "Graphic watermark horizontal margin");
+            Range(errors, graphic.VerticalMarginPercent, 0, 25, "Graphic watermark vertical margin");
+        }
+
         if (channel.ExportRules is { } export)
         {
             Labels(errors, export.HiddenGroups, "Hidden export groups");

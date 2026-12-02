@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using Jellyfin.Data.Events;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.PseudoTV.Artwork;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
@@ -30,6 +31,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
     private readonly IMediaSourceManager _mediaSources;
     private readonly IConfigurationManager _configuration;
     private readonly IHostApplicationLifetime _lifetime;
+    private readonly GraphicWatermarks _graphics;
     private readonly TimeProvider _time;
     private readonly ILogger<FfmpegChannelStreamFactory> _logger;
     private readonly ConcurrentDictionary<Guid, FfmpegChannelStream> _sessions = new();
@@ -43,7 +45,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
     public FfmpegChannelStreamFactory(
         IPseudoTvLineup lineup, PseudoTvBroadcast broadcast, SharedTvAccess access, IServerApplicationHost host,
         IUserManager users, IMediaEncoder encoder, IMediaSourceManager mediaSources,
-        IConfigurationManager configuration, IHostApplicationLifetime lifetime, TimeProvider time,
+        IConfigurationManager configuration, IHostApplicationLifetime lifetime, GraphicWatermarks graphics, TimeProvider time,
         ILogger<FfmpegChannelStreamFactory> logger)
     {
         _lineup = lineup;
@@ -55,6 +57,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         _mediaSources = mediaSources;
         _configuration = configuration;
         _lifetime = lifetime;
+        _graphics = graphics;
         _time = time;
         _logger = logger;
         _users.OnUserUpdated += OnUserUpdated;
@@ -212,7 +215,14 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 sourceTime?.Invoke(sourceId.Value, (transportOffset + duration).TotalSeconds);
             }
 
-            var result = await RunAuthorized(channel, input, sourceId, acceleration, seek, duration, transportOffset)
+            var graphic = await _graphics.ForProgramme(channel, _lineup.Options.DefaultGraphicWatermarkId,
+                programme?.Kind == ProgrammeKind.Filler, cancellationToken).ConfigureAwait(false);
+            if (graphic?.SourceItemId is Guid artworkId)
+            {
+                sourceTime?.Invoke(artworkId, (transportOffset + duration).TotalSeconds);
+            }
+
+            var result = await RunAuthorized(channel, input, sourceId, acceleration, seek, duration, transportOffset, graphic)
                 .ConfigureAwait(false);
 
             if (!result.Passed && acceleration != HardwareAcceleration.Software)
@@ -225,7 +235,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 if (remaining >= frame)
                 {
                     var backup = await RunAuthorized(channel, input, sourceId, acceleration, seek + rendered,
-                        remaining, transportOffset + rendered).ConfigureAwait(false);
+                        remaining, transportOffset + rendered, graphic).ConfigureAwait(false);
                     result = new SegmentResult(backup.Passed, backup.LastPcr == TimeSpan.Zero ? result.LastPcr : backup.LastPcr);
                 }
             }
@@ -240,7 +250,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             {
                 _logger.LogWarning("A PseudoTV programme ended early. Inserting a generated station slate.");
                 var slate = await RunAuthorized(channel, null, null, HardwareAcceleration.Software, TimeSpan.Zero,
-                    duration - complete, transportOffset + complete).ConfigureAwait(false);
+                    duration - complete, transportOffset + complete, graphic).ConfigureAwait(false);
                 if (slate.LastPcr == TimeSpan.Zero)
                 {
                     throw new IOException("PseudoTV could not produce a stream.");
@@ -252,13 +262,13 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         }
 
         async Task<SegmentResult> RunAuthorized(ChannelDefinition channel, VideoInput? source, Guid? mediaId, HardwareAcceleration mode,
-            TimeSpan offset, TimeSpan length, TimeSpan timestamp)
+            TimeSpan offset, TimeSpan length, TimeSpan timestamp, GraphicOverlay? graphic)
         {
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var guard = GuardSourceAccess(mediaId, lifetime);
+            var guard = GuardSourceAccess(mediaId, graphic?.SourceItemId, lifetime);
             try
             {
-                return await RunSegment(ffmpeg, source, profile, mode, renderDevice, offset, length, timestamp, channel,
+                return await RunSegment(ffmpeg, source, profile, mode, renderDevice, offset, length, timestamp, channel, graphic,
                     continuity, output, lifetime.Token).ConfigureAwait(false);
             }
             finally
@@ -268,7 +278,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             }
         }
 
-        async Task GuardSourceAccess(Guid? mediaId, CancellationTokenSource lifetime)
+        async Task GuardSourceAccess(Guid? mediaId, Guid? artworkId, CancellationTokenSource lifetime)
         {
             using var check = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
             try
@@ -276,7 +286,8 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 while (!lifetime.IsCancellationRequested)
                 {
                     if (_broadcast.GetChannel(channelId) is null || !_access.IsSessionAllowed(viewerId)
-                        || (mediaId.HasValue && _access.FindShared(mediaId.Value) is null))
+                        || (mediaId.HasValue && _access.FindShared(mediaId.Value) is null)
+                        || (artworkId.HasValue && _access.FindShared(artworkId.Value) is null))
                     {
                         onAccessRevoked();
                         lifetime.Cancel();
@@ -445,14 +456,15 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
     private async Task<SegmentResult> RunSegment(
         string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration, string renderDevice,
-        TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition channel, MpegTsContinuity continuity,
-        System.IO.Pipelines.PipeWriter output, CancellationToken cancellationToken)
+        TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition channel, GraphicOverlay? graphic,
+        MpegTsContinuity continuity, System.IO.Pipelines.PipeWriter output, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var process = StartTracked(FfmpegArguments.Segment(ffmpeg, input, profile, acceleration, renderDevice,
-            seek, duration, transportOffset, channel));
+            seek, duration, transportOffset, channel, graphic));
         using var closeProcess = cancellationToken.Register(static state => Kill((Process)state!), process);
         var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
+        var graphicWrite = graphic is null ? Task.CompletedTask : WriteGraphic();
         var latestPcr = TimeSpan.Zero;
         var waitingOnReader = false;
         using var stallTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -493,7 +505,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             }
 
             await process.WaitForExitAsync(stallTimeout.Token).ConfigureAwait(false);
-            await stderr.ConfigureAwait(false);
+            await Task.WhenAll(stderr, graphicWrite).ConfigureAwait(false);
             return new SegmentResult(process.ExitCode == 0, latestPcr);
         }
         catch (OperationCanceledException) when (!waitingOnReader && !cancellationToken.IsCancellationRequested && stallTimeout.IsCancellationRequested)
@@ -505,6 +517,27 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             Kill(process);
             await process.WaitForExitAsync().ConfigureAwait(false);
             Interlocked.Decrement(ref _processes);
+            try
+            {
+                await graphicWrite.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The pipe was closed during shutdown.
+            }
+        }
+
+        async Task WriteGraphic()
+        {
+            try
+            {
+                await using var inputPipe = process.StandardInput.BaseStream;
+                await inputPipe.WriteAsync(graphic!.Image.AsMemory(), cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // A failed encoder can close the graphic pipe early. The process exit reports the failure.
+            }
         }
     }
 

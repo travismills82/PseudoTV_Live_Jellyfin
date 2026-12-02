@@ -182,6 +182,8 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         }
     }
 
+    internal static Asset? ForWatermark(BaseItem item) => Select(item, ImageType.Logo, ImageType.Primary);
+
     internal static Asset Fallback(ChannelDefinition channel)
     {
         var colored = channel.Sources.IncludeGenres.Length > 0;
