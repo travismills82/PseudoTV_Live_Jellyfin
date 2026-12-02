@@ -30,7 +30,7 @@ assert len(versioned) == 2
 versions = sorted(versioned, key=lambda version: tuple(map(int, version.split("."))))
 manifest = [{"guid": str(guid), "name": name, "overview": "Isolated catalogue test",
              "description": "Isolated catalogue test", "owner": "PseudoTV",
-             "category": "Live TV", "versions": [versioned[version][1] for version in reversed(versions)]}]
+             "category": "Live TV", "versions": []}]
 public = root / "catalogue-fixture"
 public.mkdir(exist_ok=True)
 
@@ -39,7 +39,11 @@ for directory, version in versioned.values():
     destination = public / asset_name
     destination.write_bytes((directory / asset_name).read_bytes())
 
-(public / "manifest.json").write_text(json.dumps(manifest))
+# Advance the isolated repository only when the test is ready to upgrade.
+# Otherwise Jellyfin's automatic updater can supersede the initial install during startup.
+for index, version in enumerate(versions):
+    stage = {**manifest[0], "versions": [versioned[v][1] for v in reversed(versions[:index + 1])]}
+    (public / f"manifest-{version}.json").write_text(json.dumps([stage]))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -56,21 +60,21 @@ def installed():
     return [p for p in api("Plugins") if UUID(p["Id"]) == guid]
 
 
-repository = origin + "/manifest.json"
 previous_repositories = api("Repositories")
 state = api("PseudoTV/Configuration")
 with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler, directory=public)) as server:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        api("Repositories", "POST", [{"Name": service, "Url": repository, "Enabled": True}], status=204)
-        assert any(UUID(p["guid"]) == guid for p in api("Packages"))
         if installed():
             api("Plugins/" + str(guid), "DELETE", status=204)
             restart()
             assert not installed()
 
         for version in versions:
+            repository = origin + f"/manifest-{version}.json"
+            api("Repositories", "POST", [{"Name": service, "Url": repository, "Enabled": True}], status=204)
+            assert any(UUID(p["guid"]) == guid for p in api("Packages"))
             query = urlencode({"assemblyGuid": str(guid), "version": version, "repositoryUrl": repository})
             api("Packages/Installed/" + quote(name) + "?" + query, "POST", status=204)
             restart()

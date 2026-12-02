@@ -35,6 +35,20 @@ with a new output path outside the original worktree to start another
 passive observer. It checks the tested package digest and process
 command identities before sampling.
 
+## Exact 0.2.0.2 HLS development run
+
+The 0.2.0.2 ZIP began continuous decoded HLS playback on isolated port
+18496 at about 14:25 CST on 2026-12-02. The earliest completion is
+2026-12-03 at about 14:25 CST. The package SHA-256 is
+`d0a23db46a86501fd064aabed9af1870112b2a63c12775ef141b5689976a3dd5`.
+The run verifies both installed assemblies against the ZIP before tuning.
+It records every media sequence and decodes the normalized audio and video
+through FFmpeg. The harness records cache bytes, segments and encoder
+count in `.artifacts/qualification/0.2.0.2/hls-24h/samples.jsonl`.
+Read the final `result.json` before recording a completed result. Status
+is **NOT TESTED** for the full 24 hours while it runs. This is a
+single-viewer software HLS run.
+
 ## Release candidate
 
 **NOT TESTED** for 24 hours. Changes to source access, playout or

@@ -41,9 +41,12 @@ try:
         api("LiveStreams/Close?" + urlencode({"liveStreamId": live}), "POST", status=204)
         wait("filler playout cleanup", lambda: api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0, 20)
 
+    # The packet-bounded capture can end inside an AAC PES packet. Decode the
+    # earlier full minute strictly and leave the final capture margin unread.
     samples = array.array("h")
     samples.frombytes(subprocess.check_output(
-        [ffmpeg, "-v", "error", "-i", str(capture), "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1"],
+        [ffmpeg, "-v", "error", "-xerror", "-i", str(capture), "-t", "60", "-vn", "-ac", "1", "-ar", "8000",
+         "-f", "s16le", "pipe:1"],
     ))
     frequencies = []
     for index in range(8000, len(samples) - 8000, 8000):

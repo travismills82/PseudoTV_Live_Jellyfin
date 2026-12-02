@@ -11,7 +11,7 @@ catalogue is empty while release qualification is in progress.
 
 - [Development setup](docs/development.md)
 - [Progress](docs/progress.md)
-- [Qualification and test evidence](docs/qualification.md)
+- [Qualification and test evidence](docs/qualification-0.2.md)
 - [Endurance runs](docs/endurance.md)
 - [Upstream feature parity](docs/feature-parity.md)
 - [Licence and attribution](NOTICE)
@@ -27,4 +27,5 @@ Native programme guide with generated channel artwork.
 ![Programme guide in stock Jellyfin Web](docs/screenshots/native-artwork-guide.png)
 
 [Programme artwork](docs/screenshots/native-artwork-programme.png) ·
-[Live HLS playback](docs/screenshots/jellyfin-web-playback.png)
+[Live HLS playback](docs/screenshots/jellyfin-web-playback.png) ·
+[Physical Jellyfin Android](docs/screenshots/jellyfin-android-0.2-channels.png)

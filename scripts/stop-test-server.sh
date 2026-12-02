@@ -7,9 +7,10 @@ exec 9>"$test_root/server.lock"
 flock -n 9 || fail 'Another instance operation is running.'
 if pid="$(test_pid)"; then
     kill "$pid"
-    for ((i=0;i<100;i++)); do
+    # Jellyfin may finish database and library tasks before shutting down.
+    for ((i=0;i<240;i++)); do
         if ! test_pid >/dev/null; then break; fi
-        sleep 0.1
+        sleep 0.25
     done
     if test_pid >/dev/null; then fail 'Isolated server has not stopped.'; fi
 fi

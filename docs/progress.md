@@ -62,12 +62,15 @@ changes until this run finishes.
 
 ## Qualification branch
 
-Work for the next development checkpoint is on
+See the [0.2 development qualification](qualification-0.2.md) for package
+identity and validation. Work for this development checkpoint is on
 `feature/release-qualification` in a separate worktree. The isolated
 Jellyfin service used port 18196. Dedicated artwork, catalogue and
 security fixtures used independent localhost listeners and state.
 The original 18096 endurance instance retains its exact 0.1.0.0
-plugin and configuration. See [endurance qualification](endurance.md).
+plugin and configuration. Port 18496 is serving the exact 0.2.0.2 HLS
+endurance run. Keep both test instances and their files intact until
+the respective results have been recorded. See [endurance qualification](endurance.md).
 
 | Work area | Status and evidence |
 |---|---|

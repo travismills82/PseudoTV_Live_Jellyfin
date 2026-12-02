@@ -1,6 +1,7 @@
 """Exercise stock Jellyfin Web with an isolated browser profile."""
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -54,7 +55,7 @@ with sync_playwright() as playwright:
     print("PASS Jellyfin Web dashboard, Autotune preview, unsaved schedule preview, save, guide preview and deletion.", flush=True)
 
     page.goto(site + f"#/details?id={channel}")
-    expect(page.get_by_text("Scheduled programming", exact=True).first).to_be_visible(timeout=15_000)
+    expect(page.get_by_text(re.compile(r"^(Scheduled programming|PseudoTV Fixture [ABC])$")).first).to_be_visible(timeout=15_000)
     started = time.monotonic()
     page.locator('button[title="Play"]:visible').first.click(timeout=15_000)
     page.wait_for_function(

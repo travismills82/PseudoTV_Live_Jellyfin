@@ -76,6 +76,27 @@ serialization needs a controlled repeat before attributing it to the change.
 The 1,000-channel measurement uses the core harness with `scripts/benchmark.sh
 --stress`. The server still validates a maximum of 500 configured channels.
 
+## Exact 0.2.0.2 measurements
+
+The complete matrix was repeated while isolated Jellyfin services ran
+on the host. At 100,000 items and 500 channels, initial generation was
+872.2 ms, extension was 152.9 ms, and 14-day XMLTV serialization was
+402.8 ms for 151,785 entries and 31,572,411 bytes. The saved
+pre-qualification baseline was 4,328.7 ms initial and 2,127.3 ms
+extension. At 250,000 items and 1,000 channels, initial generation was
+4,637.6 ms, extension was 1,280.3 ms and XMLTV serialization was
+4,044.5 ms for 303,201 entries. These measurements show scheduler
+behavior under the actual shared-host load. The two CSV records are
+in the 0.2.0.2 artifact directory.
+
+An isolated HLS viewer received its first media playlist in 6.72
+seconds. Over 38 seconds the cache held at most 20 fragments and
+3,481,498 bytes, with zero bytes after required cleanup. An 85-second
+decoder test on the preceding 0.2.0.1 package read 93 HLS fragments
+with a maximum 1.43-second arrival gap. Its sampled peak was 31
+fragments and 5,393,475 bytes. The latter was a different cache
+profile, with the default playlist window and grace interval.
+
 ## Native playback
 
 The isolated server had zero PseudoTV FFmpeg workers before tuning and

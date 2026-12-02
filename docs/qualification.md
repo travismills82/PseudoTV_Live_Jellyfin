@@ -1,4 +1,6 @@
-# Development qualification
+# 0.1 development qualification
+
+See [0.2 development qualification](qualification-0.2.md) for the subsequent checkpoint.
 
 These results apply to the isolated Jellyfin 12.4.0 environment, Ubuntu
 x86-64, .NET 10 and generated media. The plugin version is 0.1.0.0.

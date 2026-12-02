@@ -129,3 +129,21 @@ the same SDK. This compile probe did not run Jellyfin 12.3 or build a catalogue
 package. An older target would require its own locked restore, package ABI
 entry and native runtime qualification. The version property supports
 checking source compatibility in one project.
+
+### Corrected 0.2.0.2 release validation
+
+At source `d8180c0af73578c9fd74a3c5def8cd3916a9ac37`, the
+[read-only release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46964480867)
+and [hosted development build](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46964438517)
+produced identical ZIP, SBOM, candidate manifest and notes. The SHA-256 was
+`1433eeaa64a313aeeb5f3f256fbd3f94bcda86e60b2069677cbaf1cfe2caf353`,
+and Jellyfin MD5 was `34cf8e9632a33df2258eb06ebbc05a49`. GitHub skipped
+the draft job. The repository release list was empty.
+
+The earlier 0.2.0.2 ZIP used for runtime qualification remains identified
+by `d0a23db4…a3dd5`. Between the two source revisions, only tooling,
+documentation and a unit test changed. All four packaged text files
+and both DLL lengths match. A binary comparison isolated 142 changed
+bytes per DLL to commit version metadata, PE/PDB IDs and stamps, debug
+checksums and module identity. All bytes outside those metadata ranges
+match. Keep the exact runtime-tested ZIP for the recorded qualification.
