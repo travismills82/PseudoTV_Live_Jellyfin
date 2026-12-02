@@ -42,11 +42,24 @@ jobs:
           ref: ${{ inputs.source || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/pseudotv-dotnet
-        with:
-          global-json-file: global.json
+      - name: Install only the pinned .NET SDK and its bundled runtime
+        shell: bash
+        run: |
+          version="$(jq -er .sdk.version global.json)"
+          if [[ "$version" != '10.0.403' ]]; then
+            printf '%s\n' 'Update the pinned Linux x64 SDK archive checksum with global.json.' >&2
+            exit 1
+          fi
+          sha512='b7b3d8461cf98b07d2552ce9199702fa3ad010ac2671a5f8cd5136f7534e50f6855ba7bbb02b11494563f1d04156276a31cda1103b900e5eecd0d9473dc7b9c5'
+          archive="$RUNNER_TEMP/dotnet-sdk-$version-linux-x64.tar.gz"
+          sdk="$RUNNER_TEMP/pseudotv-dotnet"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$archive" "https://builds.dotnet.microsoft.com/dotnet/Sdk/$version/dotnet-sdk-$version-linux-x64.tar.gz"
+          printf '%s  %s\n' "$sha512" "$archive" | sha512sum --strict --check -
+          mkdir "$sdk"
+          tar -xzf "$archive" --directory "$sdk"
+          printf '%s\n' "$sdk" >> "$GITHUB_PATH"
+          printf 'DOTNET_ROOT=%s\n' "$sdk" >> "$GITHUB_ENV"
       - run: dotnet --info
       - name: Record source and package version
         id: revision

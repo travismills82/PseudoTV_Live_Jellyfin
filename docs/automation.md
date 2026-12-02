@@ -26,20 +26,43 @@ artifact until the release and catalogue receive approval.
 | Package verification and tamper rejection | PASS | Both `2ff7019` release workflow ZIPs matched their SHA-256 and MD5 files, CycloneDX 1.6 schema, member digests, source commit and candidate manifests. Verification rejected altered manifest MD5 and SBOM digests. `package.sh --verify` accepted a locally reproduced ZIP and rejected modified copies of its manifest and SBOM. |
 | Catalogue install, upgrade and removal of hosted packages | PASS | An isolated Jellyfin 12.4.0 instance installed the downloaded `2ff7019` workflow ZIPs at versions `0.1.0.0` and `0.1.0.1` in succession through a loopback catalogue. Each restart loaded the expected version and preserved the channel configuration. Removal retained plugin data and Jellyfin started successfully. The archives were unchanged and the test manifests used loopback download URLs. |
 | Workflow syntax | PASS | Pinned actionlint 1.7.12 accepted the workflow definitions. |
-| SBOM format and scope | PASS | [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) schema validation passed for 25 components and 26 dependency nodes from the baseline 12.4 build. |
+| SBOM format and scope | PASS | [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) schema validation passed for 25 components and 26 dependency nodes from the baseline and `0.2.0.1` builds. |
+
+## Development build 0.2.0.1
+
+Source `297faebf15b9b459af9bb693d60efb7497a272be` targets Jellyfin
+12.4.0, ABI `12.4.0.0` and .NET 10.
+
+| Check | State | Evidence |
+| --- | --- | --- |
+| Hosted development packaging | PASS | [Branch push](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46960991144) and [manual dispatch](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46961049499) produced identical ZIPs, release notes, manifests and SBOMs. Both packages matched their checksum files and archive inventory. |
+| Hosted unit tests and coverage | PASS | [Build and test job](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46960991106/job/143748644751) passed all 46 tests and reported 92.61% core line coverage. |
+| Hosted native integration | FAIL | [Native integration job](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46960991106/job/143748643835) passed synthetic playout, HLS fragment decoding, plugin smoke, guide metadata revocation and concurrent native playback. The authorization suite reported that an active MPEG-TS response stayed open after Live TV permission was revoked. Native HLS, artwork, recording and storage suites were skipped after the failure. |
+| Hosted dependency audit | PASS | [Locked restore with NuGet advisories treated as errors](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46960991145) completed at the exact development source revision. |
+| Hosted package reproduced locally | PASS | SDK 10.0.403 with Roslyn running under .NET 10.0.15 reproduced the hosted ZIP, manifest and SBOM byte for byte. The ZIP SHA-256 was `b6c6a51ce6270c377e8704443cdf437ccdfd0b0c88331aa6e57fd9ccd5badad9`. |
+| Local package reproduced with checksum-pinned SDK archive | PASS | A fresh extraction of SDK 10.0.403 contained only .NET and ASP.NET Core 10.0.14. A clean checkout passed all 46 unit tests and reproduced the local ZIP and SBOM byte for byte. The ZIP SHA-256 was `231ccb61ca81ceff69003afbf9c9c2d3c7875546367a31603f8a035f53a4eb88`. |
+| Hosted packaging with only the SDK's bundled runtime | NOT TESTED | The checksum-pinned SDK extraction was tested locally. Hosted execution awaits the next development package run. |
+
+The hosted setup action installed .NET 10.0.15 from the LTS channel before SDK
+10.0.403, even with a fresh installation directory. The two builds differed
+only in PE and PDB metadata, affecting 70 bytes in the plugin assembly and
+72 bytes in the core assembly. All other DLL bytes and bundled text matched.
+The package workflow now downloads the exact official Linux x64 SDK archive and
+checks its pinned SHA-512 before extracting it. This keeps Roslyn on the runtime
+bundled with that SDK. [Microsoft .NET 10 release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json).
 
 To reproduce a hosted development package locally, use a clean checkout of the
 artifact's commit with the SDK selected by `global.json` in a private .NET
 installation. Roslyn embeds the active runtime version in the portable PDB, and
-the DLL stores that PDB's hash. The hosted package job uses a fresh SDK directory
-so a preinstalled newer runtime cannot affect compilation. Use the release
+the DLL stores that PDB's hash. Use an installation containing only the runtime
+bundled with that SDK to reproduce the package workflow. Use the release
 version through `PSEUDOTV_PACKAGE_VERSION` only if the run supplied a version
 override. Compare the downloaded ZIP to the local ZIP before comparing secondary
 metadata. The manifest records the Git commit timestamp by default. Candidate
 manifests for an isolated localhost package and for a GitHub release use
 different archive URLs.
 
-The original local build used SDK 10.0.403 with runtime 10.0.14. Its ZIP
+The earlier local build at `5122d639` used SDK 10.0.403 with runtime 10.0.14. Its ZIP
 SHA-256 was `9ca4d733d0e3662c86fb7caf623573aa8e30c95e947300e3726c829a0d1f9db8`.
 Each DLL differed from the hosted build by 72 bytes across the PE build stamp,
 module version identifier, debug directory stamp, PDB identifier and PDB hash.
@@ -51,7 +74,7 @@ and [hosted image software inventory](https://github.com/actions/runner-images/b
 
 ```sh
 CI=true scripts/validate-release.sh
-(cd .artifacts && sha256sum -c PseudoTV.Live.Jellyfin-0.1.0.0.zip.sha256)
+(cd .artifacts && sha256sum -c PseudoTV.Live.Jellyfin-0.2.0.1.zip.sha256)
 ```
 
 The inventory hashes every bundled file and separately enumerates the locked external plugin NuGet graph. For signed
