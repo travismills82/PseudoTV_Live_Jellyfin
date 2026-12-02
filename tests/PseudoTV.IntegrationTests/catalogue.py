@@ -61,7 +61,6 @@ def restart():
         subprocess.run([str(project / "scripts" / script)], check=True)
 
 
-
 def normalized(value):
     if isinstance(value, dict):
         return {key: normalized(item) for key, item in value.items() if item is not None}
@@ -128,16 +127,18 @@ with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler,
         for version in versions:
             install_version(version, select_repository(version))
             current = api("PseudoTV/Configuration")
-            assert current["Revision"] == state["Revision"]
-            assert normalized(current["Channels"]) == normalized(state["Channels"])
+            assert normalized(current) == normalized(state)
             if version == versions[0]:
                 previous_files = seed_snapshot()
                 assert set(previous_files) == {"lineup.json", "lineup.backup.json"}
             print(f"PASS Jellyfin catalogue installed and loaded version {version}, with channel state preserved.", flush=True)
 
-        # Persist the candidate's schema before simulating rollback to the saved version.
+        # Persist a candidate-only edit before restoring the earlier configuration.
         upgraded = api("PseudoTV/Configuration")
-        api("PseudoTV/Configuration", "PUT", upgraded)
+        upgraded["Channels"][0]["Name"] = "Rollback candidate marker"
+        saved = api("PseudoTV/Configuration", "PUT", upgraded)
+        assert saved["Revision"] > state["Revision"]
+        assert saved["Channels"][0]["Name"] == upgraded["Channels"][0]["Name"]
         remove_plugin()
         print("PASS Isolated catalogue removal. Jellyfin started and retained plugin data.", flush=True)
 
@@ -149,8 +150,7 @@ with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler,
             subprocess.run([str(project / "scripts/start-test-server.sh")], check=True)
         install_version(versions[0], repository)
         rolled_back = api("PseudoTV/Configuration")
-        assert rolled_back["Revision"] == state["Revision"]
-        assert normalized(rolled_back["Channels"]) == normalized(state["Channels"])
+        assert normalized(rolled_back) == normalized(state)
         print(f"PASS Catalogue rollback to {versions[0]} restored the backed-up lineup.", flush=True)
         remove_plugin()
     finally:
