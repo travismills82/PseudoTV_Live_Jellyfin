@@ -18,8 +18,8 @@ auth = 'MediaBrowser Client="PseudoTV smoke", Device="Local integration", Device
 admin = (root / "admin.token").read_text().strip()
 
 
-def request(path, method="GET", data=None, token=admin):
-    headers = {"Authorization": auth + (f', Token="{token}"' if token else "")}
+def request(path, method="GET", data=None, token=admin, headers=None):
+    headers = {**(headers or {}), "Authorization": auth + (f', Token="{token}"' if token else "")}
     if data is not None:
         headers["Content-Type"] = "application/json"
     return opener.open(

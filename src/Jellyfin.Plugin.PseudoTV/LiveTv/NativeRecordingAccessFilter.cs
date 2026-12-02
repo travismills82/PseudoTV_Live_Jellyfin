@@ -1,7 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
 using MediaBrowser.Common.Api;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Model.Dlna;
 using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Extensions;
 using MediaBrowser.Model.LiveTv;
 using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Authorization;
@@ -75,7 +80,8 @@ public sealed class NativeRecordingAccessFilter(
             return;
         }
 
-        if (security.Exists && context.RouteData.Values.TryGetValue("itemId", out var item) && IsProtectedItem(item?.ToString()))
+        if (security.Exists && context.RouteData.Values.TryGetValue("itemId", out var item)
+            && GetProtectedItem(item?.ToString()) is { Path: { } recordingPath } recording)
         {
             var request = context.HttpContext.Request;
             var rawVideo = controller == "Videos" && action is "GetVideoStream" or "GetVideoStreamByContainer";
@@ -88,6 +94,18 @@ public sealed class NativeRecordingAccessFilter(
             }
 
             RegisterResponse(context, viewer, false);
+            if (controller == "MediaInfo" && action == "GetPostedPlaybackInfo" && recording is Video video
+                && string.Equals(Path.GetExtension(recordingPath), ".ts", StringComparison.OrdinalIgnoreCase)
+                && recordings.GetActiveRecordingInfo(recordingPath) is null
+                && context.ActionArguments.TryGetValue("playbackInfoDto", out var playbackInfo))
+            {
+                // Jellyfin.Api does not ship a plugin SDK package. Read the bound public
+                // DTO's profile at this route and use the published Jellyfin.Model type.
+                if (playbackInfo?.GetType().GetProperty(nameof(DeviceProfile))?.GetValue(playbackInfo) is DeviceProfile profile)
+                {
+                    NormalizeRecordingContainers(profile, video);
+                }
+            }
         }
 
         await next().ConfigureAwait(false);
@@ -156,6 +174,99 @@ public sealed class NativeRecordingAccessFilter(
         var originalCount = page.Items.Count;
         page.Items = page.Items.Where(item => !isProtected(item)).ToArray();
         page.TotalRecordCount = Math.Max(0, page.TotalRecordCount - originalCount + page.Items.Count);
+    }
+
+    private static void NormalizeRecordingContainers(DeviceProfile profile, Video recording)
+    {
+        // Jellyfin probes MPEG-TS as "ts". Keep the client's codec and condition
+        // checks attached to their equivalent container name before native planning.
+        foreach (var entry in profile.CodecProfiles ?? [])
+        {
+            entry.Container = NormalizeTransportContainer(entry.Container);
+        }
+
+        IReadOnlyList<MediaStream>? streams = null;
+        foreach (var entry in profile.DirectPlayProfiles ?? [])
+        {
+            var normalized = NormalizeTransportContainer(entry.Container);
+            if (entry.Type != DlnaProfileType.Video || string.Equals(normalized, entry.Container, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!entry.SupportsContainer("ts") && ContainerHelper.ContainsContainer(normalized, "ts"))
+            {
+                // Jellyfin may skip its audio codec check when TS audio tracks have no
+                // default flag. Require support for all recorded audio before adding
+                // eligibility, since the client can choose its own track on DirectPlay.
+                streams ??= recording.GetMediaStreams();
+                var primaryAudio = streams.FirstOrDefault(stream => stream.Type == MediaStreamType.Audio && !stream.IsExternal);
+                if (!streams.Any(stream => stream.Type == MediaStreamType.Video && !string.IsNullOrEmpty(stream.Codec))
+                    || streams.Any(stream => stream.Type == MediaStreamType.Audio
+                        && !SupportsRecordingAudio(profile, entry, stream, primaryAudio?.Index)))
+                {
+                    continue;
+                }
+            }
+
+            entry.Container = normalized;
+        }
+
+        foreach (var entry in profile.ContainerProfiles ?? [])
+        {
+            entry.Container = NormalizeTransportContainer(entry.Container);
+        }
+
+        foreach (var entry in profile.SubtitleProfiles ?? [])
+        {
+            entry.Container = NormalizeTransportContainer(entry.Container);
+        }
+    }
+
+    private static bool SupportsRecordingAudio(DeviceProfile profile, DirectPlayProfile directPlay, MediaStream stream, int? primaryAudioIndex)
+    {
+        if (stream.IsExternal || string.IsNullOrEmpty(stream.Codec) || !directPlay.SupportsAudioCodec(stream.Codec))
+        {
+            return false;
+        }
+
+        bool Satisfies(ProfileCondition condition) => ConditionProcessor.IsVideoAudioConditionSatisfied(
+            condition, stream.Channels, stream.BitRate, stream.SampleRate, stream.BitDepth, stream.Profile,
+            primaryAudioIndex.HasValue ? stream.Index != primaryAudioIndex : null);
+
+        try
+        {
+            return !(profile.CodecProfiles ?? []).Any(entry => entry.Type == CodecType.VideoAudio
+                && entry.ContainsAnyCodec(stream.Codec, "ts")
+                && entry.ApplyConditions.All(Satisfies)
+                && !entry.Conditions.All(Satisfies));
+        }
+        catch (ArgumentException)
+        {
+            // Leave the client profile unexpanded when Jellyfin cannot evaluate its audio constraints.
+            return false;
+        }
+    }
+
+    [return: NotNullIfNotNull(nameof(containers))]
+    private static string? NormalizeTransportContainer(string? containers)
+    {
+        if (containers?.Contains("mpegts", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return containers;
+        }
+
+        var exclude = containers.StartsWith('-');
+        var entries = (exclude ? containers[1..] : containers).Split(',');
+        for (var index = 0; index < entries.Length; index++)
+        {
+            if (string.Equals(entries[index], "mpegts", StringComparison.OrdinalIgnoreCase))
+            {
+                entries[index] = "ts";
+            }
+        }
+
+        return (exclude ? "-" : string.Empty) + string.Join(',', entries);
     }
 
     private async Task<bool> IsProtectedTimer(string? routeId, BaseTimerInfoDto? posted, bool isSeries, CancellationToken cancellationToken)
@@ -247,9 +358,18 @@ public sealed class NativeRecordingAccessFilter(
             && PseudoTvBroadcast.TryParseExternalId(library.GetItemById<LiveTvChannel>(timer.ChannelId)?.ExternalId, out _);
     }
 
-    private bool IsProtectedItem(string? id) => Guid.TryParse(id, out var itemId) && IsProtectedItem(itemId);
+    private bool IsProtectedItem(string? id) => GetProtectedItem(id) is not null;
 
-    private bool IsProtectedItem(Guid id) => security.OwnsPath(library.GetItemById(id)?.Path);
+    private bool IsProtectedItem(Guid id) => GetProtectedItem(id) is not null;
+
+    private BaseItem? GetProtectedItem(string? id)
+        => Guid.TryParse(id, out var itemId) ? GetProtectedItem(itemId) : null;
+
+    private BaseItem? GetProtectedItem(Guid id)
+    {
+        var item = library.GetItemById(id);
+        return security.OwnsPath(item?.Path) ? item : null;
+    }
 
     private sealed record RecordingResponse(Guid Viewer, bool Active);
 }

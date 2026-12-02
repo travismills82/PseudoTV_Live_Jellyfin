@@ -66,6 +66,15 @@ series timers are unsupported by this integration. PseudoTV closes native
 legacy HLS playback for its dedicated recordings because that route cannot
 provide the same reader checks.
 
+When an authorized user requests native playback for a completed MPEG-TS
+recording, the plugin maps the Android profile's `mpegts` spelling to
+Jellyfin's `ts`. The plugin reads indexed audio tracks before the alias
+can add direct-play eligibility because Jellyfin can skip audio codec
+checks on transport streams without a default track. Native planning
+still applies the client requirements. Jellyfin serves compatible files
+through its guarded static video endpoint with byte ranges. Clients that
+require DVR transcoding remain unsupported.
+
 Every recording starts with the current opt-in, dedicated directory and
 library access checks. At least one unrestricted administrator must
 remain eligible. The tuner rechecks recording and shared source access
@@ -81,7 +90,8 @@ The isolated tests use synthetic content, known test IDs and temporary
 administrator, authorized, restricted, parental, disabled and anonymous
 identities. The native recording test covers creation, administrator-group
 cancellation, completed recording deletion, concurrent authorized live
-viewing, protected playback and downloads, and policy changes before,
+viewing, Android-profile negotiation, protected static byte-range playback
+and downloads, and policy changes before,
 during and after capture. It also checks that revoking Live TV access
 closes the affected administrator's active recording response while the
 recorder and an authorized viewer continue. See

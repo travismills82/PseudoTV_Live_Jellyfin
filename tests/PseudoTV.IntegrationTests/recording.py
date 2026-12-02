@@ -118,6 +118,59 @@ def assert_ts(stream):
     return packet
 
 
+def check_recording_playback_plan(item, owner_token, denied_token):
+    # The official Android 2.7.3 integrated player advertises MPEG-TS as
+    # "mpegts", but Jellyfin 12.4 reports recording files as "ts".
+    audio_codecs = "aac,ac3"
+    direct = {"Type": "Video", "Container": "mpegts", "VideoCodec": "h264", "AudioCodec": audio_codecs}
+    fallback = {"Type": "Video", "Container": "ts", "VideoCodec": "h264", "AudioCodec": audio_codecs,
+                "Protocol": "hls", "Context": "Streaming"}
+    profile = {"Name": "PseudoTV Android profile fixture", "MaxStreamingBitrate": 140000000,
+               "DirectPlayProfiles": [direct], "TranscodingProfiles": [fallback]}
+
+    def plan(device_profile, **options):
+        response = api(item + "/PlaybackInfo", "POST", {"DeviceProfile": device_profile, **options}, token=owner_token)
+        source, = response["MediaSources"]
+        assert source["Container"] == "ts" and source["Protocol"] == "File"
+        return response["PlaySessionId"], source
+
+    api(item + "/PlaybackInfo", "POST", {"DeviceProfile": profile}, token=denied_token, status=404)
+    session, source = plan(profile)
+    assert source["SupportsDirectPlay"], "Native negotiation must select DirectPlay for an advertised MPEG-TS codec pair"
+    source_query = {"mediaSourceId": source["Id"], "playSessionId": session}
+    video = "Videos/" + item.removeprefix("Items/")
+    stream = video + "/stream?" + urlencode({**source_query, "static": "true"})
+    with request(stream, token=owner_token, headers={"Range": "bytes=0-187"}) as playback:
+        assert playback.status == 206 and playback.headers["Content-Range"].startswith("bytes 0-187/")
+        assert playback.headers.get_content_type() == "video/mp2t"
+        assert playback.headers["Cache-Control"] == "private, no-store"
+        assert_ts(playback)
+    api(stream, token=denied_token, status=404)
+    api(video + "/stream", token=owner_token, status=404)
+    api(video + "/master.m3u8?" + urlencode({**source_query, "segmentContainer": "ts"}), token=owner_token, status=404)
+
+    for field, wrong_value in (("Container", "mp4,mpegts-other"), ("Container", "-webm,MPEGTS"),
+                               ("VideoCodec", "hevc"), ("AudioCodec", "opus")):
+        restricted_profile = {**profile, "DirectPlayProfiles": [{**direct, field: wrong_value}]}
+        assert not plan(restricted_profile)[1]["SupportsDirectPlay"], field
+    assert not plan(profile, EnableDirectPlay=False)[1]["SupportsDirectPlay"]
+    assert not plan(profile, MaxStreamingBitrate=64_000)[1]["SupportsDirectPlay"]
+
+    # Aliasing must preserve constraints attached to the original name.
+    width_limit = {"Condition": "LessThanEqual", "Property": "Width", "Value": "128", "IsRequired": True}
+    container = {"Type": "Video", "Container": "mpegts", "Conditions": [width_limit]}
+    codec = {**container, "Codec": "h264"}
+    assert not plan({**profile, "ContainerProfiles": [container]})[1]["SupportsDirectPlay"]
+    assert not plan({**profile, "CodecProfiles": [codec]})[1]["SupportsDirectPlay"]
+    mono = {"Condition": "Equals", "Property": "AudioChannels", "Value": "1", "IsRequired": True}
+    audio = {"Type": "VideoAudio", "Container": "mpegts", "Codec": "aac", "Conditions": [mono]}
+    assert not plan({**profile, "CodecProfiles": [audio]})[1]["SupportsDirectPlay"]
+    stereo = {**audio, "Conditions": [{**mono, "Value": "2"}]}
+    assert plan({**profile, "CodecProfiles": [stereo]})[1]["SupportsDirectPlay"]
+    print("PASS Completed MPEG-TS recording accepts the Android container alias and authorized static byte ranges. "
+          "Unsupported capabilities and unauthorized requests remain denied.", flush=True)
+
+
 try:
     settings = {**native_options, "RecordingPath": str(destination), "MovieRecordingPath": str(destination),
                 "SeriesRecordingPath": str(destination)}
@@ -261,6 +314,7 @@ try:
     with request(item + "/Download", token=second_admin) as downloaded:
         assert downloaded.read(188) == packet
     assert all(candidate["Id"] != completed_id for candidate in api("LiveTv/Recordings", token=manager)["Items"])
+    check_recording_playback_plan(item, second_admin, manager)
 
     # A recording does not retroactively lose the frames it has saved. The current
     # reader must still meet the policy before each new request.
