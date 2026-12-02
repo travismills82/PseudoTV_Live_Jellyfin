@@ -29,7 +29,7 @@ See [streaming](streaming.md), [artwork](artwork.md) and
 | Concurrent config and corrupt-state recovery | PASS in exact 0.2.0.2 hosted CI and the isolated local test. Two writers produced one success and one conflict. Corrupted primary state recovered from the previous complete revision. |
 | Native catalogue | PASS. Installed the preserved 0.1.0.0 ZIP from the isolated catalogue, upgraded to the exact 0.2.0.2 ZIP, preserved lineup configuration and removed the plugin without losing its data or Jellyfin health. The fixture stages each manifest to control Jellyfin's automatic updater. |
 | Stock Web | PASS with the exact ZIP for the dashboard, Autotune and unsaved previews, save, delete, native guide and playback past a programme boundary. The player reached 2 seconds of playback 10.24 seconds after tune. |
-| Jellyfin Android 2.7.3 | PASS with the exact ZIP on a physical OnePlus 7 Pro. Native channel names and programme rows, channel artwork, playback across a programme boundary and switching to a second channel over USB loopback. Android programme poster display, audible A/V checks, subtitles and other physical clients remain NOT TESTED. |
+| Jellyfin Android 2.7.3 | PASS with the exact ZIP on a physical OnePlus 7 Pro. Native channel names and programme rows, channel artwork, playback across a programme boundary and switching to a second channel over USB loopback. Android programme poster display, audible A/V checks, and subtitles remain NOT TESTED. Other physical clients are NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
 | Worker recovery and fillers | PASS with the exact ZIP in controlled tests for a missing synthetic source, an isolated FFmpeg termination, and an on-air post-roll filler, including a strict one-minute audio decode. Long-run mixed HDR, subtitle and repeated mid-roll qualification remain open. |
 | Native hardware | PASS with exact 0.2.0.2 on Intel VA-API and software fallback with an unavailable NVENC encoder. Other hardware remains NOT TESTED. |
 | Hosted CI and development build | PASS with exact source. CI run `46962784589`, push package `46962784624` and manual package `46962821507`. |
@@ -37,14 +37,14 @@ See [streaming](streaming.md), [artwork](artwork.md) and
 | Hosted dependencies | PASS for the locked NuGet dependency audit. No applicable advisory reported. See [automation](automation.md). |
 | Core performance | PASS for all 20 standard scenarios and the optional 250,000-item stress scenario. Native server and cache scaling beyond the controlled fixtures remain open. |
 | Production | PASS. The original Jellyfin process on port 8096 remained active. Qualification used separate loopback instances and generated media. |
-| Original MPEG-TS endurance | NOT TESTED for 24 hours. In progress on the preserved exact 0.1.0.0 build. |
-| 0.2.0.2 HLS endurance | NOT TESTED for 24 hours. The independent exact-build decoded HLS run is in progress. |
-| Stable readiness | BLOCKED on completed endurance, remaining parity, DVR policy, wider playback/client and final security qualification. Stable publication and production installation require administrator approval. |
+| Original MPEG-TS endurance | NOT TESTED for 24 hours. Stopped by owner request on the preserved exact 0.1.0.0 build. Current 24-hour gate deferred. |
+| 0.2.0.2 HLS endurance | NOT TESTED for 24 hours. The exact-build decoded HLS run was stopped by owner request. Current 24-hour gate deferred. |
+| Stable readiness | BLOCKED on remaining parity, DVR policy, instrumented playback, physical Android qualification and final security qualification. Stable publication and production installation require administrator approval. |
 
 The complete source-based inventory and unresolved behaviors are in
 [feature parity](feature-parity.md). Exact earlier package evidence is
 retained in [0.1 qualification](qualification.md). See
-[endurance qualification](endurance.md) for both active runs.
+[endurance qualification](endurance.md) for both stopped runs.
 
 ## Outstanding scope
 
@@ -61,7 +61,7 @@ matrix](feature-parity.md) identifies the applicable limitations and
 their tests. Available samples establish transport and feature behavior
 in controlled cases. Repeated sub-two-second tuning alignment, decoded
 A/V synchronization, HDR and subtitle behavior, large-library runtime
-scaling and the additional physical client matrix remain open.
+scaling and remaining official Android checks are open.
 
 Production installation and rollback will be prepared for approval
 after isolation qualification. The tracked stable manifest contains no

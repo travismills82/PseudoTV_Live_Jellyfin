@@ -8,9 +8,15 @@ CycloneDX SBOM. Draft creation is opt-in. Catalogue and stable publication
 require owner approval. See [automation and qualification evidence](automation.md).
 
 Before asking for approval, verify the reproducible build, automated tests,
-security, actual catalogue install/upgrade/removal, streaming, compatible
-clients, benchmark results and a completed 24-hour playback run. Record
-all untested, blocked and failed cases in [progress](progress.md).
+security, actual catalogue installation, upgrade from 0.2.0.2, removal
+and rollback, bounded HLS storage, applicable upstream parity, tuned
+playback accuracy and sync, benchmark results and completed documentation.
+Run automated stock Jellyfin Web integration and qualify the exact
+candidate in the official Jellyfin Android app. Android is the only
+required physical client. Record other platforms as NOT TESTED —
+OUTSIDE REQUIRED QUALIFICATION SCOPE. The owner has deferred 24-hour
+runs for the current qualification. Record all untested, blocked and
+failed cases in [progress](progress.md).
 
 ## Production preparation
 

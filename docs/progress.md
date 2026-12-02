@@ -18,9 +18,9 @@ Jellyfin instance and synthetic media unless a row names a different scope.
 | 12–13. Dashboard, import and parity | PASS for native embedded resource serving and Kodi migration dry-run through the isolated administrator API. Administrator XMLTV and M3U export passed over localhost. Additional legacy data sets and rule mappings remain open. |
 | 14. Security | PASS for the isolated administrator/anonymous policy checks, native stream ownership, and rich guide revocation without refresh. Locked dependency audit reported no applicable advisories. Wider HLS, artwork and recording authorization remain open. |
 | 15. Automated testing | PASS for 33 unit tests, isolated integration and native streaming. Unique covered core source lines reached 93.03%, including 98.33% across the scheduler, source index, calendar, pools, filters and rule models. |
-| 16. Clients | PASS for stock Jellyfin Web dashboard and HLS playback through one scheduled boundary. PASS for physical Jellyfin Android 2.7.3 native channels, playback across a boundary and channel switching. Other physical clients are NOT TESTED. |
+| 16. Clients | PASS for stock Jellyfin Web dashboard and HLS playback through one scheduled boundary. PASS for physical Jellyfin Android 2.7.3 native channels, playback across a boundary and channel switching. Other physical clients are NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. Automated stock Web coverage remains required. |
 | 17. Performance | PASS for the requested core load matrix and zero FFmpeg processes when idle or after controlled disconnect. Isolated server performance and viewer scaling remain open. |
-| 18. Endurance | NOT TESTED. The 8-second harness passed. A continuous MPEG-TS test of the development ZIP began at 13:18 CST on 2026-12-02 and is in progress. |
+| 18. Endurance | NOT TESTED. The 8-second harness passed. A continuous MPEG-TS test of the development ZIP began at 13:18 CST on 2026-12-02 and was stopped at the owner's request. The 24-hour gate is deferred for the current qualification. |
 | 19. Builds and distribution | PASS for byte-identical ZIP construction from two independent checkouts of the development source commit. PASS for a localhost catalogue install of 0.1.0.0, upgrade to 0.1.0.1 with preserved channel state, and removal with Jellyfin data intact. Repeated on the exact development ZIP. Hosted CI remains NOT TESTED. |
 | 20. Release candidate | BLOCKED on incomplete feature and qualification gates. Stable publication and production installation require owner approval. |
 
@@ -42,23 +42,15 @@ maximum video DTS gap and 40.0 ms audio DTS gap in both software and VA-API.
 1. Build and start the isolated instance using [development](development.md).
 2. Run the integration and native streaming suite against the current build
    and rerun the relevant checks after changes to authorization or playout.
-3. Verify native artwork and expand client and security coverage.
+3. Complete official Android and automated stock Web coverage, plus security and DVR verification.
 4. Bound native HLS cache growth, complete the remaining parity features and
-   finish the release endurance and system tests before requesting review.
+   finish the current system tests before requesting review.
 
 ## Endurance handoff
 
-The active worker reads the isolated station from the exact development
-package recorded in [qualification](qualification.md). Its process identity
-is in .artifacts/endurance-24h/runner.pid. Read endurance.samples.jsonl for
-progress and wait for endurance.result.json before recording PASS or FAIL.
-The first attempt stopped in preflight because a guide refresh overlapped the
-temporary access-revocation test. The harness now waits for guide refresh
-completion and republishes the neutral lineup after restoring viewer policy.
-
-The isolated instance is serving the endurance client. Use a separate
-instance for tests requiring restarts, configuration changes or user policy
-changes until this run finishes.
+Both long development runs were stopped at the owner's request. Their exact
+packages, worktree state and partial evidence are preserved. The owner has
+deferred 24-hour runs during the current qualification. See [endurance](endurance.md).
 
 ## Qualification branch
 
@@ -68,9 +60,7 @@ identity and validation. Work for this development checkpoint is on
 Jellyfin service used port 18196. Dedicated artwork, catalogue and
 security fixtures used independent localhost listeners and state.
 The original 18096 endurance instance retains its exact 0.1.0.0
-plugin and configuration. Port 18496 is serving the exact 0.2.0.2 HLS
-endurance run. Keep both test instances and their files intact until
-the respective results have been recorded. See [endurance qualification](endurance.md).
+plugin and configuration. Port 18496 retains the exact 0.2.0.2 HLS test instance. Both readers and their FFmpeg workers exited. Keep the saved evidence available. See [endurance qualification](endurance.md).
 
 | Work area | Status and evidence |
 |---|---|
@@ -80,4 +70,4 @@ the respective results have been recorded. See [endurance qualification](enduran
 | Scheduling and Autotune | PASS for focused deterministic core regressions. Mixed channel sources and genre weighting are tracked in [feature parity](feature-parity.md). |
 | Performance | PASS for the 20-scenario scheduler matrix and 250,000-item core stress fixture, with the server's 500-channel validation limit kept in place. See [measurements](performance-report.md). |
 | Hosted Actions | PASS for hosted CI, development package, manual build, dependency audit and package-only release validation of the named tooling commits. Refer to [automation](automation.md) for exact builds and reproducibility. |
-| Full release qualification | BLOCKED pending exhaustive security and DVR verification, current package client and catalogue tests, remaining parity work and a completed exact-build endurance run. |
+| Full release qualification | BLOCKED pending exhaustive security and DVR verification, instrumented Android playback, the current candidate catalogue and rollback tests, and remaining parity work. |

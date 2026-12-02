@@ -9,6 +9,12 @@ Development takes place on [`develop`](https://github.com/travismills82/PseudoTV
 The current development target is Jellyfin 12.4.0 and .NET 10. The stable
 catalogue is empty while release qualification is in progress.
 
+The official Jellyfin Android app is the required physical client.
+Automated stock Web tests cover administration, guide, artwork and server
+integration. Android TV, iOS, Roku, Media Player, smart TVs and third-party
+clients are NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE.
+The owner has deferred 24-hour runs for the current qualification.
+
 - [Development setup](docs/development.md)
 - [Progress](docs/progress.md)
 - [Qualification and test evidence](docs/qualification-0.2.md)

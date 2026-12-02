@@ -7,9 +7,10 @@
 | Jellyfin FFmpeg 8.1.3 with software or Intel VA-API | PASS for the controlled FFmpeg fixtures. See [progress](progress.md) for native tests. |
 | Jellyfin Web | PASS on exact 0.1.0.0 and 0.2.0.2 for stock Web administration, native guide and HLS playback through a programme boundary on headless Chrome. |
 | Jellyfin Android 2.7.3, physical OnePlus 7 Pro | PASS on exact 0.1.0.0 and 0.2.0.2 for native channels, programme rows, playback through a boundary and channel switching. Channel artwork displayed on 0.2.0.2. Android programme poster display, audible A/V checks and subtitles remain NOT TESTED. |
-| Android TV, Jellyfin Media Player, iOS, Roku, smart TV, third-party | NOT TESTED. |
+| Android TV, Jellyfin Media Player, iOS, Roku, smart TV, third-party | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
 
-For a physical client, point the device at an authorized isolated Jellyfin
+The official Jellyfin Android app is the only mandatory physical client.
+Automated stock Jellyfin Web coverage remains required. Point the Android device at an authorized isolated Jellyfin
 instance. Check Live TV channels, the guide, artwork and descriptions. Tune
 mid-programme and verify against visible timecodes. Play through transitions,
 switch channels, reconnect, and exercise audio, subtitles and fullscreen.
