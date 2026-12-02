@@ -56,7 +56,10 @@ graphics are outside the supported format. The authorization checks use
 Jellyfin's administrator policy for upload and preview. Library artwork
 is resolved by item ID, requires shared audience access, and participates
 in the same active and buffered stream authorization checks as programme
-media. A missing or deleted graphic leaves an unbranded programme.
+media. Settings take effect when the next programme is encoded. A missing
+or deleted graphic leaves an unbranded programme. Back up the
+`pseudotv-watermarks-v1` data folder together with the lineup if a
+server move must preserve uploaded graphics.
 
 The overlay composites on the CPU after software normalization and before
 the existing hardware upload. Intel VA-API continues to encode the output

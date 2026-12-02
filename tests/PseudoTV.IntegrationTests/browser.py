@@ -55,7 +55,7 @@ with sync_playwright() as playwright:
     expect(dashboard.locator("[data-status]")).to_contain_text("Graphic uploaded")
     graphic_id = editor.locator('[name="GraphicChoice"]').input_value()
     assert len(graphic_id) in (32, 36)
-    editor.get_by_label("Graphic position").select_option("Center")
+    editor.locator('[name="GraphicPosition"]').select_option("Center")
     editor.get_by_role("button", name="Preview graphic placement", exact=True).click()
     canvas = editor.locator("[data-graphic-preview]")
     expect(canvas).to_be_visible()
@@ -94,7 +94,7 @@ with sync_playwright() as playwright:
     page.once("dialog", lambda dialog: dialog.accept())
     row.get_by_role("button", name="Delete", exact=True).click()
     expect(row).to_have_count(0, timeout=15_000)
-    print("PASS Jellyfin Web dashboard, Autotune and unsaved previews, watermark and export settings round-trip, "
+    print("PASS Jellyfin Web dashboard, Autotune and unsaved previews, graphic preview, watermark and export settings round-trip, "
           "guide preview and deletion.", flush=True)
 
     page.goto(site + f"#/details?id={channel}")
