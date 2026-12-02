@@ -89,6 +89,34 @@ checksum-pinned [Jellyfin FFmpeg 8.1.3 portable release](https://github.com/jell
 The job unpacks all three under the runner's temporary directory and starts
 the fixture on loopback with its own generated media and Jellyfin state.
 
+## Development build 0.2.0.2
+
+Source `2d572c4cf22704015e35b4752ce117f9b4de87c7` targets Jellyfin
+12.4.0, ABI `12.4.0.0` and .NET 10.
+
+| Check | State | Evidence |
+| --- | --- | --- |
+| Hosted push and manual development packages | PASS | The runner verified the official SDK archive and used .NET runtime 10.0.14. Both builds produced identical ZIPs, manifests, release notes and SBOMs. The hosted ZIP and SBOM matched the tested local build byte for byte. [Push package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962784624), [manual package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962821507). |
+| Hosted unit tests and dependency audit | PASS | All 52 unit tests passed and core line coverage was 94.34%. The locked dependency restore completed with NuGet audit warnings treated as errors. [Unit tests](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962784589/job/143755218343), [dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962784763). |
+| Hosted native integration | PASS | The fixture verified active MPEG-TS revocation, native HLS authorization and cleanup, artwork updates and authorization, recording and recording ACLs, concurrent configuration updates and storage recovery. The HLS cache plateaued for 38 seconds at 19 retained segments with a peak of 3,345,383 bytes. [Native integration job](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962784589/job/143755217868). |
+| Read-only release execution | PASS | The requested `0.2.0.2` package was uploaded with checksums and a candidate manifest. The draft job was skipped. [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962819352). |
+| Read-only release archive identity | FAIL | The version override changed `PseudoTV.Core` from `1.0.0` to `0.2.0.2`. Both DLLs differed from the development archive. [Package job](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46962819352/job/143755360206). |
+| Manifest and inventory validation | PASS | All three downloaded packages matched their SHA-256 and MD5 files, candidate manifest metadata, CycloneDX 1.6 schema and archived file digests. |
+
+The exact local and hosted development ZIP has SHA-256
+`d0a23db46a86501fd064aabed9af1870112b2a63c12775ef141b5689976a3dd5`
+and Jellyfin MD5 `e3e0ed6d5da300eda77100a22b084c64`.
+The historical read-only release variant has SHA-256
+`017b82c404d6c33dee95bb065f71ac15167a658807d7e1c1bc39922a8c1804ea`
+and Jellyfin MD5 `9c6de19f08e4c48a0c8cf8014cd2fc7a`.
+The build script now applies the MSBuild version override only when the
+requested version differs from the plugin project's Release version.
+With the correction, a local release-style build explicitly requesting
+`0.2.0.2` reproduced the hosted development ZIP, manifest and SBOM byte for byte.
+A separate build requesting `0.2.0.99` passed the assembly version check and
+package verification. Both local builds passed all 52 tests. Hosted execution
+of the corrected release-style build remains untested.
+
 ## ABI compatibility probe
 
 [Jellyfin 12.4](https://github.com/jellyfin/jellyfin/releases/tag/v12.4) was the
