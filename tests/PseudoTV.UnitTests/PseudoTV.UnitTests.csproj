@@ -10,6 +10,7 @@
     <PackageReference Include="coverlet.collector" Version="6.0.4" PrivateAssets="all" />
     <ProjectReference Include="../../src/PseudoTV.Core/PseudoTV.Core.csproj" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Migration/KodiMigration*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/GeneratedChannelLogo.cs" Link="GeneratedChannelLogo.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

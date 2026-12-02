@@ -1,0 +1,217 @@
+using System.Globalization;
+using Jellyfin.Plugin.PseudoTV.LiveTv;
+using MediaBrowser.Controller.Drawing;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Model.Drawing;
+using MediaBrowser.Model.Entities;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using PseudoTV.Core;
+
+namespace Jellyfin.Plugin.PseudoTV.Artwork;
+
+/// <summary>Resolves artwork through live lineup permissions without persisting library art on guide items.</summary>
+public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast broadcast, ILibraryManager library, IImageProcessor images)
+{
+    private const string ProgrammePrefix = "pseudotv-slot-";
+    private const int MaximumImageBytes = 16 * 1024 * 1024;
+    private const int MaximumSourceDimension = 5000;
+    private readonly SemaphoreSlim _imageProcessors = new(2);
+
+    internal bool IsNativeItem(BaseItem item) => item switch
+    {
+        LiveTvChannel => PseudoTvBroadcast.TryParseExternalId(item.ExternalId, out _),
+        LiveTvProgram => item.ExternalId?.StartsWith(ProgrammePrefix, StringComparison.Ordinal) == true &&
+            library.GetItemById<LiveTvChannel>(item.ChannelId) is { } channel &&
+            PseudoTvBroadcast.TryParseExternalId(channel.ExternalId, out _),
+        _ => false
+    };
+
+    internal (ChannelDefinition Channel, Programme? Programme)? FindNativeItem(BaseItem native)
+    {
+        var nativeChannel = native as LiveTvChannel ?? library.GetItemById<LiveTvChannel>(native.ChannelId);
+        if (nativeChannel is null || !PseudoTvBroadcast.TryParseExternalId(nativeChannel.ExternalId, out var channelId) ||
+            broadcast.GetChannel(channelId) is not { } channel)
+        {
+            return null;
+        }
+
+        if (native is LiveTvChannel)
+        {
+            return (channel, null);
+        }
+
+        if (native is not LiveTvProgram programme ||
+            lineup.GetSchedule(channelId)?.At(new DateTimeOffset(DateTime.SpecifyKind(programme.StartDate, DateTimeKind.Utc))) is not { } slot ||
+            slot.Start.UtcDateTime != programme.StartDate ||
+            !string.Equals(programme.ExternalId, ProgrammePrefix + slot.Id.ToString("N") + "_" + nativeChannel.ExternalId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return (channel, slot);
+    }
+
+    internal Asset? ForChannel(ChannelDefinition channel, ImageType requested, Func<Guid, BaseItem?> shared)
+    {
+        if (requested is not (ImageType.Primary or ImageType.Logo) ||
+            lineup.GetSchedule(channel.Id)?.Programmes.FirstOrDefault(entry => entry.MediaId is Guid id && shared(id) is not null) is not { } programme)
+        {
+            return null;
+        }
+
+        var candidates = channel.Sources.CollectionIds.Concat(channel.Sources.PlaylistIds).Concat(channel.Sources.SeriesIds);
+        if (channel.LogoItemId is Guid explicitId)
+        {
+            candidates = candidates.Prepend(explicitId);
+        }
+
+        foreach (var candidate in candidates)
+        {
+            if (shared(candidate) is { } item && Select(item, ImageType.Logo, ImageType.Primary, ImageType.Thumb) is { } image)
+            {
+                return image;
+            }
+        }
+
+        if (programme.MediaId is Guid mediaId && shared(mediaId) is Episode episode &&
+            shared(episode.SeriesId) is { } series && Select(series, ImageType.Logo, ImageType.Primary) is { } seriesImage)
+        {
+            return seriesImage;
+        }
+
+        return Fallback(channel);
+    }
+
+    internal Asset? ForProgramme(Programme programme, BaseItem? media, ImageType requested, Func<Guid, BaseItem?> shared)
+    {
+        if (media is null)
+        {
+            return null;
+        }
+
+        var series = media is Episode episode ? shared(episode.SeriesId) : null;
+        var configured = programme.ArtworkItemId is Guid artworkId && artworkId != media.Id ? shared(artworkId) : null;
+        return requested switch
+        {
+            ImageType.Primary when media is Episode => Select(configured, ImageType.Thumb, ImageType.Primary)
+                ?? Select(media, ImageType.Thumb, ImageType.Primary) ?? Select(series, ImageType.Thumb, ImageType.Primary),
+            ImageType.Primary => Select(configured, ImageType.Primary) ?? Select(media, ImageType.Primary, ImageType.Thumb),
+            ImageType.Thumb => Select(configured, ImageType.Thumb)
+                ?? Select(media, ImageType.Thumb) ?? Select(series, ImageType.Thumb),
+            ImageType.Backdrop => Select(configured, ImageType.Backdrop)
+                ?? Select(media, ImageType.Backdrop) ?? Select(series, ImageType.Backdrop),
+            ImageType.Logo => Select(media, ImageType.Logo) ?? Select(series, ImageType.Logo),
+            _ => null
+        };
+    }
+
+    internal Asset ForProgrammePrimary(ChannelDefinition channel, Programme programme, BaseItem media, Func<Guid, BaseItem?> shared) =>
+        ForProgramme(programme, media, ImageType.Primary, shared) ?? Fallback(channel);
+
+    internal async Task<IActionResult> OpenAsync(Asset asset, ImageType requested, CancellationToken cancellationToken)
+    {
+        if (asset is { Number: int number })
+        {
+            return new FileContentResult(GeneratedChannelLogo.Draw(number, asset.Colored), "image/png");
+        }
+
+        if (!await _imageProcessors.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false))
+        {
+            return new StatusCodeResult(StatusCodes.Status429TooManyRequests);
+        }
+
+        try
+        {
+            var source = asset.Image!;
+            var dimensions = images.GetImageDimensions(source.Path);
+            if (dimensions.Width is <= 0 or > MaximumSourceDimension || dimensions.Height is <= 0 or > MaximumSourceDimension)
+            {
+                return new NotFoundResult();
+            }
+
+            var (path, mime, _) = await images.ProcessImage(new ImageProcessingOptions
+            {
+                Item = asset.Item!,
+                ItemId = asset.Item!.Id,
+                Image = source,
+                Quality = 85,
+                MaxWidth = requested == ImageType.Backdrop ? 768 : 480,
+                MaxHeight = requested == ImageType.Backdrop ? 432 : 480,
+                SupportedOutputFormats = [ImageFormat.Png, ImageFormat.Jpg, ImageFormat.Webp]
+            }).ConfigureAwait(false);
+            if (mime is not ("image/png" or "image/jpeg" or "image/webp"))
+            {
+                return new NotFoundResult();
+            }
+
+            var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16384, FileOptions.Asynchronous);
+            return new FileStreamResult(file, mime);
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return new NotFoundResult();
+        }
+        finally
+        {
+            _imageProcessors.Release();
+        }
+    }
+
+    internal static Asset Fallback(ChannelDefinition channel)
+    {
+        var colored = channel.Sources.IncludeGenres.Length > 0;
+        return new Asset(null, null, channel.Number, colored,
+            FormattableString.Invariant($"station-v1-{channel.Number}-{colored}"));
+    }
+
+    private static Asset? Select(BaseItem? item, params ImageType[] types)
+    {
+        if (item is null)
+        {
+            return null;
+        }
+
+        foreach (var type in types)
+        {
+            var image = item.GetImageInfo(type, 0);
+            if (image is null || !image.IsLocalFile || !Path.IsPathFullyQualified(image.Path) ||
+                Path.GetExtension(image.Path).ToUpperInvariant() is not (".PNG" or ".JPG" or ".JPEG" or ".WEBP"))
+            {
+                continue;
+            }
+
+            try
+            {
+                var file = new FileInfo(image.Path);
+                if (!file.Exists || file.Length is <= 0 or > MaximumImageBytes)
+                {
+                    continue;
+                }
+
+                var info = new ItemImageInfo
+                {
+                    Path = image.Path,
+                    Type = image.Type,
+                    DateModified = file.LastWriteTimeUtc,
+                    Width = image.Width,
+                    Height = image.Height
+                };
+                var stamp = string.Create(CultureInfo.InvariantCulture,
+                    $"{item.Id:N}:{type}:{image.Path}:{file.LastWriteTimeUtc.Ticks}:{file.Length}");
+                return new Asset(item, info, null, false, stamp);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // An item or its image was removed during metadata refresh.
+            }
+        }
+
+        return null;
+    }
+
+    internal sealed record Asset(BaseItem? Item, ItemImageInfo? Image, int? Number, bool Colored, string Stamp);
+}
