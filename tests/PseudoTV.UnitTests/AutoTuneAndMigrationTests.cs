@@ -124,6 +124,44 @@ public sealed class AutoTuneAndMigrationTests
     }
 
     [Fact]
+    public void KodiImportMapsNightlyGuideRulesWithoutChangingTheNativeChannel()
+    {
+        var document = """
+            {"channels":[{"name":"Example","number":7,"group":["Cinema"],"path":["/media/movies"],
+              "rules":{"1101":{"values":{"0":" Kids | | Music | kids "}},
+                       "1103":{"values":{"0":"100"}},"1104":{"values":{"0":" Films & Friends "}}}}]}
+            """;
+        var preview = KodiMigration.Preview(document, null, KodiRuleDialect.Auto, Resolve);
+        Assert.Empty(preview.Issues);
+        var channel = Assert.Single(preview.Channels);
+        Assert.True(channel.Enabled);
+        Assert.True(channel.ShowInGuide);
+        Assert.Equal("Example", channel.Name);
+        Assert.Equal(7, channel.Number);
+        Assert.Equal("Cinema", channel.Group);
+        var export = Assert.IsType<ChannelExportRules>(channel.ExportRules);
+        Assert.Equal(["Kids", "Music"], export.HiddenGroups);
+        Assert.Equal(100, export.PlaylistStartNumber);
+        Assert.Equal("Films & Friends", export.Label);
+    }
+
+    [Theory]
+    [InlineData(1101, "[]")]
+    [InlineData(1102, "\"/media/logo.png\"")]
+    [InlineData(1103, "1000")]
+    [InlineData(1104, "\"Station\\u0001Name\"")]
+    public void KodiImportReportsUnsupportedExportOptions(int id, string option)
+    {
+        var document = FormattableString.Invariant($$$"""
+            {"channels":[{"name":"Example","number":7,"path":["/media/movies"],
+              "rules":{"{{{id}}}":{"values":{"0":{{{option}}} }} }}]}
+            """);
+        var preview = KodiMigration.Preview(document, null, KodiRuleDialect.Nightly, Resolve);
+        Assert.False(Assert.Single(preview.Channels).Enabled);
+        Assert.Contains(preview.Issues, issue => issue.Code == "RuleUnsupported");
+    }
+
+    [Fact]
     public void KodiImportNeverResolvesRemoteOrUnknownPathAndReportsItsUnsupportedRule()
     {
         var document = """

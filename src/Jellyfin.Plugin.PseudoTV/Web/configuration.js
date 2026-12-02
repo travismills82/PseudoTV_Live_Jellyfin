@@ -178,6 +178,9 @@ export default function (view) {
         fields.WatermarkPosition.value = enumValue(channel.Watermark?.Position, watermarkPositions) || 'TopRight';
         fields.WatermarkOpacity.value = channel.Watermark?.OpacityPercent ?? 70;
         fields.WatermarkSize.value = channel.Watermark?.SizePercent ?? 10;
+        fields.ExportLabel.value = channel.ExportRules?.Label ?? '';
+        fields.HiddenExportGroups.value = (channel.ExportRules?.HiddenGroups ?? []).join('\n');
+        fields.PlaylistStartNumber.value = channel.ExportRules?.PlaylistStartNumber ?? '';
         const sources = channel.Sources ?? {};
         pickedItems = new Set(sources.ItemIds ?? []);
         const selectedScopes = Object.values(scopeFields).flatMap(name => sources[name] ?? []);
@@ -347,6 +350,12 @@ export default function (view) {
             multiplier !== editing.Rules?.GenreWeight?.Multiplier) {
             rules.GenreWeight = keyword || multiplier ? { Keyword: keyword, Multiplier: multiplier ?? 1 } : undefined;
         }
+        const exportLabel = fields.ExportLabel.value.trim();
+        const hiddenGroups = fields.HiddenExportGroups.value.split('\n').map(group => group.trim()).filter(Boolean);
+        const playlistStartNumber = optionalNumber(fields.PlaylistStartNumber);
+        const exportRules = exportLabel || hiddenGroups.length || playlistStartNumber !== undefined
+            ? { Label: exportLabel || undefined, HiddenGroups: hiddenGroups, PlaylistStartNumber: playlistStartNumber }
+            : undefined;
         return {
             ...editing, Name: fields.Name.value.trim(), Number: Number(fields.Number.value),
             Group: fields.Group.value.trim() || undefined, LogoItemId: fields.LogoItemId.value.trim() || undefined,
@@ -355,7 +364,7 @@ export default function (view) {
                 Enabled: fields.WatermarkEnabled.checked, Position: fields.WatermarkPosition.value,
                 OpacityPercent: Number(fields.WatermarkOpacity.value), SizePercent: Number(fields.WatermarkSize.value)
             },
-            Sources: sources, Rules: rules, Blocks: blocks
+            Sources: sources, Rules: rules, Blocks: blocks, ExportRules: exportRules
         };
     }
 

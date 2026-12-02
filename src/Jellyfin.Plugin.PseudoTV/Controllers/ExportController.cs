@@ -33,9 +33,12 @@ public sealed class ExportController(
 
         var origin = GetOrigin();
         using var output = new StringWriter();
-        GuideExports.WriteM3u(output, Channels(cancellationToken),
+        var options = lineup.Options;
+        var audience = access.GetAudience();
+        var details = access.MayPublishMetadata(options, audience);
+        GuideExports.WriteM3u(output, Channels(options, audience, details, cancellationToken),
             channel => new Uri(origin, $"PseudoTV/Export/Stream/{channel.Id:N}/stream.ts"),
-            id => ArtworkUri(origin, id), new Uri(origin, "PseudoTV/Export/Xmltv"));
+            id => ArtworkUri(origin, id), new Uri(origin, "PseudoTV/Export/Xmltv"), includeChannelDetails: details);
         return File(Encoding.UTF8.GetBytes(output.ToString()), "audio/x-mpegurl", "pseudotv.m3u");
     }
 
@@ -56,7 +59,6 @@ public sealed class ExportController(
         var handedOff = false;
         try
         {
-            var channels = Channels(cancellationToken);
             var start = clock.GetUtcNow();
             var end = start.AddDays(lineup.State.Configuration.Schedule.GuideDays);
             var schedules = new Dictionary<Guid, ChannelSchedule>();
@@ -65,7 +67,8 @@ public sealed class ExportController(
             var audience = access.GetAudience();
             var cache = new Dictionary<Guid, bool>();
             var details = access.MayPublishMetadata(options, audience);
-            foreach (var channel in channels)
+            var channels = Channels(options, audience, details, cancellationToken);
+            foreach (var channel in GuideExports.GetListedChannels(channels))
             {
                 if (lineup.GetSchedule(channel.Id) is not { } schedule)
                 {
@@ -97,7 +100,8 @@ public sealed class ExportController(
             output = new FileStream(Path.Combine(directory, $"{Guid.NewGuid():N}.xml"), FileMode.CreateNew,
                 FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
             var origin = GetOrigin();
-            GuideExports.WriteXmlTv(output, channels, schedules, start, end, id => ArtworkUri(origin, id), cancellationToken);
+            GuideExports.WriteXmlTv(output, channels, schedules, start, end, id => ArtworkUri(origin, id), cancellationToken,
+                includeChannelDetails: details);
             output.Position = 0;
             var file = File(output, "application/xml", "pseudotv.xml");
             HttpContext.Response.RegisterForDispose(new ExportLease());
@@ -158,21 +162,21 @@ public sealed class ExportController(
 
     private bool ExportEnabled() => lineup.Options is { Enabled: true, EnableAuthenticatedExports: true };
 
-    private ChannelDefinition[] Channels(CancellationToken cancellationToken)
+    private ChannelDefinition[] Channels(NativeTvOptions options, IReadOnlyList<Jellyfin.Database.Implementations.Entities.User> audience,
+        bool allowDetails, CancellationToken cancellationToken)
     {
-        var options = lineup.Options;
-        var audience = access.GetAudience();
-        var allowDetails = access.MayPublishMetadata(options, audience);
         return broadcast.GetChannels(cancellationToken).Select(channel =>
         {
             PseudoTvBroadcast.TryParseExternalId(channel.Id, out var id);
-            var definition = allowDetails ? broadcast.GetChannel(id) : null;
+            var definition = broadcast.GetChannel(id);
             return new ChannelDefinition
             {
                 Id = id,
-                Name = definition?.Name ?? channel.Name,
+                Name = allowDetails ? definition?.Name ?? channel.Name : channel.Name,
                 Group = definition?.Group,
-                LogoItemId = definition?.LogoItemId is Guid logo && GetArtworkPath(logo, options, audience) is not null ? logo : null,
+                ExportRules = definition?.ExportRules,
+                LogoItemId = allowDetails && definition?.LogoItemId is Guid logo && GetArtworkPath(logo, options, audience) is not null
+                    ? logo : null,
                 Number = int.Parse(channel.Number, System.Globalization.CultureInfo.InvariantCulture)
             };
         }).ToArray();

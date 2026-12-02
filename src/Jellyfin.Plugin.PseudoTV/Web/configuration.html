@@ -57,6 +57,13 @@
               <label>Watermark opacity (%) <input name="WatermarkOpacity" type="number" required min="10" max="100"></label>
               <label>Watermark size (% of frame height) <input name="WatermarkSize" type="number" required min="5" max="20"></label></p>
             </fieldset>
+            <details>
+              <summary>Playlist and XMLTV exports</summary>
+              <p><label>Export channel name <input name="ExportLabel" maxlength="200"></label></p>
+              <p><label>Hide channel groups from exports (one per line)<br><textarea name="HiddenExportGroups" rows="3"></textarea></label></p>
+              <p><label>Playlist starting number <input name="PlaylistStartNumber" type="number" min="0" max="999" step="1"></label></p>
+              <p>Group exclusions apply to both exports. The highest-numbered channel with a positive starting number sets the M3U numbering for the whole lineup.</p>
+            </details>
             <fieldset>
               <legend>Channel rules</legend>
               <p><label>Playback order <select name="Order"></select></label>

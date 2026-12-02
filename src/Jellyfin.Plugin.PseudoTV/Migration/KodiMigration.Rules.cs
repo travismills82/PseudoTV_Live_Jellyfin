@@ -35,7 +35,7 @@ public static partial class KodiMigration
                 }
 
                 legacy |= LegacyIds.ContainsKey(id);
-                nightly |= LegacyIds.ContainsValue(id);
+                nightly |= LegacyIds.ContainsValue(id) || id is 1101 or 1102 or 1103 or 1104;
             }
         }
 
@@ -47,22 +47,23 @@ public static partial class KodiMigration
         };
     }
 
-    private static (ChannelRules Rules, ScheduleBlock[] Blocks, bool ShowInGuide) ReadRules(
+    private static (ChannelRules Rules, ScheduleBlock[] Blocks, bool ShowInGuide, ChannelExportRules? ExportRules) ReadRules(
         JsonElement input, int index, Guid channelId, KodiRuleDialect dialect,
         IReadOnlyDictionary<string, KodiSourceMatch[]> matches, List<KodiMigrationIssue> issues)
     {
         var rules = new ChannelRules();
         var showInGuide = true;
         var blocks = new List<ScheduleBlock>();
+        ChannelExportRules? exportRules = null;
         if (input.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
-            return (rules, [], true);
+            return (rules, [], true, null);
         }
 
         if (input.ValueKind != JsonValueKind.Object || input.EnumerateObject().Take(65).Count() > 64)
         {
             issues.Add(new(index, "RuleShape", "Channel rules must be an object containing up to 64 rules.", true));
-            return (rules, [], true);
+            return (rules, [], true, null);
         }
 
         var mapped = new SortedDictionary<int, JsonElement>();
@@ -130,6 +131,17 @@ public static partial class KodiMigration
                 case 1100 when ReadFlag(first, false, out var hidden) && KnownOptions(values, "0"):
                     showInGuide = !hidden;
                     break;
+                case 1101 when KnownOptions(values, "0") && ReadHiddenGroups(first, out var groups):
+                    exportRules = (exportRules ?? new()) with { HiddenGroups = groups };
+                    break;
+                case 1103 when KnownOptions(values, "0") &&
+                    ReadNumber(first, 0, 0, ConfigurationValidation.MaximumPlaylistStartNumber, out var startNumber):
+                    exportRules = (exportRules ?? new()) with { PlaylistStartNumber = startNumber };
+                    break;
+                case 1104 when KnownOptions(values, "0") &&
+                    ReadOptionalText(first, ConfigurationValidation.MaximumExportLabelLength, out var label):
+                    exportRules = (exportRules ?? new()) with { Label = label };
+                    break;
                 case 507 when ReadNumber(Property(values, "2"), 22, 0, 23, out var nightStart) &&
                     ReadNumber(Property(values, "3"), 6, 0, 23, out var nightEnd) &&
                     nightStart != nightEnd && KnownOptions(values, "0", "1", "2", "3"):
@@ -143,7 +155,7 @@ public static partial class KodiMigration
             }
         }
 
-        return (rules, blocks.ToArray(), showInGuide);
+        return (rules, blocks.ToArray(), showInGuide, exportRules);
 
         void AddDaypart(JsonElement source, int start, int end, string slot)
         {
@@ -186,6 +198,30 @@ public static partial class KodiMigration
     {
         enabled = fallback;
         return value.ValueKind == JsonValueKind.Undefined || TryBoolean(value, out enabled);
+    }
+
+    private static bool ReadHiddenGroups(JsonElement value, out string[] groups)
+    {
+        groups = [];
+        if (!ReadOptionalText(value, 500, out var text))
+        {
+            return false;
+        }
+
+        if (text is not null)
+        {
+            groups = text.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+
+        return groups.Length <= 128 && groups.All(group => group.Length <= ConfigurationValidation.MaximumLabelLength);
+    }
+
+    private static bool ReadOptionalText(JsonElement value, int maximumLength, out string? text)
+    {
+        text = StringValue(value, maximumLength);
+        return value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined || text is not null ||
+            value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetString());
     }
 
     private static int? ToSeconds(int minutes) => minutes == 0 ? null : minutes * 60;

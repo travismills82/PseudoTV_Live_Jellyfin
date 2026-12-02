@@ -10,6 +10,7 @@ public sealed record ChannelDefinition
     public Guid? LogoItemId { get; init; }
     public StationWatermark Watermark { get; init; } = new();
     public bool ShowInGuide { get; init; } = true;
+    public ChannelExportRules? ExportRules { get; init; }
     public string? AutoKey { get; init; }
     public MediaFilter Sources { get; init; } = new();
     public ChannelRules Rules { get; init; } = new();
@@ -30,6 +31,13 @@ public sealed record StationWatermark
     public WatermarkPosition Position { get; init; } = WatermarkPosition.TopRight;
     public int OpacityPercent { get; init; } = 70;
     public int SizePercent { get; init; } = 10;
+}
+
+public sealed record ChannelExportRules
+{
+    public string[] HiddenGroups { get; init; } = [];
+    public int? PlaylistStartNumber { get; init; }
+    public string? Label { get; init; }
 }
 
 public enum PlaybackOrder

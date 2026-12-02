@@ -186,7 +186,7 @@ public static partial class KodiMigration
             issues.Add(new(index, "Enable", "The channel enabled flag is invalid.", true));
         }
 
-        var (rules, blocks, showInGuide) = ReadRules(Property(source, "rules"), index, id, dialect, matches, issues);
+        var (rules, blocks, showInGuide, exportRules) = ReadRules(Property(source, "rules"), index, id, dialect, matches, issues);
         var channel = new ChannelDefinition
         {
             Id = id,
@@ -195,6 +195,7 @@ public static partial class KodiMigration
             Group = groups.FirstOrDefault(),
             Enabled = enabled && !issues.Skip(firstIssue).Any(NeedsReview),
             ShowInGuide = showInGuide,
+            ExportRules = exportRules,
             LogoItemId = logo,
             Sources = programSources,
             Rules = rules,

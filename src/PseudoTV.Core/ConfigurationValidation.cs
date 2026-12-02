@@ -4,6 +4,8 @@ public static class ConfigurationValidation
 {
     public const int MaximumLabelLength = 128;
     public const int MaximumChannelNumber = 999_999;
+    public const int MaximumExportLabelLength = 200;
+    public const int MaximumPlaylistStartNumber = 999;
     public const int MaximumChannels = 500;
     public const int MaximumLineupEntries = 750_000;
     internal const int MaximumRepeatMinutes = 10_080;
@@ -39,6 +41,13 @@ public static class ConfigurationValidation
         else
         {
             errors.Add("Station watermark must be an object.");
+        }
+
+        if (channel.ExportRules is { } export)
+        {
+            Labels(errors, export.HiddenGroups, "Hidden export groups");
+            Range(errors, export.PlaylistStartNumber, 0, MaximumPlaylistStartNumber, "Playlist starting number");
+            Label(errors, export.Label, "Export label", maximumLength: MaximumExportLabelLength);
         }
 
         Filter(errors, channel.Sources, "Channel sources");

@@ -68,6 +68,58 @@ def refresh_guide():
     wait("completed native guide refresh", complete, seconds=180)
 
 
+def verify_export_rules(channel_id):
+    original = api("PseudoTV/Configuration")
+    remaining = next(channel for channel in original["Channels"] if UUID(channel["Id"]) == UUID(channel_id))
+    hidden = next(channel for channel in original["Channels"] if channel is not remaining)
+    hidden_key, remaining_key = UUID(hidden["Id"]).hex, UUID(remaining["Id"]).hex
+    original_stations = {str(item.get("ChannelNumber")): item["Id"] for item in api("LiveTv/Channels")["Items"]}
+    label = 'Synthetic & "Alternate"'
+    draft = {
+        **original,
+        "Channels": [
+            {**remaining, "ExportRules": {
+                "HiddenGroups": [" export test group "], "PlaylistStartNumber": 80, "Label": label,
+            }},
+            {**hidden, "Group": "Export Test Group"},
+        ],
+        "Broadcast": {**original["Broadcast"], "PublishProgrammeMetadata": True},
+    }
+    api("PseudoTV/Configuration", "PUT", draft)
+    try:
+        playlist = api("PseudoTV/Export/M3u").decode()
+        assert f"""tvg-id="{remaining_key}" tvg-name="Synthetic & 'Alternate'" tvg-chno="80" """ in playlist
+        assert hidden_key not in playlist
+        guide = ElementTree.fromstring(api("PseudoTV/Export/Xmltv"))
+        assert [(entry.get("id"), entry.findtext("display-name")) for entry in guide.findall("channel")] == [
+            (remaining_key, label),
+        ]
+        assert {entry.get("channel") for entry in guide.findall("programme")} == {remaining_key}
+        stations = {str(item.get("ChannelNumber")): item for item in api("LiveTv/Channels")["Items"]}
+        for channel in (remaining, hidden):
+            number = str(channel["Number"])
+            assert stations[number]["Id"] == original_stations[number]
+            assert stations[number]["Name"] == channel["Name"]
+        api("PseudoTV/Export/M3u", token=None, status=401)
+        api("PseudoTV/Export/Xmltv", token=None, status=401)
+
+        current = api("PseudoTV/Configuration")
+        current["Broadcast"]["PublishProgrammeMetadata"] = False
+        api("PseudoTV/Configuration", "PUT", current)
+        redacted = api("PseudoTV/Export/M3u").decode()
+        neutral = f"PseudoTV {remaining['Number']}"
+        assert f'tvg-id="{remaining_key}" tvg-name="{neutral}" tvg-chno="80"' in redacted
+        assert hidden_key not in redacted and "group-title" not in redacted and "Alternate" not in redacted
+        guide = ElementTree.fromstring(api("PseudoTV/Export/Xmltv"))
+        assert [entry.findtext("display-name") for entry in guide.findall("channel")] == [neutral]
+        assert {entry.findtext("title") for entry in guide.findall("programme")} == {"Scheduled programming"}
+    finally:
+        latest = api("PseudoTV/Configuration")
+        original["Revision"] = latest["Revision"]
+        api("PseudoTV/Configuration", "PUT", original)
+    print("PASS Authenticated M3U and XMLTV export rules, native identity and metadata redaction.")
+
+
 def configure():
     assert api("System/Info/Public", token=None)["Version"] == "12.4.0"
     assert any(UUID(p["Id"]) == UUID("d6e690ae-2c3b-44fb-b983-ef57483bfee0") for p in api("Plugins"))
@@ -151,6 +203,7 @@ def configure():
                  lambda: api("LiveTv/Programs?" + urlencode({"channelIds": native_id, "limit": 10}))["Items"])
     assert all(programme["Name"] == "Scheduled programming" for programme in guide)
     assert api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0
+    verify_export_rules(channel_id)
     (root / "smoke-channel.json").write_text(json.dumps({"native": native_id, "configured": channel_id}))
     print(f"PASS localhost Jellyfin 12.4.0 plugin load, dashboard resources, configuration revision, "
           f"synthetic library, manual channel, Autotune, Kodi migration, authenticated exports, native tuner and "

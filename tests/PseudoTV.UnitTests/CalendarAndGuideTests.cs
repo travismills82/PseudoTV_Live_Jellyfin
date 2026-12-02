@@ -128,6 +128,90 @@ public sealed class CalendarAndGuideTests
         Assert.NotNull(document.Root.Elements("programme").Skip(1).First().Element("previously-shown"));
     }
 
+    [Fact]
+    public void ExportRulesFilterBothOutputsRenumberThePlaylistAndKeepNativeIdentity()
+    {
+        var date = At("2026-01-01T00:00:00Z");
+        const string label = "WQRF & \"Partners\" <1>";
+        var renamed = Channel() with
+        {
+            Group = "Movies",
+            ExportRules = new() { Label = label, PlaylistStartNumber = 50 }
+        };
+        var hidden = Channel() with
+        {
+            Id = Id(2), Number = 20, Group = "  PRIVATE ",
+            ExportRules = new() { HiddenGroups = [" Private ", "Off-Air"], PlaylistStartNumber = 120 }
+        };
+        var unchanged = Channel() with { Id = Id(3), Number = 30, ExportRules = new() { PlaylistStartNumber = 0 } };
+        var offAir = Channel() with { Id = Id(4), Number = 40, Group = "Off-Air" };
+        var disabled = Channel() with
+        {
+            Id = Id(5), Number = 999, Enabled = false,
+            ExportRules = new() { HiddenGroups = ["Movies"], PlaylistStartNumber = 990 }
+        };
+        var lineup = new[] { disabled, unchanged, hidden, offAir, renamed };
+        var item = Media(6, "Scheduled film", 600);
+        var settings = new ScheduleSettings { GuideDays = 1 };
+        var schedules = lineup.ToDictionary(channel => channel.Id,
+            channel => Scheduler.Extend(channel, new(), [item], null, settings, date));
+        var resolved = new List<ChannelDefinition>();
+
+        using var playlist = new StringWriter();
+        GuideExports.WriteM3u(playlist, lineup, channel =>
+        {
+            resolved.Add(channel);
+            return new Uri($"https://example.test/play/{channel.Id:N}");
+        });
+
+        var text = playlist.ToString();
+        Assert.Collection(resolved, first => Assert.Same(renamed, first), second => Assert.Same(unchanged, second));
+        Assert.Contains($"tvg-id=\"{renamed.Id:N}\" tvg-name=\"WQRF & 'Partners' <1>\" tvg-chno=\"120\"", text);
+        Assert.Contains($"tvg-id=\"{unchanged.Id:N}\" tvg-name=\"{unchanged.Name}\" tvg-chno=\"121\"", text);
+        Assert.DoesNotContain(hidden.Id.ToString("N"), text);
+        Assert.DoesNotContain(offAir.Id.ToString("N"), text);
+
+        using var xml = new MemoryStream();
+        GuideExports.WriteXmlTv(xml, lineup, schedules, date, date.AddMinutes(1));
+        xml.Position = 0;
+        var guide = XDocument.Load(xml).Root!;
+        var ids = new[] { renamed.Id.ToString("N"), unchanged.Id.ToString("N") };
+        Assert.Equal(ids, guide.Elements("channel").Select(station => station.Attribute("id")?.Value));
+        Assert.Equal([label, unchanged.Name],
+            guide.Elements("channel").Select(station => station.Element("display-name")?.Value));
+        Assert.Equal(ids, guide.Elements("programme").Select(programme => programme.Attribute("channel")?.Value));
+        Assert.All(guide.Elements("programme"), programme => Assert.Equal(item.Title, programme.Element("title")?.Value));
+    }
+
+    [Fact]
+    public void RedactedExportsKeepGroupFiltersAndSuppressExportNamesGroupsAndLogos()
+    {
+        var date = At("2026-01-01T00:00:00Z");
+        var visible = Channel() with
+        {
+            Name = "PseudoTV 10", Group = "Private group name", LogoItemId = Id(2),
+            ExportRules = new() { Label = "Private export name", HiddenGroups = ["Hidden"] }
+        };
+        var hidden = Channel() with { Id = Id(3), Number = 30, Group = "Hidden" };
+        var lineup = new[] { visible, hidden };
+        using var playlist = new StringWriter();
+        GuideExports.WriteM3u(playlist, lineup, selected => new Uri($"https://example.test/play/{selected.Id:N}"),
+            _ => throw new InvalidOperationException("Redacted artwork was resolved."), includeChannelDetails: false);
+
+        Assert.Contains($"tvg-id=\"{visible.Id:N}\" tvg-name=\"PseudoTV 10\"", playlist.ToString());
+        Assert.DoesNotContain("Private", playlist.ToString());
+        Assert.DoesNotContain(hidden.Id.ToString("N"), playlist.ToString());
+
+        using var xml = new MemoryStream();
+        GuideExports.WriteXmlTv(xml, lineup, new Dictionary<Guid, ChannelSchedule>(), date, date.AddMinutes(1),
+            _ => throw new InvalidOperationException("Redacted artwork was resolved."), includeChannelDetails: false);
+        xml.Position = 0;
+        var station = Assert.Single(XDocument.Load(xml).Root!.Elements("channel"));
+        Assert.Equal(visible.Id.ToString("N"), station.Attribute("id")?.Value);
+        Assert.Equal("PseudoTV 10", station.Element("display-name")?.Value);
+        Assert.Null(station.Element("icon"));
+    }
+
     private static ScheduleBlock Block(int id, MediaItem item, TimeOnly from, TimeOnly to) => new()
     {
         Id = Id(id), StartTime = from, EndTime = to, FixedBoundaries = true, Sources = new MediaFilter { ItemIds = [item.Id] }

@@ -7,7 +7,8 @@ namespace PseudoTV.Core;
 public static class GuideExports
 {
     public static void WriteM3u(TextWriter writer, IReadOnlyList<ChannelDefinition> channels,
-        Func<ChannelDefinition, Uri> streamUri, Func<Guid, Uri?>? artworkUri = null, Uri? guideUri = null)
+        Func<ChannelDefinition, Uri> streamUri, Func<Guid, Uri?>? artworkUri = null, Uri? guideUri = null,
+        bool includeChannelDetails = true)
     {
         writer.Write("#EXTM3U");
         if (guideUri is not null)
@@ -16,43 +17,52 @@ public static class GuideExports
         }
 
         writer.Write('\n');
-        foreach (var channel in Listed(channels))
+        var number = Eligible(channels)
+            .Where(channel => channel.ExportRules?.PlaylistStartNumber > 0)
+            .MaxBy(channel => (channel.Number, channel.Id))?.ExportRules?.PlaylistStartNumber;
+        foreach (var channel in GetListedChannels(channels))
         {
+            var name = DisplayName(channel, includeChannelDetails);
             writer.Write("#EXTINF:-1");
             WriteAttribute(writer, "tvg-id", ChannelKey(channel));
-            WriteAttribute(writer, "tvg-name", channel.Name);
-            WriteAttribute(writer, "tvg-chno", channel.Number.ToString(CultureInfo.InvariantCulture));
-            if (channel.Group is not null)
+            WriteAttribute(writer, "tvg-name", name);
+            WriteAttribute(writer, "tvg-chno", (number ?? channel.Number).ToString(CultureInfo.InvariantCulture));
+            number += 1;
+            if (includeChannelDetails && channel.Group is not null)
             {
                 WriteAttribute(writer, "group-title", channel.Group);
             }
 
-            if (Artwork(channel.LogoItemId, artworkUri) is string logo)
+            if (includeChannelDetails && Artwork(channel.LogoItemId, artworkUri) is string logo)
             {
                 WriteAttribute(writer, "tvg-logo", logo);
             }
 
             writer.Write(',');
-            writer.WriteLine(OneLine(channel.Name));
+            writer.WriteLine(OneLine(name));
             writer.WriteLine(RequireHttp(streamUri(channel)).AbsoluteUri);
         }
     }
 
     public static void WriteXmlTv(Stream destination, IReadOnlyList<ChannelDefinition> channels,
         IReadOnlyDictionary<Guid, ChannelSchedule> schedules, DateTimeOffset start, DateTimeOffset end,
-        Func<Guid, Uri?>? artworkUri = null, CancellationToken cancellationToken = default)
+        Func<Guid, Uri?>? artworkUri = null, CancellationToken cancellationToken = default,
+        bool includeChannelDetails = true)
     {
         using var writer = XmlWriter.Create(destination, new XmlWriterSettings { Encoding = new UTF8Encoding(false) });
         writer.WriteStartDocument();
         writer.WriteStartElement("tv");
         writer.WriteAttributeString("generator-info-name", "PseudoTV Live for Jellyfin");
-        var all = Listed(channels).ToArray();
+        var all = GetListedChannels(channels).ToArray();
         foreach (var channel in all)
         {
             writer.WriteStartElement("channel");
             writer.WriteAttributeString("id", ChannelKey(channel));
-            Element(writer, "display-name", channel.Name);
-            Icon(writer, Artwork(channel.LogoItemId, artworkUri));
+            Element(writer, "display-name", DisplayName(channel, includeChannelDetails));
+            if (includeChannelDetails)
+            {
+                Icon(writer, Artwork(channel.LogoItemId, artworkUri));
+            }
             writer.WriteEndElement();
         }
 
@@ -145,8 +155,25 @@ public static class GuideExports
         writer.WriteEndElement();
     }
 
-    private static IEnumerable<ChannelDefinition> Listed(IEnumerable<ChannelDefinition> channels) =>
-        channels.Where(channel => channel.Enabled && channel.ShowInGuide).OrderBy(channel => channel.Number).ThenBy(channel => channel.Id);
+    public static IEnumerable<ChannelDefinition> GetListedChannels(IReadOnlyList<ChannelDefinition> channels)
+    {
+        var hidden = Eligible(channels)
+            .SelectMany(channel => channel.ExportRules?.HiddenGroups ?? [])
+            .Select(group => group.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Eligible(channels)
+            .Where(channel => hidden.Count == 0 || channel.Group is null || !hidden.Contains(channel.Group.Trim()))
+            .OrderBy(channel => channel.Number)
+            .ThenBy(channel => channel.Id);
+    }
+
+    private static IEnumerable<ChannelDefinition> Eligible(IEnumerable<ChannelDefinition> channels) =>
+        channels.Where(channel => channel.Enabled && channel.ShowInGuide);
+
+    private static string DisplayName(ChannelDefinition channel, bool includeChannelDetails) =>
+        includeChannelDetails && !string.IsNullOrWhiteSpace(channel.ExportRules?.Label)
+            ? channel.ExportRules.Label
+            : channel.Name;
 
     private static string ChannelKey(ChannelDefinition channel) => channel.Id.ToString("N");
 

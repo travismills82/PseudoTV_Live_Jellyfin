@@ -30,4 +30,14 @@ guarded by the scheduling window.
 Open Advanced sources and rules for typed JSON source filters, channel
 rules, filler pools and calendar blocks. See [channel rules](channel-rules.md).
 
+Open **Playlist and XMLTV exports** to give the station an export-specific
+name or enter group exclusions, one per line. A group exclusion omits every
+matching channel from both exports, including its XMLTV programmes. Matches
+ignore case and surrounding whitespace. The highest-numbered eligible
+channel with a positive playlist starting number sets consecutive M3U
+numbers for the filtered lineup. A blank or zero value adds no numbering rule.
+The override name follows the programme metadata setting and authorization
+policy. This section controls the authenticated exports and leaves the native
+channel numbers and names in the Live TV guide intact.
+
 [Channel manager with an isolated synthetic lineup](screenshots/jellyfin-channel-manager.png)
