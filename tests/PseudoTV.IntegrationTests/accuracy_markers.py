@@ -20,7 +20,7 @@ CLIPS = {
 }
 
 
-def filters(clip_id):
+def filters(clip_id, title):
     # Bit cells are uniform luminance. A fixed prefix and suffix reject slates,
     # overlays and screenshots with the wrong crop.
     marker = ["drawbox=x=iw*0.09:y=ih*0.395:w=iw*0.82:h=ih*0.13:color=black:t=fill"]
@@ -41,17 +41,17 @@ def filters(clip_id):
     marker.extend([
         "drawbox=x=iw*0.47:y=ih*0.56:w=iw*0.06:h=ih*0.10:color=black:t=fill",
         "drawbox=x=iw*0.47:y=ih*0.56:w=iw*0.06:h=ih*0.10:color=white:t=fill:enable='lt(mod(t+0.0001,1),0.1)'",
-        f"drawtext=text='{CLIPS[clip_id][1]} %{{pts\\:hms}}':fontcolor=white:fontsize=h*0.07:"
+        f"drawtext=text='{title} %{{pts\\:hms}}':fontcolor=white:fontsize=h*0.07:"
         "box=1:boxcolor=black:x=(w-tw)/2:y=h*0.73",
     ])
     return ",".join(marker)
 
 
-def generate(directory, ffmpeg):
+def generate(directory, ffmpeg, clips=CLIPS):
     directory = directory.absolute()
     if directory.resolve() != directory:
         raise ValueError("Refusing a redirected fixture directory")
-    for clip_id, (relative, _name, size, fps, encoder, audio_encoder, duration) in CLIPS.items():
+    for clip_id, (relative, title, size, fps, encoder, audio_encoder, duration) in clips.items():
         output = directory / relative
         pending = output.with_suffix(".pending")
         if output.resolve() != output or pending.resolve() != pending:
@@ -67,7 +67,7 @@ def generate(directory, ffmpeg):
         args = [
             ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-y",
             "-f", "lavfi", "-i", f"testsrc2=size={size}:rate={fps}",
-            "-f", "lavfi", "-i", audio, "-vf", filters(clip_id), "-t", str(duration),
+            "-f", "lavfi", "-i", audio, "-vf", filters(clip_id, title), "-t", str(duration),
             "-c:v", encoder, *codec, "-pix_fmt", "yuv420p",
             "-c:a", audio_encoder, "-ar", "48000", "-ac", "2", "-f", "matroska", str(pending),
         ]

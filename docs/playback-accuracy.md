@@ -221,3 +221,19 @@ The last advance seen on the phone was 6.45 seconds after the permission
 change, consistent with the client playing previously received data. A
 subsequent tune attempt from the cached channel grid produced no picture
 and opened no producer.
+
+### Native mid-roll capture
+
+The isolated mid-roll test uses a 76-second marked feature and an
+eight-second marked bumper. It tunes into the feature five seconds
+before the planned break and decodes the feature, bumper and remaining
+feature from one native MPEG-TS session. The exact 0.2.0.3 run started at
+the measured 55-second source position and resumed the same feature
+at 60.000 seconds. The test stores the observed PTS interval and source
+clocks in the synthetic fixture's `midroll-evidence.json`.
+
+Run it after the accuracy fixture setup on a fresh isolated test instance.
+
+```bash
+python3 tests/PseudoTV.IntegrationTests/midroll.py   "$PWD/.test-server" "$PSEUDOTV_TEST_PORT" /usr/lib/jellyfin-ffmpeg/ffmpeg
+```

@@ -124,3 +124,36 @@ The median host MPEG-TS switch to decoded video was 658.6 ms. Android
 HLS median Play-to-visible-video was 7.10 seconds, including the first
 playlist window and playback buffering. See [the detailed timing
 distribution](playback-accuracy.md).
+
+## Exact 0.2.0.3 short HLS resource sample
+
+The isolated software profile used 640×360 at 30 fps with synthetic media.
+Each row samples 12 seconds once the playlist is ready. The sampler read
+Jellyfin's diagnostics and the isolated Jellyfin process and its FFmpeg
+children. CPU is a percent of one core, summed across these processes.
+Worker CPU sampling misses ticks from processes that both start and exit
+between samples. The trials kept playlists refreshing without decoding
+client-side video. The Android measurements cover actual player decode.
+
+| Active viewers | Median CPU on one core | Peak Jellyfin RSS MiB | Peak worker RSS MiB | Peak workers | Peak HLS bytes |
+|---|---:|---:|---:|---:|---:|
+| None | 0.92% | 422.9 | 0 | 0 | 0 |
+| One | 27.67% | 433.3 | 73.2 | 2 | 3,505,498 |
+| Two on one channel | 63.15% | 449.0 | 146.9 | 4 | 7,895,236 |
+| Two on different channels | 49.80% | 456.3 | 144.9 | 4 | 7,783,507 |
+| One after switching to another channel | 23.52% | 452.8 | 71.7 | 2 | 3,518,598 |
+
+The maximum sampled Jellyfin descriptor and thread counts were 557 and
+25. The isolated server wrote 5.91 MiB in the same-channel sample, as
+reported by Linux process I/O accounting. It returned to zero streaming
+workers, playlists and HLS bytes after the last connection. The current
+HLS path keeps separate authenticated pipelines even for the same channel.
+These short software trials establish a resource baseline. GPU utilization,
+higher simultaneous viewer counts and live operation with a large
+Jellyfin library still require separate measurements.
+
+One warm isolated restart took 31.21 seconds to reach the startup script's
+HTTP readiness check. The synthetic fixture's Jellyfin database file
+occupied 4,759,552 bytes. Both figures include the test server's loaded
+libraries and plugins. Cold startup and large-library storage remain
+unmeasured.
