@@ -1,0 +1,115 @@
+<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.js">
+  <div data-role="content">
+    <div class="content-primary">
+      <h2>PseudoTV Live for Jellyfin</h2>
+      <p data-status role="status" aria-live="polite"></p>
+      <div data-workspace hidden>
+        <section>
+          <h3>Channels</h3>
+          <label>Search channels <input type="search" data-channel-search></label>
+          <div>
+            <button is="emby-button" type="button" class="raised" data-create>Create channel</button>
+            <button is="emby-button" type="button" class="raised" data-autotune>Autotune</button>
+            <button is="emby-button" type="button" class="raised" data-bulk-enable>Enable selected</button>
+            <button is="emby-button" type="button" class="raised" data-bulk-disable>Disable selected</button>
+          </div>
+          <div data-channels class="itemsContainer"></div>
+        </section>
+        <section data-editor hidden>
+          <h3 data-editor-title>Channel settings</h3>
+          <form data-channel-form>
+            <p><label>Name <input name="Name" required maxlength="128"></label>
+            <label>Number <input name="Number" type="number" required min="1" max="999999"></label>
+            <label>Group <input name="Group" maxlength="128"></label></p>
+            <p><label><input name="Enabled" type="checkbox"> Enabled</label>
+            <label><input name="ShowInGuide" type="checkbox"> Show in guide</label></p>
+            <fieldset>
+              <legend>Sources</legend>
+              <label>Libraries, collections and playlists <select name="Sources" multiple size="6"></select></label>
+              <p><label>Search playable items <input type="search" data-item-search maxlength="128"></label>
+              <button type="button" is="emby-button" data-find-items>Search items</button></p>
+              <div data-items></div>
+              <p data-selected-items></p>
+              <label>Logo item ID <input name="LogoItemId" maxlength="36"></label>
+            </fieldset>
+            <fieldset>
+              <legend>Rules</legend>
+              <p><label>Playback order <select name="Order"></select></label>
+              <label>Minimum minutes between repeats <input name="MinimumRepeatMinutes" type="number" min="0" max="10080"></label>
+              <label>Pad to minute interval <input name="PadToMinutes" type="number" min="1" max="1440"></label></p>
+              <p><label>Include genres <input name="IncludeGenres" placeholder="Separated by commas"></label>
+              <label>Exclude genres <input name="ExcludeGenres" placeholder="Separated by commas"></label></p>
+              <details>
+                <summary>Advanced sources and rules</summary>
+                <p><label>Source filters (JSON)<br><textarea name="SourceFilters" rows="6" cols="58"></textarea></label></p>
+                <p><label>Channel rules and fillers (JSON)<br><textarea name="Rules" rows="6" cols="58"></textarea></label></p>
+                <p><label>Schedule blocks (JSON)<br><textarea name="Blocks" rows="6" cols="58"></textarea></label></p>
+              </details>
+            </fieldset>
+            <button is="emby-button" type="submit" class="raised button-submit">Save channel</button>
+            <button is="emby-button" type="button" data-cancel>Cancel</button>
+          </form>
+        </section>
+        <section data-preview hidden>
+          <h3>Upcoming programming</h3>
+          <ol data-programmes></ol>
+        </section>
+        <details>
+          <summary>Autotune and Live TV settings</summary>
+          <form data-settings>
+            <p><label>Minimum items <input name="MinimumItems" type="number" min="1"></label>
+            <label>Minimum content minutes <input name="MinimumMinutes" type="number" min="0"></label>
+            <label>Maximum automatic channels <input name="MaximumChannels" type="number" min="1" max="500"></label></p>
+            <p><label>Starting number <input name="StartingNumber" type="number" min="1" max="999999"></label>
+            <label>Number step <input name="NumberStep" type="number" min="1" max="1000"></label>
+            <label><input name="RefreshAutomaticChannels" type="checkbox"> Add new automatic channels during refresh</label></p>
+            <p><label>Guide days <input name="GuideDays" type="number" min="1" max="31"></label>
+            <label>Protected minutes <input name="ProtectedMinutes" type="number" min="0" max="1440"></label>
+            <label>Time zone <input name="TimeZoneId" maxlength="128"></label></p>
+            <p><label><input name="BroadcastEnabled" type="checkbox"> Enable native Live TV</label>
+            <label>Shared libraries <select name="SharedLibraryIds" multiple size="6"></select></label></p>
+            <p>Shared channels are available only when their content is accessible to every enabled Jellyfin account.</p>
+            <p><label><input name="PublishProgrammeMetadata" type="checkbox"> Publish programme metadata and artwork to the shared Jellyfin guide</label></p>
+            <p><label><input name="EnableAuthenticatedExports" type="checkbox"> Allow administrator-authenticated IPTV exports</label></p>
+            <p><label>Hardware acceleration <select name="HardwareAcceleration"></select></label>
+            <label>Width <input name="Width" type="number" min="320" max="3840" step="2"></label>
+            <label>Height <input name="Height" type="number" min="180" max="2160" step="2"></label>
+            <label>Frame rate <input name="FramesPerSecond" type="number" min="20" max="60"></label>
+            <label>Maximum streams <input name="MaximumStreams" type="number" min="1" max="16"></label></p>
+            <details>
+              <summary>Advanced settings</summary>
+              <p><label>Autotune settings (JSON)<br><textarea name="AutoTune" rows="6" cols="58"></textarea></label></p>
+              <p><label>Default rules and fillers (JSON)<br><textarea name="Defaults" rows="6" cols="58"></textarea></label></p>
+              <p><label>Output settings (JSON)<br><textarea name="Broadcast" rows="6" cols="58"></textarea></label></p>
+            </details>
+            <button is="emby-button" type="submit" class="raised button-submit">Save settings</button>
+          </form>
+        </details>
+        <details>
+          <summary>Import and export</summary>
+          <p><label>Configuration file <input type="file" accept="application/json,.json" data-import-file></label>
+          <button is="emby-button" type="button" data-import>Import configuration</button>
+          <button is="emby-button" type="button" data-export>Export configuration</button></p>
+          <p><button is="emby-button" type="button" data-xmltv>Export XMLTV</button>
+          <button is="emby-button" type="button" data-m3u>Export M3U</button></p>
+          <p><label>Kodi channel export <input type="file" accept="application/json,.json" data-kodi-channels></label>
+          <label>Kodi settings (optional) <input type="file" accept="application/xml,text/xml,.xml" data-kodi-settings></label>
+          <label>Kodi rule numbering <select data-kodi-dialect>
+            <option value="Auto">Detect</option><option value="Nightly">Nightly</option><option value="Legacy">Legacy</option>
+          </select></label></p>
+          <button is="emby-button" type="button" data-kodi-preview>Preview Kodi migration</button>
+          <button is="emby-button" type="button" data-kodi-apply disabled>Add proposed channels and settings</button>
+          <pre data-kodi-proposal></pre>
+        </details>
+        <details>
+          <summary>Diagnostics</summary>
+          <button is="emby-button" type="button" data-diagnostics>Refresh diagnostics</button>
+          <button is="emby-button" type="button" data-scan>Refresh library</button>
+          <button is="emby-button" type="button" data-regenerate>Regenerate schedules</button>
+          <button is="emby-button" type="button" data-guide>Refresh Jellyfin guide</button>
+          <pre data-report></pre>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>

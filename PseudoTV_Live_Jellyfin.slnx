@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Jellyfin.Plugin.PseudoTV/Jellyfin.Plugin.PseudoTV.csproj" />
+    <Project Path="src/PseudoTV.Core/PseudoTV.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PseudoTV.UnitTests/PseudoTV.UnitTests.csproj" />
+    <Project Path="tests/PseudoTV.StreamingTests/PseudoTV.StreamingTests.csproj" />
+    <Project Path="tests/PseudoTV.PerformanceTests/PseudoTV.PerformanceTests.csproj" />
+  </Folder>
+</Solution>

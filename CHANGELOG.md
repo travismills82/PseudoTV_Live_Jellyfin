@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0.0 development
+
+- Added a native Jellyfin tuner and listings provider for scheduled virtual TV.
+- Added the library index, Autotune, manual lineup management and persistent UTC schedules.
+- Added on-demand FFmpeg MPEG-TS normalization, station slates and optional hardware encoding.
+- Added protected rolling guide regeneration, scoped calendar rules and timed filler insertion.
+- Added revisioned configuration, administrator export and Kodi migration preview.
+- Added isolated runtime, core, streaming, browser and catalogue test tooling.
+- See [progress](docs/progress.md) for the verified scope and release gates.

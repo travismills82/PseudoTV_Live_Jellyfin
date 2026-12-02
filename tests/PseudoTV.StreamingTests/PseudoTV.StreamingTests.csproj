@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/PseudoTV.Core/PseudoTV.Core.csproj" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/LiveTv/IPseudoTvLineup.cs" Link="IPseudoTvLineup.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/FfmpegArguments.cs" Link="FfmpegArguments.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/MpegTsContinuity.cs" Link="MpegTsContinuity.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/HardwareAcceleration.cs" Link="HardwareAcceleration.cs" />
+  </ItemGroup>
+</Project>

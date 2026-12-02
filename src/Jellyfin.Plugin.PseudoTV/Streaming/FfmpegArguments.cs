@@ -1,0 +1,151 @@
+using System.Diagnostics;
+using System.Globalization;
+using Jellyfin.Plugin.PseudoTV.LiveTv;
+
+namespace Jellyfin.Plugin.PseudoTV.Streaming;
+
+internal sealed record VideoInput(string Path, bool HasVideo, bool HasAudio);
+
+internal static class FfmpegArguments
+{
+    internal static ProcessStartInfo Segment(
+        string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration,
+        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset)
+    {
+        var info = Common(ffmpeg);
+        var size = FormattableString.Invariant($"{profile.Width}x{profile.Height}");
+        var rate = profile.FramesPerSecond.ToString(CultureInfo.InvariantCulture);
+        var slate = $"color=c=0x182638:s={size}:r={rate}";
+        AddHardwareDevice(info, acceleration, renderDevice);
+        if (input is null)
+        {
+            Add(info, "-readrate", "1", "-f", "lavfi", "-i", slate);
+        }
+        else
+        {
+            Add(info, "-ss", Seconds(seek), "-readrate", "1", "-threads", "2",
+                "-protocol_whitelist", "file,pipe", "-format_whitelist", "matroska,mov,mpegts,avi,mpeg,flv,asf,ogg,mp3,wav,flac,aac,ac3",
+                "-i", input.Path);
+        }
+
+        if (input is { HasVideo: false })
+        {
+            Add(info, "-f", "lavfi", "-i", slate);
+        }
+
+        if (input is not { HasAudio: true })
+        {
+            Add(info, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
+        }
+
+        var filters = new List<string>();
+        if (input is { HasVideo: true } && profile.Deinterlace)
+        {
+            filters.Add("bwdif=mode=send_frame:deint=interlaced");
+        }
+
+        filters.Add($"scale={profile.Width}:{profile.Height}:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1");
+        filters.Add($"pad={profile.Width}:{profile.Height}:(ow-iw)/2:(oh-ih)/2");
+        filters.Add("setsar=1");
+        filters.Add("setpts=PTS-STARTPTS");
+        filters.Add($"fps={rate}");
+        AddHardwareFilters(filters, acceleration);
+        var video = input is { HasVideo: false } ? "1:v:0" : "0:v:0";
+        var audio = input is { HasAudio: true } ? "0:a:0" : input is { HasVideo: false } ? "2:a:0" : "1:a:0";
+        Add(info, "-map", video, "-map", audio, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
+            "-vf", string.Join(',', filters), "-af", "aresample=48000:async=1:first_pts=0,asetpts=PTS-STARTPTS+1024/SR/TB,apad",
+            "-t", Seconds(duration), "-shortest");
+        AddVideoEncoder(info, acceleration, profile);
+        Add(info, "-c:a", "aac", "-ar", "48000", "-ac", "2",
+            "-b:a", Kbps(profile.AudioBitrateKbps), "-output_ts_offset", Seconds(transportOffset),
+            "-mpegts_copyts", "1", "-muxdelay", "0", "-muxpreload", "0",
+            "-mpegts_flags", "initial_discontinuity+resend_headers",
+            "-mpegts_start_pid", "256", "-mpegts_pmt_start_pid", "4096",
+            "-flush_packets", "1", "-f", "mpegts", "pipe:1");
+        return info;
+    }
+
+    internal static ProcessStartInfo Probe(string ffmpeg, HardwareAcceleration acceleration, string renderDevice)
+    {
+        var info = Common(ffmpeg);
+        AddHardwareDevice(info, acceleration, renderDevice);
+        Add(info, "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30", "-frames:v", "3");
+        var filters = new List<string>();
+        AddHardwareFilters(filters, acceleration);
+        Add(info, "-vf", string.Join(',', filters));
+        AddVideoEncoder(info, acceleration, new NativeTvOptions());
+        Add(info, "-f", "null", "-");
+        return info;
+    }
+
+    private static ProcessStartInfo Common(string ffmpeg)
+    {
+        var info = new ProcessStartInfo(ffmpeg)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        Add(info, "-nostdin", "-hide_banner", "-loglevel", "error", "-filter_threads", "2");
+        return info;
+    }
+
+    private static void AddHardwareDevice(ProcessStartInfo info, HardwareAcceleration acceleration, string renderDevice)
+    {
+        switch (acceleration)
+        {
+            case HardwareAcceleration.Vaapi:
+                Add(info, "-init_hw_device", $"vaapi=pseudotv:{renderDevice}", "-filter_hw_device", "pseudotv");
+                break;
+            case HardwareAcceleration.QuickSync:
+                Add(info, "-init_hw_device", $"vaapi=va:{renderDevice}", "-init_hw_device", "qsv=pseudotv@va",
+                    "-filter_hw_device", "pseudotv");
+                break;
+        }
+    }
+
+    private static void AddHardwareFilters(List<string> filters, HardwareAcceleration acceleration)
+    {
+        filters.Add(acceleration is HardwareAcceleration.Vaapi or HardwareAcceleration.QuickSync ? "format=nv12" : "format=yuv420p");
+        if (acceleration is HardwareAcceleration.Vaapi)
+        {
+            filters.Add("hwupload");
+        }
+        else if (acceleration is HardwareAcceleration.QuickSync)
+        {
+            filters.Add("hwupload=extra_hw_frames=32");
+        }
+    }
+
+    private static void AddVideoEncoder(ProcessStartInfo info, HardwareAcceleration acceleration, NativeTvOptions profile)
+    {
+        var encoder = acceleration switch
+        {
+            HardwareAcceleration.Vaapi => "h264_vaapi",
+            HardwareAcceleration.QuickSync => "h264_qsv",
+            HardwareAcceleration.Nvenc => "h264_nvenc",
+            HardwareAcceleration.Amf => "h264_amf",
+            _ => "libx264"
+        };
+        Add(info, "-c:v", encoder, "-g", profile.FramesPerSecond.ToString(CultureInfo.InvariantCulture), "-bf", "0", "-threads:v", "2",
+            "-b:v", Kbps(profile.VideoBitrateKbps), "-maxrate", Kbps(profile.VideoBitrateKbps),
+            "-bufsize", Kbps(profile.VideoBitrateKbps * 2));
+        if (acceleration == HardwareAcceleration.Software)
+        {
+            Add(info, "-preset", "veryfast", "-tune", "zerolatency", "-x264-params", "scenecut=0:open-gop=0:repeat-headers=1");
+        }
+    }
+
+    private static void Add(ProcessStartInfo info, params string[] arguments)
+    {
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+    }
+
+    private static string Seconds(TimeSpan value) => value.TotalSeconds.ToString("0.000000", CultureInfo.InvariantCulture);
+
+    private static string Kbps(int value) => value.ToString(CultureInfo.InvariantCulture) + "k";
+}

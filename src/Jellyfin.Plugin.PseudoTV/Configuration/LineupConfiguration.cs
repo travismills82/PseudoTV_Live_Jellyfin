@@ -1,0 +1,48 @@
+using Jellyfin.Plugin.PseudoTV.LiveTv;
+using PseudoTV.Core;
+
+namespace Jellyfin.Plugin.PseudoTV.Configuration;
+
+public sealed record LineupConfiguration
+{
+    public long Revision { get; init; }
+    public ChannelDefinition[] Channels { get; init; } = [];
+    public ChannelRules Defaults { get; init; } = new();
+    public ScheduleSettings Schedule { get; init; } = new();
+    public AutoTuneOptions AutoTune { get; init; } = new();
+    public bool RefreshAutomaticChannels { get; init; }
+    public NativeTvOptions Broadcast { get; init; } = new();
+
+    public void Validate()
+    {
+        if (Revision < 0 || Channels is null || Channels.Length > 500 || Channels.Any(channel => channel is null)
+            || Defaults is null || Schedule is null || AutoTune is null || Broadcast is null)
+        {
+            throw new ArgumentException("Invalid lineup configuration.");
+        }
+
+        if (Channels.Select(channel => channel.Id).Distinct().Count() != Channels.Length
+            || Channels.Select(channel => channel.Number).Distinct().Count() != Channels.Length)
+        {
+            throw new ArgumentException("Channel IDs and numbers must be unique.");
+        }
+
+        Broadcast.Validate();
+        if (Broadcast.Enabled && Broadcast.SharedLibraryIds.Length == 0)
+        {
+            throw new ArgumentException("Select at least one shared library to enable Live TV.");
+        }
+
+        var errors = ConfigurationValidation.Validate(Defaults)
+            .Concat(ConfigurationValidation.Validate(Schedule))
+            .Concat(ConfigurationValidation.Validate(AutoTune))
+            .Concat(Channels.SelectMany(ConfigurationValidation.Validate))
+            .Distinct()
+            .Take(12)
+            .ToArray();
+        if (errors.Length > 0)
+        {
+            throw new ArgumentException(string.Join(" ", errors));
+        }
+    }
+}

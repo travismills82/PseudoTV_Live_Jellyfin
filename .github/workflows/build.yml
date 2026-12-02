@@ -1,0 +1,33 @@
+name: Build development package
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Branch, tag or SHA to build
+        default: develop
+        required: true
+        type: string
+      jellyfin-version:
+        description: Jellyfin build target
+        required: true
+        type: choice
+        options: ['12.4.0']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.source }}
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - run: scripts/validate-release.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pseudotv-jellyfin-${{ inputs.jellyfin-version }}
+          path: .artifacts/PseudoTV.Live.Jellyfin-*.zip*
+          include-hidden-files: true
+          if-no-files-found: error

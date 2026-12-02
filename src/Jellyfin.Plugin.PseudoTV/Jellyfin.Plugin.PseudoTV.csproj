@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0.0</Version>
+    <JellyfinPackageVersion>12.4.0</JellyfinPackageVersion>
+    <Description>Native virtual television channels for Jellyfin.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinPackageVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="$(JellyfinPackageVersion)" ExcludeAssets="runtime" />
+    <ProjectReference Include="../PseudoTV.Core/PseudoTV.Core.csproj" />
+    <EmbeddedResource Include="Web/*.html" />
+    <EmbeddedResource Include="Web/*.js" />
+  </ItemGroup>
+</Project>

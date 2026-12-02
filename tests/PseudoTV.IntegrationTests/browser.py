@@ -1,0 +1,66 @@
+"""Exercise stock Jellyfin Web with an isolated browser profile."""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(sys.argv[1])
+site = f"http://127.0.0.1:{int(sys.argv[2])}/web/index.html"
+screenshots = Path(sys.argv[3])
+screenshots.mkdir(parents=True, exist_ok=True)
+channel = json.loads((root / "smoke-channel.json").read_text())["native"]
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(
+        executable_path=os.environ.get("PSEUDOTV_CHROME"),
+        channel=None if os.environ.get("PSEUDOTV_CHROME") else "chrome",
+        headless=True,
+        args=["--autoplay-policy=no-user-gesture-required"],
+    )
+    page = browser.new_page(viewport={"width": 1360, "height": 960})
+    page.goto(site)
+    page.locator("#txtManualName").fill("PseudoTV Test Admin")
+    page.locator("#txtManualPassword").fill((root / "admin.password").read_text().strip())
+    page.get_by_role("button", name="Sign In", exact=True).click()
+    page.wait_for_url("**/home*", timeout=15_000)
+
+    page.goto(site + "#/configurationpage?name=PseudoTV")
+    dashboard = page.locator("#pseudoTvConfiguration")
+    expect(dashboard.locator("[data-workspace]")).to_be_visible(timeout=15_000)
+    expect(dashboard.get_by_text("11 · Synthetic Linear", exact=True)).to_be_visible()
+    dashboard.get_by_role("button", name="Create channel", exact=True).click()
+    editor = dashboard.locator("[data-channel-form]")
+    editor.get_by_label("Name", exact=True).fill("Browser fixture channel")
+    editor.get_by_label("Number", exact=True).fill("877")
+    editor.locator('select[name="Sources"]').select_option(label="PseudoTV Synthetic Smoke (Library)")
+    editor.get_by_role("button", name="Save channel", exact=True).click()
+    row = dashboard.locator(".listItem").filter(has_text="877 · Browser fixture channel")
+    expect(row).to_be_visible(timeout=15_000)
+    row.get_by_role("button", name="Preview", exact=True).click()
+    expect(dashboard.locator("[data-programmes] li").first).to_be_visible(timeout=15_000)
+    page.screenshot(path=screenshots / "dashboard.png")
+    page.once("dialog", lambda dialog: dialog.accept())
+    row.get_by_role("button", name="Delete", exact=True).click()
+    expect(row).to_have_count(0, timeout=15_000)
+    print("PASS Jellyfin Web dashboard page, create, source selection, save, guide preview and deletion.", flush=True)
+
+    page.goto(site + f"#/details?id={channel}")
+    expect(page.get_by_text("Scheduled programming", exact=True).first).to_be_visible(timeout=15_000)
+    started = time.monotonic()
+    page.locator('button[title="Play"]:visible').first.click(timeout=15_000)
+    page.wait_for_function(
+        'Array.from(document.querySelectorAll("video")).some(v => v.currentTime > 2 && !v.paused && v.videoWidth > 0)',
+        timeout=35_000,
+    )
+    tune = time.monotonic() - started
+    page.wait_for_function(
+        'Array.from(document.querySelectorAll("video")).some(v => v.currentTime > 25 && !v.paused && v.videoWidth > 0)',
+        timeout=35_000,
+    )
+    page.screenshot(path=screenshots / "web-playback.png")
+    print(f"PASS Stock Jellyfin Web guide and HLS playback. Started and reached 2 s in {tune:.2f} s, "
+          "then played past 25 s across at least one scheduled boundary.", flush=True)
+    browser.close()

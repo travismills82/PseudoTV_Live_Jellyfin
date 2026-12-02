@@ -1,0 +1,13 @@
+PseudoTV Live for Jellyfin
+
+This project is an independently maintained Jellyfin port of PseudoTV Live.
+Jellyfin, Kodi, and the original PseudoTV Live project are separate projects.
+
+Original PseudoTV Live project: https://github.com/PseudoTV/PseudoTV_Live
+The upstream README records copyright 2009–2025. Individual upstream source
+notices identify Lunatixz, Jason Anderson and other contributors. Preserve each
+applicable file-level notice in any adapted source. See AUTHORS.md and
+THIRD_PARTY_LICENSES.md for the attribution and provenance records.
+
+This project is licensed under the GNU General Public License, version 3 or
+(at your option) any later version. See LICENSE for the full license text.

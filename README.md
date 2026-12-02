@@ -1,7 +1,15 @@
 # PseudoTV Live for Jellyfin
 
-An independently maintained Jellyfin port of PseudoTV Live that turns existing
-Jellyfin media libraries into scheduled linear TV channels.
+PseudoTV Live for Jellyfin schedules media from Jellyfin libraries as virtual
+television channels and supplies channels and programming to Jellyfin's
+native Live TV interface. It is an independently maintained port of PseudoTV
+Live for Kodi.
 
-Development takes place on `develop`. This branch is reserved for qualified
-source, and the catalogue has no published packages.
+Development takes place on [`develop`](https://github.com/travismills82/PseudoTV_Live_Jellyfin/tree/develop).
+The current development target is Jellyfin 12.4.0 and .NET 10. The stable
+catalogue is empty while release qualification is in progress.
+
+- [Development setup](docs/development.md)
+- [Progress and validation](docs/progress.md)
+- [Upstream feature parity](docs/feature-parity.md)
+- [Licence and attribution](NOTICE)

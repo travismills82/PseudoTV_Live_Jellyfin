@@ -1,0 +1,13 @@
+name: "PseudoTV Live for Jellyfin"
+guid: "d6e690ae-2c3b-44fb-b983-ef57483bfee0"
+version: "0.1.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Scheduled linear channels from your Jellyfin media libraries"
+description: "A native Jellyfin plugin that schedules libraries as virtual television stations and integrates them with the Live TV guide."
+category: "Live TV"
+owner: "travismills82"
+artifacts:
+  - "Jellyfin.Plugin.PseudoTV.dll"
+  - "PseudoTV.Core.dll"
+changelog: "Development build. See the project changelog and qualification record."

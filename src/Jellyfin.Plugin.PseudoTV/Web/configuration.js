@@ -1,0 +1,353 @@
+const orders = ['Sequential', 'Shuffle', 'Random', 'EpisodeOrder', 'InterleavedSeries', 'PremiereDate', 'RecentlyAdded'];
+const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
+const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
+const profileFields = ['Width', 'Height', 'FramesPerSecond', 'MaximumStreams'];
+const scopeFields = { Library: 'LibraryIds', Collection: 'CollectionIds', Playlist: 'PlaylistIds' };
+const json = value => JSON.stringify(value, null, 2);
+
+function element(tag, text) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function button(label, action) {
+    const node = element('button', label);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+}
+
+function options(select, choices, selected) {
+    const identifiers = new Set(selected);
+    select.replaceChildren(...choices.map(([id, label]) => new Option(label, id, false, identifiers.has(id))));
+}
+
+function selection(select) {
+    return Array.from(select.selectedOptions, option => option.value);
+}
+
+function enumValue(value, names) {
+    const label = typeof value === 'number' ? names[value] : value;
+    return label ?? '';
+}
+
+function optionalNumber(field) {
+    return field.value === '' ? undefined : Number(field.value);
+}
+
+function csv(field) {
+    return field.value.split(',').map(value => value.trim()).filter(Boolean);
+}
+
+function channelId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+function download(filename, data, type) {
+    const target = URL.createObjectURL(new Blob([data], { type }));
+    const anchor = element('a');
+    anchor.href = target;
+    anchor.download = filename;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(target), 1000);
+}
+
+export default function (view) {
+    const query = selector => view.querySelector(selector);
+    const status = query('[data-status]');
+    const form = query('[data-channel-form]');
+    const settings = query('[data-settings]');
+    const chosen = new Set();
+    let config;
+    let sourceChoices = [];
+    let editing;
+    let pickedItems = new Set();
+    let migration;
+    let busy = false;
+
+    function api(path, method = 'GET', input, text = false) {
+        const request = { url: ApiClient.getUrl('PseudoTV/' + path), type: method };
+        if (text) request.dataType = 'text';
+        else if (!['RefreshGuide'].includes(path)) request.dataType = 'json';
+        if (input !== undefined) {
+            request.contentType = 'application/json';
+            request.data = JSON.stringify(input);
+        }
+        return ApiClient.ajax(request);
+    }
+
+    async function run(action, message) {
+        if (busy) return;
+        busy = true;
+        view.setAttribute('aria-busy', 'true');
+        status.textContent = 'Working…';
+        try {
+            await action();
+            status.textContent = message ?? '';
+        } catch (error) {
+            let reason = error?.message ?? error?.statusText;
+            if (typeof error?.text === 'function') {
+                try {
+                    const raw = await error.text();
+                    if (raw && raw.length < 1024 && !raw.startsWith('<')) reason = raw;
+                } catch {
+                    // The server response may already have been consumed by the client.
+                }
+            }
+            status.textContent = 'Request failed. ' + (reason ?? 'Reload the page and try again.');
+        } finally {
+            busy = false;
+            view.removeAttribute('aria-busy');
+        }
+    }
+
+    function bind(selector, handler) {
+        query(selector).addEventListener('click', handler);
+    }
+
+    function renderChannels() {
+        const nameFilter = query('[data-channel-search]').value.trim().toLocaleLowerCase();
+        const channels = config.Channels.filter(channel =>
+            (channel.Number + ' ' + channel.Name + ' ' + (channel.Group ?? '')).toLocaleLowerCase().includes(nameFilter));
+        const list = query('[data-channels]');
+        list.replaceChildren();
+        if (channels.length === 0) list.append(element('p', 'No channels found.'));
+        for (const channel of [...channels].sort((left, right) => left.Number - right.Number)) {
+            const row = element('div');
+            row.className = 'listItem';
+            const select = element('input');
+            select.type = 'checkbox';
+            select.checked = chosen.has(channel.Id);
+            select.setAttribute('aria-label', 'Select ' + channel.Name);
+            select.onchange = () => select.checked ? chosen.add(channel.Id) : chosen.delete(channel.Id);
+            const name = element('strong', channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (disabled)'));
+            row.append(select, name, button('Edit', () => edit(channel)), button('Duplicate', () => edit({
+                ...channel, Id: channelId(), Number: nextNumber(), Name: (channel.Name + ' copy').slice(0, 128), AutoKey: undefined
+            })), button('Preview', () => run(() => preview(channel.Id))), button('Delete', () => {
+                if (window.confirm('Delete ' + channel.Name + '?')) {
+                    run(() => save({ ...config, Channels: config.Channels.filter(item => item.Id !== channel.Id) }), 'Channel deleted.');
+                }
+            }));
+            list.append(row);
+        }
+    }
+
+    function nextNumber() {
+        const occupied = new Set(config.Channels.map(channel => channel.Number));
+        let number = 1;
+        while (occupied.has(number)) number++;
+        return number;
+    }
+
+    function edit(channel) {
+        editing = channel;
+        query('[data-editor]').hidden = false;
+        query('[data-editor-title]').textContent = channel.Name ? 'Edit ' + channel.Name : 'Create channel';
+        const fields = form.elements;
+        for (const name of ['Name', 'Number', 'Group', 'LogoItemId']) fields[name].value = channel[name] ?? '';
+        fields.Enabled.checked = channel.Enabled;
+        fields.ShowInGuide.checked = channel.ShowInGuide;
+        const sources = channel.Sources ?? {};
+        pickedItems = new Set(sources.ItemIds ?? []);
+        const selectedScopes = Object.values(scopeFields).flatMap(name => sources[name] ?? []);
+        options(fields.Sources, sourceChoices.map(source => [source.Id, source.Name + ' (' + source.Kind + ')']), selectedScopes);
+        options(fields.Order, [['', 'Use default'], ...orders.map(order => [order, order])], [enumValue(channel.Rules?.Order, orders)]);
+        for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) fields[name].value = channel.Rules?.[name] ?? '';
+        for (const name of ['IncludeGenres', 'ExcludeGenres']) fields[name].value = (sources[name] ?? []).join(', ');
+        fields.SourceFilters.value = json(sources);
+        fields.Rules.value = json(channel.Rules ?? {});
+        fields.Blocks.value = json(channel.Blocks ?? []);
+        query('[data-items]').replaceChildren();
+        renderPicked();
+        fields.Name.focus();
+    }
+
+    function renderPicked() {
+        query('[data-selected-items]').textContent = pickedItems.size + ' selected media items';
+    }
+
+    function renderSettings() {
+        const fields = settings.elements;
+        for (const name of tuneFields) fields[name].value = config.AutoTune[name];
+        for (const name of ['GuideDays', 'ProtectedMinutes', 'TimeZoneId']) fields[name].value = config.Schedule[name];
+        fields.RefreshAutomaticChannels.checked = config.RefreshAutomaticChannels;
+        fields.BroadcastEnabled.checked = config.Broadcast.Enabled;
+        fields.PublishProgrammeMetadata.checked = config.Broadcast.PublishProgrammeMetadata;
+        fields.EnableAuthenticatedExports.checked = config.Broadcast.EnableAuthenticatedExports;
+        options(fields.SharedLibraryIds, sourceChoices
+            .filter(source => source.Kind === 'Library').map(source => [source.Id, source.Name]), config.Broadcast.SharedLibraryIds);
+        options(fields.HardwareAcceleration, accelerators.map(mode => [mode, mode]), [enumValue(config.Broadcast.HardwareAcceleration, accelerators)]);
+        for (const name of profileFields) fields[name].value = config.Broadcast[name];
+        for (const name of ['AutoTune', 'Defaults', 'Broadcast']) fields[name].value = json(config[name]);
+    }
+
+    async function load() {
+        const [loaded, index] = await Promise.all([api('Configuration'), api('Sources')]);
+        config = loaded;
+        sourceChoices = index.Sources;
+        renderChannels();
+        renderSettings();
+        query('[data-workspace]').hidden = false;
+    }
+
+    async function save(next) {
+        config = await api('Configuration', 'PUT', next);
+        renderChannels();
+        renderSettings();
+    }
+
+    async function preview(id) {
+        const entries = await api('Preview/' + encodeURIComponent(id));
+        const display = query('[data-programmes]');
+        display.replaceChildren(...entries.map(entry => element('li',
+            new Date(entry.Start).toLocaleString() + ' · ' + entry.Title)));
+        query('[data-preview]').hidden = false;
+    }
+
+    view.addEventListener('viewshow', () => run(load));
+    query('[data-channel-search]').addEventListener('input', renderChannels);
+    bind('[data-create]', () => edit({ Id: channelId(), Number: nextNumber(), Name: '', Enabled: true, ShowInGuide: true }));
+    bind('[data-cancel]', () => { query('[data-editor]').hidden = true; });
+    bind('[data-autotune]', () => run(async () => {
+        config = await api('Autotune?revision=' + config.Revision, 'POST');
+        renderChannels();
+    }, 'Autotune complete.'));
+    for (const [selector, enabled] of [['[data-bulk-enable]', true], ['[data-bulk-disable]', false]]) {
+        bind(selector, () => run(() => save({
+            ...config, Channels: config.Channels.map(channel => chosen.has(channel.Id) ? { ...channel, Enabled: enabled } : channel)
+        }), 'Selected channels updated.'));
+    }
+
+    bind('[data-find-items]', () => run(async () => {
+        const result = await api('Items?search=' + encodeURIComponent(query('[data-item-search]').value));
+        const list = query('[data-items]');
+        list.replaceChildren();
+        for (const item of result.Items) {
+            const label = element('label');
+            const select = element('input');
+            select.type = 'checkbox';
+            select.checked = pickedItems.has(item.Id);
+            select.onchange = () => {
+                if (select.checked) pickedItems.add(item.Id);
+                else pickedItems.delete(item.Id);
+                renderPicked();
+            };
+            label.append(select, document.createTextNode(' ' + (item.SeriesTitle ? item.SeriesTitle + ' · ' : '') + item.Title));
+            const row = element('div');
+            row.append(label);
+            list.append(row);
+        }
+        if (result.Items.length === 0) list.append(element('p', 'No playable items found.'));
+        if (result.HasMore) list.append(element('p', 'Use a more specific search to see other matches.'));
+    }));
+
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        run(async () => {
+            const fields = form.elements;
+            const sources = JSON.parse(fields.SourceFilters.value);
+            const rules = JSON.parse(fields.Rules.value);
+            const blocks = JSON.parse(fields.Blocks.value);
+            const selected = new Set(selection(fields.Sources));
+            for (const [kind, key] of Object.entries(scopeFields)) {
+                const visible = new Set(sourceChoices.filter(source => source.Kind === kind).map(source => source.Id));
+                const existing = editing.Sources?.[key] ?? [];
+                const edited = sourceChoices.filter(source => source.Kind === kind && selected.has(source.Id)).map(source => source.Id);
+                if (existing.filter(id => visible.has(id)).sort().join(',') !== edited.sort().join(',')) {
+                    sources[key] = [...(sources[key] ?? []).filter(id => !visible.has(id)), ...edited];
+                }
+            }
+            if ([...pickedItems].sort().join(',') !== (editing.Sources?.ItemIds ?? []).slice().sort().join(',')) {
+                sources.ItemIds = [...pickedItems];
+            }
+            for (const name of ['IncludeGenres', 'ExcludeGenres']) {
+                const values = csv(fields[name]);
+                if (json(values) !== json(editing.Sources?.[name] ?? [])) sources[name] = values;
+            }
+            if (fields.Order.value !== enumValue(editing.Rules?.Order, orders)) rules.Order = fields.Order.value || undefined;
+            for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) {
+                const number = optionalNumber(fields[name]);
+                if (number !== (editing.Rules?.[name] ?? undefined)) rules[name] = number;
+            }
+            const channel = {
+                ...editing, Name: fields.Name.value.trim(), Number: Number(fields.Number.value),
+                Group: fields.Group.value.trim() || undefined, LogoItemId: fields.LogoItemId.value.trim() || undefined,
+                Enabled: fields.Enabled.checked, ShowInGuide: fields.ShowInGuide.checked,
+                Sources: sources, Rules: rules, Blocks: blocks
+            };
+            await save({ ...config, Channels: [...config.Channels.filter(item => item.Id !== channel.Id), channel] });
+            query('[data-editor]').hidden = true;
+        }, 'Channel saved.');
+    });
+
+    settings.addEventListener('submit', event => {
+        event.preventDefault();
+        run(async () => {
+            const fields = settings.elements;
+            const autoTune = JSON.parse(fields.AutoTune.value);
+            const broadcast = JSON.parse(fields.Broadcast.value);
+            const schedule = { ...config.Schedule };
+            for (const name of tuneFields) {
+                const value = Number(fields[name].value);
+                if (value !== config.AutoTune[name]) autoTune[name] = value;
+            }
+            for (const name of profileFields) {
+                const value = Number(fields[name].value);
+                if (value !== config.Broadcast[name]) broadcast[name] = value;
+            }
+            for (const name of ['GuideDays', 'ProtectedMinutes']) schedule[name] = Number(fields[name].value);
+            schedule.TimeZoneId = fields.TimeZoneId.value.trim();
+            broadcast.Enabled = fields.BroadcastEnabled.checked;
+            broadcast.PublishProgrammeMetadata = fields.PublishProgrammeMetadata.checked;
+            broadcast.EnableAuthenticatedExports = fields.EnableAuthenticatedExports.checked;
+            broadcast.SharedLibraryIds = selection(fields.SharedLibraryIds);
+            broadcast.HardwareAcceleration = fields.HardwareAcceleration.value;
+            await save({ ...config, Broadcast: broadcast, Schedule: schedule, AutoTune: autoTune,
+                Defaults: JSON.parse(fields.Defaults.value), RefreshAutomaticChannels: fields.RefreshAutomaticChannels.checked });
+        }, 'Settings saved.');
+    });
+
+    bind('[data-export]', () => download('pseudotv-configuration.json', json(config), 'application/json'));
+    bind('[data-import]', () => run(async () => {
+        const file = query('[data-import-file]').files[0];
+        if (!file || file.size > 4 * 1024 * 1024) throw new Error('Select a configuration file up to 4 MiB.');
+        const imported = JSON.parse(await file.text());
+        if (!window.confirm('Replace the current channel configuration?')) return;
+        await save({ ...imported, Revision: config.Revision, Broadcast: { ...imported.Broadcast, Enabled: false } });
+    }, 'Import processed.'));
+    bind('[data-xmltv]', () => run(async () => download('pseudotv.xml', await api('Export/Xmltv', 'GET', undefined, true), 'application/xml')));
+    bind('[data-m3u]', () => run(async () => download('pseudotv.m3u', await api('Export/M3u', 'GET', undefined, true), 'audio/x-mpegurl')));
+    bind('[data-kodi-preview]', () => run(async () => {
+        migration = undefined;
+        query('[data-kodi-apply]').disabled = true;
+        const channels = query('[data-kodi-channels]').files[0];
+        const settingsFile = query('[data-kodi-settings]').files[0];
+        if (!channels || channels.size + (settingsFile?.size ?? 0) > 1048576) {
+            throw new Error('Select a channel export and optional settings file totaling up to 1 MiB.');
+        }
+        migration = await api('Migration/Preview', 'POST', {
+            ChannelsJson: await channels.text(), SettingsXml: await settingsFile?.text(), Dialect: query('[data-kodi-dialect]').value
+        });
+        query('[data-kodi-proposal]').textContent = json(migration);
+        query('[data-kodi-apply]').disabled = migration.Channels.length === 0;
+    }, 'Migration preview generated.'));
+    bind('[data-kodi-apply]', () => run(async () => {
+        if (!migration || !window.confirm('Add the proposed Kodi channels and apply the proposed settings?')) return;
+        const { GuideDays, AutoTune } = migration.Settings;
+        await save({ ...config, Channels: [...config.Channels, ...migration.Channels],
+            Schedule: { ...config.Schedule, GuideDays: GuideDays ?? config.Schedule.GuideDays },
+            RefreshAutomaticChannels: AutoTune ?? config.RefreshAutomaticChannels });
+        migration = undefined;
+        query('[data-kodi-apply]').disabled = true;
+        query('[data-kodi-proposal]').textContent = '';
+    }, 'Migration applied.'));
+    bind('[data-diagnostics]', () => run(async () => { query('[data-report]').textContent = json(await api('Diagnostics')); }));
+    bind('[data-scan]', () => run(async () => { await api('Refresh?scanLibrary=true', 'POST'); await load(); }, 'Library refreshed.'));
+    bind('[data-regenerate]', () => run(async () => { await api('Refresh?regenerate=true', 'POST'); await load(); }, 'Schedules regenerated.'));
+    bind('[data-guide]', () => run(() => api('RefreshGuide', 'POST'), 'Jellyfin guide refresh queued.'));
+}

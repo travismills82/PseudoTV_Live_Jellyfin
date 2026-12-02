@@ -1,0 +1,437 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using Jellyfin.Data.Events;
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.PseudoTV.LiveTv;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.MediaInfo;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.PseudoTV.Streaming;
+
+/// <summary>Owns bounded native tuner reservations and launches encoders only for active readers.</summary>
+public sealed class FfmpegChannelStreamFactory : IDisposable
+{
+    private readonly IPseudoTvLineup _lineup;
+    private readonly PseudoTvBroadcast _broadcast;
+    private readonly SharedTvAccess _access;
+    private readonly IServerApplicationHost _host;
+    private readonly IUserManager _users;
+    private readonly IMediaEncoder _encoder;
+    private readonly IMediaSourceManager _mediaSources;
+    private readonly IConfigurationManager _configuration;
+    private readonly IHostApplicationLifetime _lifetime;
+    private readonly TimeProvider _time;
+    private readonly ILogger<FfmpegChannelStreamFactory> _logger;
+    private readonly ConcurrentDictionary<Guid, FfmpegChannelStream> _sessions = new();
+    private readonly SemaphoreSlim _hardwareProbeLock = new(1);
+    private readonly Dictionary<(string Ffmpeg, HardwareAcceleration Encoder, string Device), (bool Passed, DateTimeOffset Time)> _hardwareProbes = new();
+    private readonly object _sessionLock = new();
+    private int _processes;
+    private int _readers;
+    private string _runtimeAcceleration = "Not tested";
+
+    public FfmpegChannelStreamFactory(
+        IPseudoTvLineup lineup, PseudoTvBroadcast broadcast, SharedTvAccess access, IServerApplicationHost host,
+        IUserManager users, IMediaEncoder encoder, IMediaSourceManager mediaSources,
+        IConfigurationManager configuration, IHostApplicationLifetime lifetime, TimeProvider time,
+        ILogger<FfmpegChannelStreamFactory> logger)
+    {
+        _lineup = lineup;
+        _broadcast = broadcast;
+        _access = access;
+        _host = host;
+        _users = users;
+        _encoder = encoder;
+        _mediaSources = mediaSources;
+        _configuration = configuration;
+        _lifetime = lifetime;
+        _time = time;
+        _logger = logger;
+        _users.OnUserUpdated += OnUserUpdated;
+    }
+
+    public StreamDiagnostics GetDiagnostics()
+        => new(_sessions.Count, Volatile.Read(ref _readers), Volatile.Read(ref _processes), Volatile.Read(ref _runtimeAcceleration));
+
+    internal FfmpegChannelStream Create(Guid channelId, string tunerId, Guid viewerId)
+    {
+        lock (_sessionLock)
+        {
+            var options = _lineup.Options;
+            options.Validate();
+            if (!options.Enabled || _sessions.Count >= options.MaximumStreams || _lifetime.ApplicationStopping.IsCancellationRequested)
+            {
+                throw new InvalidOperationException("No PseudoTV tuner is available.");
+            }
+
+            var id = Guid.NewGuid();
+            var source = Describe(Guid.NewGuid().ToString("N"), options);
+            var localBase = _host.GetLocalApiUrl(IPAddress.Loopback.ToString(), Uri.UriSchemeHttp, _host.HttpPort);
+            source.Path = $"{localBase}/PseudoTv/Transport/{id:N}/stream.ts";
+            var stream = new FfmpegChannelStream(this, _access, id, channelId, tunerId, viewerId, source, options, _lifetime.ApplicationStopping);
+            if (!_sessions.TryAdd(id, stream))
+            {
+                stream.Dispose();
+                throw new InvalidOperationException("Unable to reserve the PseudoTV tuner.");
+            }
+
+            return stream;
+        }
+    }
+
+    internal MediaSourceInfo Describe(string id) => Describe(id, _lineup.Options);
+
+    private static MediaSourceInfo Describe(string id, NativeTvOptions options)
+        => new()
+        {
+            Id = id,
+            Name = PseudoTvTuner.DisplayName,
+            Protocol = MediaProtocol.Http,
+            Container = "ts",
+            IsInfiniteStream = true,
+            RequiresOpening = true,
+            RequiresClosing = true,
+            SupportsDirectPlay = false,
+            SupportsDirectStream = true,
+            SupportsTranscoding = true,
+            SupportsProbing = false,
+            AnalyzeDurationMs = 1_000,
+            BufferMs = 0,
+            Bitrate = (options.VideoBitrateKbps + options.AudioBitrateKbps) * 1000,
+            MediaStreams =
+            [
+                new MediaStream
+                {
+                    Index = 0, Type = MediaStreamType.Video, Codec = "h264", IsInterlaced = false,
+                    Width = options.Width, Height = options.Height, AverageFrameRate = options.FramesPerSecond,
+                    RealFrameRate = options.FramesPerSecond, BitRate = options.VideoBitrateKbps * 1000
+                },
+                new MediaStream
+                {
+                    Index = 1, Type = MediaStreamType.Audio, Codec = "aac", Channels = 2, ChannelLayout = "stereo",
+                    SampleRate = 48000, BitRate = options.AudioBitrateKbps * 1000
+                }
+            ]
+        };
+
+    internal Stream? OpenTransport(Guid id)
+        => _sessions.TryGetValue(id, out var stream) ? stream.OpenTransport() : null;
+
+    internal void OnRemoved(Guid id, bool hadReader, string? liveStreamId)
+    {
+        _sessions.TryRemove(id, out _);
+        if (hadReader)
+        {
+            Interlocked.Decrement(ref _readers);
+        }
+
+        if (!string.IsNullOrEmpty(liveStreamId) && !_lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            _ = CloseServerReservation(liveStreamId);
+        }
+    }
+
+    private async Task CloseServerReservation(string liveStreamId)
+    {
+        try
+        {
+            await _mediaSources.CloseLiveStream(liveStreamId).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning("Unable to close a Jellyfin tuner reservation ({ErrorType}).", exception.GetType().Name);
+        }
+    }
+
+    internal void OnReaderAttached() => Interlocked.Increment(ref _readers);
+
+    internal async Task WriteChannel(
+        Guid channelId, Guid viewerId, NativeTvOptions profile, System.IO.Pipelines.PipeWriter output,
+        CancellationToken cancellationToken)
+    {
+        var ffmpeg = _encoder.EncoderPath;
+        if (string.IsNullOrWhiteSpace(ffmpeg) || !Path.IsPathFullyQualified(ffmpeg) || !File.Exists(ffmpeg))
+        {
+            throw new InvalidOperationException("Jellyfin FFmpeg is unavailable.");
+        }
+
+        var configuredDevice = _configuration.GetEncodingOptions().VaapiDevice;
+        var renderDevice = string.IsNullOrWhiteSpace(configuredDevice) ? "/dev/dri/renderD128" : configuredDevice;
+        var acceleration = await ChooseAcceleration(ffmpeg, profile.HardwareAcceleration, renderDevice, cancellationToken)
+            .ConfigureAwait(false);
+        var continuity = new MpegTsContinuity();
+        var cursor = _time.GetUtcNow();
+        var transportOffset = TimeSpan.FromSeconds(1);
+        var frame = TimeSpan.FromSeconds(1d / profile.FramesPerSecond);
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            if (_broadcast.GetChannel(channelId) is null || (viewerId != Guid.Empty && !_access.IsViewerAllowed(viewerId)))
+            {
+                return;
+            }
+
+            var now = _time.GetUtcNow();
+            // Long-running FFmpeg segments are paced at input frame rate. Skip elapsed wall time after an abnormal delay.
+            if (now - cursor > TimeSpan.FromSeconds(1))
+            {
+                cursor = now;
+            }
+
+            var programme = _broadcast.GetCurrent(channelId, cursor);
+            var end = programme?.End ?? cursor.AddSeconds(3);
+            var duration = end - cursor;
+            var frames = Math.Round(duration.TotalSeconds * profile.FramesPerSecond);
+            if (frames < 1)
+            {
+                cursor = end;
+                continue;
+            }
+
+            duration = TimeSpan.FromSeconds(frames / profile.FramesPerSecond);
+            var input = programme?.MediaId is { } itemId ? Resolve(itemId) : null;
+            var seek = programme?.PositionAt(cursor) ?? TimeSpan.Zero;
+
+            var result = await RunSegment(
+                ffmpeg, input, profile, acceleration, renderDevice, seek, duration, transportOffset,
+                continuity, output, cancellationToken).ConfigureAwait(false);
+
+            if (!result.Passed && acceleration != HardwareAcceleration.Software)
+            {
+                _logger.LogWarning("PseudoTV hardware processing failed. Switching this stream to software.");
+                acceleration = HardwareAcceleration.Software;
+                Volatile.Write(ref _runtimeAcceleration, "Software fallback");
+                var rendered = AlignedElapsed(result.LastPcr, transportOffset, frame, duration);
+                var remaining = duration - rendered;
+                if (remaining >= frame)
+                {
+                    var backup = await RunSegment(ffmpeg, input, profile, acceleration, renderDevice, seek + rendered,
+                        remaining, transportOffset + rendered, continuity, output, cancellationToken).ConfigureAwait(false);
+                    result = new SegmentResult(backup.Passed, backup.LastPcr == TimeSpan.Zero ? result.LastPcr : backup.LastPcr);
+                }
+            }
+
+            if (result.Passed)
+            {
+                Volatile.Write(ref _runtimeAcceleration, acceleration.ToString());
+            }
+
+            var complete = AlignedElapsed(result.LastPcr, transportOffset, frame, duration);
+            if (complete < duration - TimeSpan.FromMilliseconds(180))
+            {
+                _logger.LogWarning("A PseudoTV programme ended early. Inserting a generated station slate.");
+                var slate = await RunSegment(ffmpeg, null, profile, HardwareAcceleration.Software, renderDevice, TimeSpan.Zero,
+                    duration - complete, transportOffset + complete, continuity, output, cancellationToken).ConfigureAwait(false);
+                if (slate.LastPcr == TimeSpan.Zero)
+                {
+                    throw new IOException("PseudoTV could not produce a stream.");
+                }
+            }
+
+            transportOffset += duration;
+            cursor = end;
+        }
+    }
+
+    private VideoInput? Resolve(Guid itemId)
+    {
+        var item = _access.FindShared(itemId);
+        if (item is not Video && item is not MediaBrowser.Controller.Entities.Audio.Audio)
+        {
+            return null;
+        }
+
+        var source = _mediaSources.GetStaticMediaSources(item, false)
+            .FirstOrDefault(candidate => candidate.Protocol == MediaProtocol.File
+                && string.Equals(candidate.Path, item.Path, StringComparison.Ordinal)
+                && Path.IsPathFullyQualified(candidate.Path) && File.Exists(candidate.Path));
+        if (source is null)
+        {
+            return null;
+        }
+
+        return new VideoInput(source.Path, item is Video,
+            item is MediaBrowser.Controller.Entities.Audio.Audio || source.MediaStreams.Any(track => track.Type == MediaStreamType.Audio));
+    }
+
+    private async Task<HardwareAcceleration> ChooseAcceleration(
+        string ffmpeg, HardwareAcceleration requested, string renderDevice, CancellationToken cancellationToken)
+    {
+        if (requested == HardwareAcceleration.Software)
+        {
+            return requested;
+        }
+
+        await _hardwareProbeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var key = (ffmpeg, requested, renderDevice);
+            var now = _time.GetUtcNow();
+            if (!_hardwareProbes.TryGetValue(key, out var cached) || now - cached.Time > TimeSpan.FromMinutes(5))
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                var passed = false;
+                try
+                {
+                    using var process = StartTracked(FfmpegArguments.Probe(ffmpeg, requested, renderDevice));
+                    try
+                    {
+                        using var closeProcess = timeout.Token.Register(static state => Kill((Process)state!), process);
+                        await Task.WhenAll(
+                            process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, timeout.Token),
+                            process.StandardError.BaseStream.CopyToAsync(Stream.Null, timeout.Token),
+                            process.WaitForExitAsync(timeout.Token)).ConfigureAwait(false);
+                        passed = process.ExitCode == 0;
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref _processes);
+                    }
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogWarning("PseudoTV hardware encoder probe timed out.");
+                }
+
+                _hardwareProbes.Clear();
+                cached = (passed, now);
+                _hardwareProbes.Add(key, cached);
+            }
+
+            if (!cached.Passed)
+            {
+                Volatile.Write(ref _runtimeAcceleration, "Software fallback");
+            }
+
+            return cached.Passed ? requested : HardwareAcceleration.Software;
+        }
+        finally
+        {
+            _hardwareProbeLock.Release();
+        }
+    }
+
+    private async Task<SegmentResult> RunSegment(
+        string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration, string renderDevice,
+        TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, MpegTsContinuity continuity,
+        System.IO.Pipelines.PipeWriter output, CancellationToken cancellationToken)
+    {
+        using var process = StartTracked(FfmpegArguments.Segment(ffmpeg, input, profile, acceleration, renderDevice, seek, duration, transportOffset));
+        using var closeProcess = cancellationToken.Register(static state => Kill((Process)state!), process);
+        var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
+        var latestPcr = TimeSpan.Zero;
+        try
+        {
+            var packetCount = MpegTsContinuity.PacketSize * 7;
+            var stdout = process.StandardOutput.BaseStream;
+            using var stallTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            while (true)
+            {
+                stallTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+                var payload = output.GetMemory(packetCount)[..packetCount];
+                var count = await stdout.ReadAtLeastAsync(payload, packetCount, false, stallTimeout.Token).ConfigureAwait(false);
+                if (count == 0)
+                {
+                    break;
+                }
+
+                if (count % MpegTsContinuity.PacketSize != 0)
+                {
+                    throw new InvalidDataException("FFmpeg emitted a truncated transport packet.");
+                }
+
+                var lastPcr = continuity.Normalize(payload.Span[..count], transportOffset);
+                if (lastPcr != TimeSpan.Zero)
+                {
+                    latestPcr = lastPcr;
+                }
+
+                output.Advance(count);
+                var flushed = await output.FlushAsync(stallTimeout.Token).ConfigureAwait(false);
+                if (flushed.IsCanceled || flushed.IsCompleted)
+                {
+                    throw new OperationCanceledException("The PseudoTV stream reader disconnected.");
+                }
+            }
+
+            await process.WaitForExitAsync(stallTimeout.Token).ConfigureAwait(false);
+            await stderr.ConfigureAwait(false);
+            return new SegmentResult(process.ExitCode == 0, latestPcr);
+        }
+        finally
+        {
+            Kill(process);
+            Interlocked.Decrement(ref _processes);
+        }
+    }
+
+    private Process StartTracked(ProcessStartInfo startInfo)
+    {
+        var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Unable to start Jellyfin FFmpeg.");
+        Interlocked.Increment(ref _processes);
+        return process;
+    }
+
+    private static void Kill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The process exited between the state check and kill.
+        }
+    }
+
+    private static TimeSpan AlignedElapsed(TimeSpan pcr, TimeSpan start, TimeSpan frame, TimeSpan duration)
+    {
+        if (pcr < start)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var frames = Math.Floor((pcr - start).TotalSeconds / frame.TotalSeconds + 1.00001);
+        return TimeSpan.FromTicks(Math.Min(duration.Ticks, (long)(frame.Ticks * frames)));
+    }
+
+    private void OnUserUpdated(object? sender, GenericEventArgs<User> args)
+    {
+        // A policy change invalidates rights decisions made by readers opened under the previous policy.
+        foreach (var session in _sessions.Values)
+        {
+            session.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        _users.OnUserUpdated -= OnUserUpdated;
+        foreach (var session in _sessions.Values)
+        {
+            session.Dispose();
+        }
+
+        _hardwareProbeLock.Dispose();
+    }
+
+    internal void LogStreamError(Guid channelId, Type errorType)
+        => _logger.LogWarning("PseudoTV channel {ChannelId} ended with {ErrorType}.", channelId, errorType.Name);
+
+    private sealed record SegmentResult(bool Passed, TimeSpan LastPcr);
+}
+
+public sealed record StreamDiagnostics(int Reservations, int ActiveReaders, int FfmpegProcesses, string HardwareAcceleration);

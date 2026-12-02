@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using Jellyfin.Plugin.PseudoTV.LiveTv;
+using Jellyfin.Plugin.PseudoTV.Streaming;
+
+var ffmpeg = Environment.GetEnvironmentVariable("PSEUDOTV_FFMPEG") ?? "/usr/lib/jellyfin-ffmpeg/ffmpeg";
+var ffprobe = Environment.GetEnvironmentVariable("PSEUDOTV_FFPROBE") ?? "/usr/lib/jellyfin-ffmpeg/ffprobe";
+var fixture = Directory.CreateTempSubdirectory("pseudotv-streaming-");
+using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+
+try
+{
+    var ramp = Path.Combine(fixture.FullName, "time ramp.mp4");
+    var episode = Path.Combine(fixture.FullName, "episode.mkv");
+    var filler = Path.Combine(fixture.FullName, "filler.mp4");
+    var transport = Path.Combine(fixture.FullName, "broadcast.ts");
+    await Run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "nullsrc=s=480x270:r=30",
+        "-f", "lavfi", "-i", "sine=f=440:r=44100", "-vf", "geq=lum='min(220,24+22*T)':cb=128:cr=128",
+        "-t", "6", "-c:v", "libx264", "-threads:v", "2", "-c:a", "aac", "-ac", "2", ramp);
+    await Run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=24",
+        "-f", "lavfi", "-i", "anullsrc=r=48000:cl=5.1", "-t", "4", "-c:v", "libx265",
+        "-x265-params", "pools=2:frame-threads=2:log-level=error", "-c:a", "ac3", episode);
+    await Run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25",
+        "-t", "2", "-c:v", "libx264", "-threads:v", "2", filler);
+
+    var profile = new NativeTvOptions { Width = 640, Height = 360, VideoBitrateKbps = 1200 };
+    var mode = Enum.Parse<HardwareAcceleration>(Environment.GetEnvironmentVariable("PSEUDOTV_TEST_ACCELERATION") ?? "Software", true);
+    var device = Environment.GetEnvironmentVariable("PSEUDOTV_TEST_RENDER_DEVICE") ?? "/dev/dri/renderD128";
+    if (mode != HardwareAcceleration.Software)
+    {
+        await Execute(FfmpegArguments.Probe(ffmpeg, mode, device));
+    }
+
+    var continuity = new MpegTsContinuity();
+    var position = TimeSpan.FromSeconds(1);
+    var stopwatch = Stopwatch.StartNew();
+    await using (var output = File.Create(transport))
+    {
+        await AppendSegment(new VideoInput(ramp, true, true), seekSeconds: 3, seconds: 2);
+        await AppendSegment(new VideoInput(episode, true, true), seekSeconds: 1, seconds: 2);
+        await AppendSegment(new VideoInput(filler, true, false), seekSeconds: 0.5, seconds: 1);
+        await AppendSegment(null, seekSeconds: 0, seconds: 1);
+
+        async Task AppendSegment(VideoInput? input, double seekSeconds, double seconds)
+        {
+            var duration = TimeSpan.FromSeconds(seconds);
+            var arguments = FfmpegArguments.Segment(ffmpeg, input, profile, mode, device, TimeSpan.FromSeconds(seekSeconds), duration, position);
+            var bytes = await Execute(arguments);
+            Check(bytes.Length > 0 && bytes.Length % MpegTsContinuity.PacketSize == 0, "MPEG-TS packet alignment");
+            var pcr = continuity.Normalize(bytes, position);
+            Check(pcr >= position + duration - TimeSpan.FromMilliseconds(200), $"PCR range for segment at {position}");
+            await output.WriteAsync(bytes, timeout.Token);
+            position += duration;
+        }
+    }
+
+    using var probe = JsonDocument.Parse(await Run(ffprobe, "-v", "error", "-show_streams", "-show_packets", "-of", "json", transport));
+    var streams = probe.RootElement.GetProperty("streams").EnumerateArray().ToArray();
+    Check(streams.Length == 2, "one video and one audio track");
+    Check(streams[0].GetProperty("codec_name").GetString() == "h264"
+        && streams[0].GetProperty("width").GetInt32() == 640
+        && streams[0].GetProperty("height").GetInt32() == 360
+        && streams[0].GetProperty("r_frame_rate").GetString() == "30/1", "normalized video profile");
+    Check(streams[1].GetProperty("codec_name").GetString() == "aac"
+        && streams[1].GetProperty("channels").GetInt32() == 2
+        && streams[1].GetProperty("sample_rate").GetString() == "48000", "normalized AAC audio profile");
+
+    var timestamps = new Dictionary<int, List<double>>();
+    foreach (var packet in probe.RootElement.GetProperty("packets").EnumerateArray())
+    {
+        var stream = packet.GetProperty("stream_index").GetInt32();
+        if (!timestamps.TryGetValue(stream, out var values))
+        {
+            values = [];
+            timestamps.Add(stream, values);
+        }
+
+        values.Add(double.Parse(packet.GetProperty("dts_time").GetString()!, CultureInfo.InvariantCulture));
+    }
+
+    foreach (var (stream, values) in timestamps)
+    {
+        var maximumGap = values.Zip(values.Skip(1), (left, right) => right - left).Max();
+        Check(values.Zip(values.Skip(1), (left, right) => right - left).All(gap => gap >= -0.001), $"monotonic DTS for track {stream}");
+        Check(maximumGap < 0.13 && values.Last() - values.First() >= 5.8, $"continuous DTS for track {stream}");
+        Console.WriteLine($"Track {stream}: {values.Count} packets, max DTS gap {maximumGap * 1000:F1} ms");
+    }
+
+    var firstFrame = await Run(ffmpeg, "-v", "error", "-i", transport, "-vf", "format=gray", "-an", "-frames:v", "1", "-f", "rawvideo", "pipe:1");
+    Check(firstFrame.Length == profile.Width * profile.Height, "seek fixture first frame decoded");
+    var average = firstFrame.Average(value => (double)value);
+    Check(average is > 71 and < 100, $"mid-programme seek fixture luma ({average:F1})");
+    await Run(ffmpeg, "-v", "error", "-xerror", "-i", transport, "-f", "null", "-");
+    Console.WriteLine($"PASS {mode}: H.264→HEVC→H.264→slate, 6 s transport decoded in {stopwatch.Elapsed.TotalSeconds:F2} s elapsed.");
+}
+finally
+{
+    fixture.Delete(true);
+}
+
+Task<byte[]> Run(string executable, params string[] args)
+{
+    var startInfo = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
+    foreach (var arg in args)
+    {
+        startInfo.ArgumentList.Add(arg);
+    }
+
+    return Execute(startInfo);
+}
+
+async Task<byte[]> Execute(ProcessStartInfo startInfo)
+{
+    using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start a fixture command.");
+    using var cancel = timeout.Token.Register(() =>
+    {
+        if (!process.HasExited)
+        {
+            process.Kill(true);
+        }
+    });
+    await using var output = new MemoryStream();
+    var readError = process.StandardError.ReadToEndAsync(timeout.Token);
+    await Task.WhenAll(
+        process.StandardOutput.BaseStream.CopyToAsync(output, timeout.Token),
+        process.WaitForExitAsync(timeout.Token),
+        readError);
+    var error = await readError;
+    Check(process.ExitCode == 0, $"{Path.GetFileName(startInfo.FileName)} exited {process.ExitCode}: {error}");
+    return output.ToArray();
+}
+
+static void Check(bool condition, string evidence)
+{
+    if (!condition)
+    {
+        throw new InvalidOperationException("FAIL " + evidence);
+    }
+}
