@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0.3 development
+
+- Added migration and scheduling support for the upstream Series Marathon and Recent First rules.
+- Strengthened native administrator DVR controls and access checks for active and completed recordings.
+- Added exact-package native and physical Android accuracy probes with generated source clocks and synchronized audio markers.
+- Added a catalogue rollback check that restores the previous complete lineup before reinstalling the saved package.
+
 ## 0.2.0.2 development
 
 - Handle immediate Jellyfin policy-change events and source access updates during active MPEG-TS playback. Close the revoked stream while another entitled viewer keeps watching.

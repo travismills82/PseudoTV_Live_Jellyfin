@@ -1,6 +1,8 @@
 """Install, upgrade and remove using Jellyfin's catalogue on the isolated server."""
 import functools
+import hashlib
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -37,7 +39,10 @@ public.mkdir(exist_ok=True)
 for directory, version in versioned.values():
     asset_name = version["sourceUrl"].rsplit("/", 1)[1]
     destination = public / asset_name
-    destination.write_bytes((directory / asset_name).read_bytes())
+    assert asset_name.startswith("PseudoTV.Live.Jellyfin-") and asset_name.endswith(".zip")
+    package_bytes = (directory / asset_name).read_bytes()
+    assert hashlib.md5(package_bytes, usedforsecurity=False).hexdigest() == version["checksum"]
+    destination.write_bytes(package_bytes)
 
 # Advance the isolated repository only when the test is ready to upgrade.
 # Otherwise Jellyfin's automatic updater can supersede the initial install during startup.
@@ -56,12 +61,61 @@ def restart():
         subprocess.run([str(project / "scripts" / script)], check=True)
 
 
+
+def normalized(value):
+    if isinstance(value, dict):
+        return {key: normalized(item) for key, item in value.items() if item is not None}
+    if isinstance(value, list):
+        return [normalized(item) for item in value]
+    return value
+
+
+def select_repository(version):
+    url = origin + f"/manifest-{version}.json"
+    api("Repositories", "POST", [{"Name": service, "Url": url, "Enabled": True}], status=204)
+    assert any(UUID(p["guid"]) == guid for p in api("Packages"))
+    return url
+
+
+def install_version(version, url):
+    query = urlencode({"assemblyGuid": str(guid), "version": version, "repositoryUrl": url})
+    api("Packages/Installed/" + quote(name) + "?" + query, "POST", status=204)
+    restart()
+    assert any(p["Version"] == version and p["Status"] == "Active" for p in installed()), installed()
+
+
+def seed_snapshot():
+    assert state_root.resolve() == state_root and state_root.is_dir()
+    return {p.name: p.read_bytes() for p in state_root.glob("lineup*.json")
+            if p.name in {"lineup.json", "lineup.backup.json"} and not p.is_symlink()}
+
+
+def restore_snapshot(saved):
+    assert state_root.resolve() == state_root
+    for name, content in saved.items():
+        temporary = state_root / (name + ".catalogue-restore")
+        with temporary.open("xb") as output:
+            os.chmod(temporary, 0o600)
+            output.write(content)
+        os.replace(temporary, state_root / name)
+
+
+def remove_plugin():
+    api("Plugins/" + str(guid), "DELETE", status=204)
+    restart()
+    assert not installed()
+    api("PseudoTV/Configuration", status=404)
+    assert api("System/Info/Public", token=None)["StartupWizardCompleted"]
+    assert (state_root / "lineup.json").is_file()
+
+
 def installed():
     return [p for p in api("Plugins") if UUID(p["Id"]) == guid]
 
 
 previous_repositories = api("Repositories")
 state = api("PseudoTV/Configuration")
+state_root = root / "data/data/pseudotv"
 with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler, directory=public)) as server:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -72,24 +126,33 @@ with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler,
             assert not installed()
 
         for version in versions:
-            repository = origin + f"/manifest-{version}.json"
-            api("Repositories", "POST", [{"Name": service, "Url": repository, "Enabled": True}], status=204)
-            assert any(UUID(p["guid"]) == guid for p in api("Packages"))
-            query = urlencode({"assemblyGuid": str(guid), "version": version, "repositoryUrl": repository})
-            api("Packages/Installed/" + quote(name) + "?" + query, "POST", status=204)
-            restart()
-            assert any(p["Version"] == version and p["Status"] == "Active" for p in installed()), installed()
+            install_version(version, select_repository(version))
             current = api("PseudoTV/Configuration")
-            assert current["Revision"] == state["Revision"] and current["Channels"] == state["Channels"]
+            assert current["Revision"] == state["Revision"]
+            assert normalized(current["Channels"]) == normalized(state["Channels"])
+            if version == versions[0]:
+                previous_files = seed_snapshot()
+                assert set(previous_files) == {"lineup.json", "lineup.backup.json"}
             print(f"PASS Jellyfin catalogue installed and loaded version {version}, with channel state preserved.", flush=True)
 
-        api("Plugins/" + str(guid), "DELETE", status=204)
-        restart()
-        assert not installed()
-        api("PseudoTV/Configuration", status=404)
-        assert api("System/Info/Public", token=None)["StartupWizardCompleted"]
-        assert (root / "data/data/pseudotv/lineup.json").is_file()
+        # Persist the candidate's schema before simulating rollback to the saved version.
+        upgraded = api("PseudoTV/Configuration")
+        api("PseudoTV/Configuration", "PUT", upgraded)
+        remove_plugin()
         print("PASS Isolated catalogue removal. Jellyfin started and retained plugin data.", flush=True)
+
+        repository = select_repository(versions[0])
+        subprocess.run([str(project / "scripts/stop-test-server.sh")], check=True)
+        try:
+            restore_snapshot(previous_files)
+        finally:
+            subprocess.run([str(project / "scripts/start-test-server.sh")], check=True)
+        install_version(versions[0], repository)
+        rolled_back = api("PseudoTV/Configuration")
+        assert rolled_back["Revision"] == state["Revision"]
+        assert normalized(rolled_back["Channels"]) == normalized(state["Channels"])
+        print(f"PASS Catalogue rollback to {versions[0]} restored the backed-up lineup.", flush=True)
+        remove_plugin()
     finally:
         api("Repositories", "POST", previous_repositories, status=204)
         server.shutdown()

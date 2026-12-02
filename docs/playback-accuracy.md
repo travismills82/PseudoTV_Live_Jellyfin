@@ -109,3 +109,47 @@ With separate capture paths, calibrate their relative offsets using
 a simultaneous audio/video reference. Use the marked clip and source
 position to compare Android's presentation delay with the independent
 host tune-position measurement.
+
+## Physical Jellyfin Android timing
+
+Use the stock Jellyfin Android app and the same three synthetic channels on
+an isolated instance. Confirm Android is displaying the three fixture Play
+buttons at stable locations and connect the test port with USB reverse.
+Take the button centers from the native accessibility hierarchy. Use the
+official scrcpy USB recorder with screen and audio mirroring and FFmpeg
+from the isolated Jellyfin installation. The optional measurement tools
+stay outside the plugin bundle and the Android app remains unmodified.
+
+```bash
+adb -d reverse tcp:18196 tcp:18196
+python3 tests/PseudoTV.IntegrationTests/android_accuracy.py \
+  "$PWD/.test-server" 18196 /path/to/scrcpy \
+  /usr/lib/jellyfin-ffmpeg/ffmpeg /usr/lib/jellyfin-ffmpeg/ffprobe \
+  "$PWD/.artifacts/android-qualification/run" 597,1162 1264,1163 593,2095 \
+  --attempts 30 --long --package /path/to/exact-plugin.zip
+```
+
+The example coordinates are for the fixture layout on the 1440×3120
+portrait OnePlus 7 Pro. Read the actual buttons before running. Start a
+new evidence directory for each run. The probe verifies the DLL bytes
+from the ZIP against the installed files.
+
+The measurements use first decoded video with a valid source barcode,
+first audible fixture tone, the captured time difference between source
+flashes and tones, and device presentation intervals at transitions.
+The audio metric can vary by up to the one-second marker interval
+because the fixture deliberately alternates short tones with silence.
+The source clock captured in an Android screenshot aligns the mirrored
+timestamps with the host tune event. The report includes the uncertainty
+from this screen capture and the USB tap round trip. The position reports
+compare the first presented source clock with scheduled positions at
+both tune and display. The latter incorporates HLS buffering and
+device presentation latency.
+
+The current live profile normalizes to H.264/AAC with video and audio
+tracks. It drops source subtitle streams before MPEG-TS or HLS delivery.
+Ordinary Jellyfin files may still expose captions through Jellyfin's
+native track selection. Live source captions are outside this transport's
+supported behavior.
+
+[Official scrcpy recording and audio documentation](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/audio.md)
