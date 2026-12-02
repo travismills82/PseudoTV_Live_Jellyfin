@@ -20,14 +20,18 @@ artifact until the release and catalogue receive approval.
 | Manual build dispatch | PASS | [Manual build](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46956147804) built the exact qualification commit and uploaded a byte-identical ZIP to the branch-push build. The workflow API initially returned HTTP 404 before the branch-push run registered the workflow. |
 | Hosted native integration | PASS | [Native integration job](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46955825882/job/143729703666) compiled the qualification checkpoint and ran software playout across H.264, HEVC and a slate, native plugin loading, guide and metadata access, migration, concurrent playback and cleanup in a loopback fixture. |
 | Locked dependency audit on qualification branch | PASS | [Audit run](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46955825833) completed at `5122d639`. |
-| Release workflow package-only run | NOT TESTED | The new feature-branch push trigger first exercises the read-only release path when its workflow file is pushed. |
+| Release workflow package-only run | PASS | [Feature branch push](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46957122588) and [manual dispatch with draft creation disabled](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46957188886) both built `2ff70199acb0d67d92f72ad060b270cf0fd5526a`. Both draft jobs were skipped. The manual dispatch validated an explicit version override to `0.1.0.1`. |
 | Manual draft release | NOT TESTED | Draft creation requires an explicit version and a manual dispatch with `create-draft` enabled. |
-| Exact hosted and local ZIP comparison | FAIL | Both builds used `5122d639` and SDK 10.0.403. Hosted ZIP SHA-256 was `1ca3b61747a6010a0302f9cea7b85c71da3dea1004f6c5aafcbb55a52f35d59b`. Local ZIP SHA-256 was `9ca4d733d0e3662c86fb7caf623573aa8e30c95e947300e3726c829a0d1f9db8`. All four text files matched. Each DLL differed by 72 bytes across the PE build stamp, module version identifier, debug directory stamp, portable PDB identifier and PDB checksum. All other DLL bytes matched. The source of the differing debug metadata is under investigation. |
+| Exact hosted and local ZIP comparison at `5122d639` | FAIL | Both builds used SDK 10.0.403. Hosted ZIP SHA-256 was `1ca3b61747a6010a0302f9cea7b85c71da3dea1004f6c5aafcbb55a52f35d59b`. Two clean local builds matched at `9ca4d733d0e3662c86fb7caf623573aa8e30c95e947300e3726c829a0d1f9db8`. All four text files matched. Each DLL differed by 72 bytes across the PE build stamp, module version identifier, debug directory stamp, portable PDB identifier and PDB checksum. All other DLL bytes matched. Recompressing the downloaded entries locally reproduced the hosted ZIP byte for byte. |
+| Package verification and tamper rejection | PASS | Both `2ff7019` release workflow ZIPs matched their SHA-256 and MD5 files, CycloneDX 1.6 schema, member digests, source commit and candidate manifests. Verification rejected altered manifest MD5 and SBOM digests. `package.sh --verify` accepted a locally reproduced ZIP and rejected modified copies of its manifest and SBOM. |
 | Workflow syntax | PASS | Pinned actionlint 1.7.12 accepted the workflow definitions. |
 | SBOM format and scope | PASS | [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) schema validation passed for 25 components and 26 dependency nodes from the baseline 12.4 build. |
 
 To reproduce a hosted development package locally, use a clean checkout of the
-artifact's commit with the SDK selected by `global.json`. Use the release
+artifact's commit with the SDK selected by `global.json` in a private .NET
+installation. Roslyn embeds the active runtime version in the portable PDB, and
+the DLL stores that PDB's hash. The hosted package job uses a fresh SDK directory
+so a preinstalled newer runtime cannot affect compilation. Use the release
 version through `PSEUDOTV_PACKAGE_VERSION` only if the run supplied a version
 override. Compare the downloaded ZIP to the local ZIP before comparing secondary
 metadata. The manifest records the Git commit timestamp by default. Candidate
