@@ -144,6 +144,8 @@ public static class ConfigurationValidation
 
         Range(errors, rules.MinimumRepeatMinutes, 0, MaximumRepeatMinutes, scope + " minimum repeat minutes");
         Range(errors, rules.PadToMinutes, 0, 120, scope + " padding minutes");
+        Range(errors, rules.SeriesRunLimit, 0, 25, scope + " series run limit");
+        Range(errors, rules.RecentFirstDays, 0, 365, scope + " recent-first days");
         if (rules.Filter is not null)
         {
             Filter(errors, rules.Filter, scope + " media filter");

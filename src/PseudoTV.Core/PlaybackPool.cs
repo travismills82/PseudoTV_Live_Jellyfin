@@ -8,17 +8,23 @@ internal sealed class PlaybackPool
     private readonly PlaybackOrder _order;
     private readonly bool _repeat;
     private readonly TimeSpan _minimumRepeat;
+    private readonly int _seriesRunLimit;
+    private readonly DateTimeOffset _builtAt;
+    private readonly DateTimeOffset? _recentCutoff;
     private long _shuffledCycle = -1;
     private MediaItem[]? _shuffled;
 
-    public PlaybackPool(Guid channelId, Guid scopeId, MediaItem[] orderedItems, ChannelRules rules)
+    public PlaybackPool(Guid channelId, Guid scopeId, MediaItem[] orderedItems, ChannelRules rules, DateTimeOffset now)
     {
         _channelId = channelId;
         _scopeId = scopeId;
         _order = rules.Order ?? PlaybackOrder.Shuffle;
         _repeat = rules.Repeat ?? true;
         _minimumRepeat = TimeSpan.FromMinutes(rules.MinimumRepeatMinutes ?? 0);
-        _items = orderedItems;
+        _seriesRunLimit = rules.SeriesRunLimit ?? 0;
+        _builtAt = now;
+        _recentCutoff = rules.RecentFirstDays is int days && days > 0 ? now.AddDays(-days) : null;
+        _items = _order is PlaybackOrder.Shuffle or PlaybackOrder.Random ? orderedItems : ApplyOrderedRules(orderedItems);
 
         if (_repeat && rules.GenreWeight is { Multiplier: > 1 } weight)
         {
@@ -93,8 +99,54 @@ internal sealed class PlaybackPool
             (items[index], items[other]) = (items[other], items[index]);
         }
 
-        _shuffled = items;
+        _shuffled = ApplyOrderedRules(items);
         _shuffledCycle = cycle;
+        return _shuffled;
+    }
+
+    private MediaItem[] ApplyOrderedRules(MediaItem[] items)
+    {
+        if (_seriesRunLimit > 0 && items.Length > _seriesRunLimit)
+        {
+            var ordered = new List<MediaItem>(items.Length);
+            var deferred = new List<MediaItem>();
+            MediaItem? previous = null;
+            var runLength = 0;
+            foreach (var item in items)
+            {
+                var sameSeries = item.Kind == MediaKind.Episode && previous?.Kind == MediaKind.Episode &&
+                    item.SeriesId == previous.SeriesId && (item.SeriesId.HasValue ||
+                        (!string.IsNullOrWhiteSpace(item.SeriesTitle) &&
+                            string.Equals(item.SeriesTitle, previous.SeriesTitle, StringComparison.OrdinalIgnoreCase)));
+                runLength = sameSeries ? runLength + 1 : 1;
+                (runLength > _seriesRunLimit ? deferred : ordered).Add(item);
+                previous = item;
+            }
+
+            if (deferred.Count > 0)
+            {
+                ordered.AddRange(deferred);
+                items = ordered.ToArray();
+            }
+        }
+
+        if (_recentCutoff is DateTimeOffset cutoff && items.Length > 1)
+        {
+            // Preserve the existing order inside both groups, including prior rule 703 deferrals.
+            var recent = new List<MediaItem>();
+            var remaining = new List<MediaItem>();
+            foreach (var item in items)
+            {
+                (item.DateAdded >= cutoff && item.DateAdded <= _builtAt ? recent : remaining).Add(item);
+            }
+
+            if (recent.Count > 0 && remaining.Count > 0)
+            {
+                recent.AddRange(remaining);
+                items = recent.ToArray();
+            }
+        }
+
         return items;
     }
 

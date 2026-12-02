@@ -33,6 +33,8 @@ public sealed record ChannelRules
     public int? MinimumRepeatMinutes { get; init; }
     public bool? Repeat { get; init; }
     public int? PadToMinutes { get; init; }
+    public int? SeriesRunLimit { get; init; }
+    public int? RecentFirstDays { get; init; }
     public GenreWeight? GenreWeight { get; init; }
     public FillerSettings? Fillers { get; init; }
 
@@ -43,6 +45,8 @@ public sealed record ChannelRules
         MinimumRepeatMinutes = MinimumRepeatMinutes ?? defaults.MinimumRepeatMinutes,
         Repeat = Repeat ?? defaults.Repeat,
         PadToMinutes = PadToMinutes ?? defaults.PadToMinutes,
+        SeriesRunLimit = SeriesRunLimit ?? defaults.SeriesRunLimit,
+        RecentFirstDays = RecentFirstDays ?? defaults.RecentFirstDays,
         GenreWeight = GenreWeight ?? defaults.GenreWeight,
         Fillers = Fillers ?? defaults.Fillers
     };

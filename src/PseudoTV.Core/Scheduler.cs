@@ -131,7 +131,7 @@ public static class Scheduler
             .ToArray();
         var reserved = fillers.SelectMany(filler => filler.Items).Select(item => item.Id).ToHashSet();
         var items = library.Order(sources, rules, reserved, now);
-        return new Scope(new PlaybackPool(channelId, block?.Id ?? Guid.Empty, items, rules), rules, fillers,
+        return new Scope(new PlaybackPool(channelId, block?.Id ?? Guid.Empty, items, rules, now), rules, fillers,
             block?.CommercialBlock == true);
     }
 

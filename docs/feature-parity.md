@@ -1,6 +1,6 @@
 # PseudoTV Live feature parity
 
-This matrix follows source at the revisions in [upstream versions](upstream-versions.md). The behavior inventory includes the pinned nightly even where the older master lacks a feature. Status applies to the development checkpoint named in [qualification](qualification-0.2.md). The Nightly source paths in the table are relative to the pinned `plugin.video.pseudotv.live/resources/lib` directory. The source audit describes the upstream behavior and its extension points. Test descriptions identify the required evidence where execution remains open. Runtime validation is recorded in [project progress](progress.md).
+This matrix follows source at the revisions in [upstream versions](upstream-versions.md). The behavior inventory includes the pinned nightly even where the older master lacks a feature. The table includes rules added after the binary documented in [0.2 qualification](qualification-0.2.md). Nightly source paths are relative to the pinned `plugin.video.pseudotv.live/resources/lib` directory. The source audit describes upstream behavior and extension points. Test descriptions identify the required evidence where execution remains open. Runtime validation is recorded in [project progress](progress.md).
 
 | Status | Meaning |
 | --- | --- |
@@ -87,13 +87,13 @@ IDs and names come from `RulesList` and individual rule classes in the pinned ni
 | 700 | `ForceEpisodeOrder` grouping and chronological order | Ordered episodes by series, season and episode. | Partially implemented | Specials and mixed programme fixture. |
 | 701 | `EvenShowsRule` balance, forced episode/random knobs | Interleaved series and explicit ordering controls. | Partially implemented | Mixed cluster sizes and per-channel isolation. |
 | 702 | `UnwatchedFirst` Kodi viewer data sorting | A designated audience-independent library rule would need an explicit, authorized preference policy. | Pending | Multiuser watched-state isolation and no writeback. |
-| 703 | `SeriesMarathon` consecutive series blocks | Grouped series blocks with priorities and ordering. | Partially implemented | Repeated/marathon sequence and fallback. |
-| 704 | `RecentFirst` recent programmes first | Date-added filters and order. | Partially implemented | Recent-first order with deterministic ties. |
+| 703 | `SeriesMarathon` defers overflow from consecutive same-series runs | `SeriesRunLimit` defers episodes beyond the selected run length to the end of each ordered pool, using Jellyfin series IDs and a title fallback. Kodi migration imports option 0. | Implemented | Core fixtures cover exact sequence, two distinct series with the same display title, migration and inherited-rule overrides. |
+| 704 | `RecentFirst` recent programmes first | `RecentFirstDays` moves programmes added within the build-time window to the front while preserving relative order within both groups. Kodi migration imports option 0. | Implemented | Core fixtures cover an inclusive cutoff, missing or future dates, migration and repeatable shuffle. |
 | 705 | `GenreWeighting` increases representation by genre | Deterministic extra positions for a case-insensitive genre match, with migrated keyword and multiplier. Repeat restrictions take precedence. | Partially implemented | Core migration and weighted schedule tests. Native runtime and upstream weighting variants remain open. |
 | 706 | `PadScheduling` aligns programming and offsets | Scheduled bounded filler/slate padding. | Partially implemented | Pad alignment and delivered wall-clock output. |
 | 707 | `ProgrammeSpacing` inserts an optional bumper interval | Scheduled gap intervals and authorized filler selection. | Partially implemented | Boundaries, guide timing and playback. |
 | 708 | `PrimeTimeBlock` reorders preferred programmes by local slot | Priority time-of-day blocks with timezone policy. | Partially implemented | Prime-time selection, DST transitions and overlap rules. |
-| 1100 | `ChannelFilter` hides channel in served guide/playlist | Export/guide visibility settings with independent access controls. | Pending | Both outputs omit the same channel. |
+| 1100 | `ChannelFilter` hides channel in served guide/playlist | Kodi migration maps the switch to `ShowInGuide`. Native discovery and both guide exporters use the same setting. | Implemented | The legacy-dialect migration test sets `ShowInGuide` to false. The guide export test confirms that both M3U and XMLTV omit the hidden channel. |
 | 1101 | `GroupHide` removes served groups | Export group filtering. | Pending | Group normalization and matched M3U/XMLTV. |
 | 1102 | `LogoOverride` updates guide and playlist logo | Jellyfin artwork references and authorized image output. | Pending | Valid/invalid logos and metadata access checks. |
 | 1103 | `RenumberRule` overrides M3U channel number | Consistent scoped export or native channel numbering. | Pending | Uniqueness, native IDs and output ordering. |
@@ -101,3 +101,5 @@ IDs and names come from `RulesList` and individual rule classes in the pinned ni
 | 1200 | `ExternalFeed` remote candidate lookup, TTL and fallback | Separate authenticated trust and SSRF design required before external fetches. | Pending | Network egress security and unavailable fallback once implemented. |
 
 Boilerplate ID `0` is a rule template. The pinned source runs active rule handlers in ascending numeric order per action. Legacy ID translation is documented in the [source audit](upstream-audit.md#rule-dispatch-and-migration-hazards).
+
+The station's advanced rule JSON accepts `SeriesRunLimit` from 0 to 25 and `RecentFirstDays` from 0 to 365. Set a value to zero to turn off an inherited rule. Both rules apply to ordered lists and each deterministic shuffle cycle. Random playback with replacement draws independently and has no ordered list to rearrange. A pool with content for only one series still airs the deferred episodes. A schedule refresh can change which items count as recent for future entries.
