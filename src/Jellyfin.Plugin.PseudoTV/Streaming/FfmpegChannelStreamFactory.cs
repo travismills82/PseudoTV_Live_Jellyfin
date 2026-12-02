@@ -160,7 +160,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
     internal async Task WriteChannel(
         Guid channelId, Guid viewerId, NativeTvOptions profile, System.IO.Pipelines.PipeWriter output,
-        Action<Guid, double>? sourceTime, Action? onAccessRevoked, CancellationToken cancellationToken)
+        Action<Guid, double>? sourceTime, Action onAccessRevoked, CancellationToken cancellationToken)
     {
         var ffmpeg = _encoder.EncoderPath;
         if (string.IsNullOrWhiteSpace(ffmpeg) || !Path.IsPathFullyQualified(ffmpeg) || !File.Exists(ffmpeg))
@@ -181,7 +181,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         {
             if (_broadcast.GetChannel(channelId) is null || !_access.IsSessionAllowed(viewerId))
             {
-                onAccessRevoked?.Invoke();
+                onAccessRevoked();
                 return;
             }
 
@@ -277,9 +277,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                     if (_broadcast.GetChannel(channelId) is null || !_access.IsSessionAllowed(viewerId)
                         || (mediaId.HasValue && _access.FindShared(mediaId.Value) is null))
                     {
-                        // Jellyfin wraps direct streams in a progressive reader that retries EOF.
-                        // Aborting the active response also closes that reader after policy revocation.
-                        onAccessRevoked?.Invoke();
+                        onAccessRevoked();
                         lifetime.Cancel();
                         return;
                     }
@@ -295,7 +293,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             }
             catch
             {
-                onAccessRevoked?.Invoke();
+                onAccessRevoked();
                 lifetime.Cancel();
                 throw;
             }
@@ -543,10 +541,15 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
     private void OnUserUpdated(object? sender, GenericEventArgs<User> args)
     {
-        // A policy change invalidates rights decisions made by readers opened under the previous policy.
-        foreach (var session in _sessions.Values)
+        var viewer = args.Argument.Id;
+        if (_access.IsViewerAllowed(viewer))
         {
-            session.Dispose();
+            return;
+        }
+
+        foreach (var session in _sessions.Values.Where(session => session.ViewerId == viewer))
+        {
+            session.Revoke();
         }
     }
 

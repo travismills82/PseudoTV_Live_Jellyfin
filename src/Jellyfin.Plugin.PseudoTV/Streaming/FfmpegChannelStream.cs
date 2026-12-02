@@ -22,9 +22,11 @@ internal sealed class FfmpegChannelStream(
     private bool _opened;
     private bool _disposed;
     private bool _hasReader;
+    private int _authorizationRevoked;
     private MediaSourceInfo _source = source;
 
     internal Guid ChannelId => channelId;
+    internal Guid ViewerId => viewerId;
     internal NativeTvOptions Profile => profile;
     internal bool AllowNativeEncoder => viewerId == Guid.Empty;
     internal string? LiveStreamId => _source.LiveStreamId;
@@ -86,10 +88,10 @@ internal sealed class FfmpegChannelStream(
             return Stream.Null;
         }
 
-        return OpenTransport(onAccessRevoked: access.CaptureRequestAbort()) ?? Stream.Null;
+        return OpenTransport(isDirectRequest: true) ?? Stream.Null;
     }
 
-    internal Stream? OpenTransport(Action<Guid, double>? sourceTime = null, Action? onAccessRevoked = null)
+    internal Stream? OpenTransport(Action<Guid, double>? sourceTime = null, bool isDirectRequest = false)
     {
         lock (_gate)
         {
@@ -101,19 +103,19 @@ internal sealed class FfmpegChannelStream(
             _hasReader = true;
             owner.OnReaderAttached();
             var pipe = new Pipe(new PipeOptions(pauseWriterThreshold: 256 * 1024, resumeWriterThreshold: 128 * 1024));
-            _ = Produce(pipe.Writer, sourceTime, onAccessRevoked, _close.Token);
+            _ = Produce(pipe.Writer, sourceTime, isDirectRequest, _close.Token);
             return pipe.Reader.AsStream();
         }
     }
 
-    private async Task Produce(PipeWriter writer, Action<Guid, double>? sourceTime, Action? onAccessRevoked,
+    private async Task Produce(PipeWriter writer, Action<Guid, double>? sourceTime, bool isDirectRequest,
         CancellationToken cancellationToken)
     {
         // The reader attaches while holding the session gate. The writer completes independently.
         await Task.Yield();
         try
         {
-            await owner.WriteChannel(channelId, viewerId, profile, writer, sourceTime, onAccessRevoked, cancellationToken).ConfigureAwait(false);
+            await owner.WriteChannel(channelId, viewerId, profile, writer, sourceTime, MarkRevoked, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -124,7 +126,12 @@ internal sealed class FfmpegChannelStream(
         }
         finally
         {
-            await writer.CompleteAsync().ConfigureAwait(false);
+            // Jellyfin's progressive reader retries an ordinary EOF.
+            // Terminate that response promptly for a revoked direct request.
+            var error = isDirectRequest && Volatile.Read(ref _authorizationRevoked) != 0
+                ? new OperationCanceledException("Live TV access was revoked.")
+                : null;
+            await writer.CompleteAsync(error).ConfigureAwait(false);
             Dispose();
         }
     }
@@ -147,6 +154,14 @@ internal sealed class FfmpegChannelStream(
                 Dispose();
             }
         }
+    }
+
+    private void MarkRevoked() => Volatile.Write(ref _authorizationRevoked, 1);
+
+    internal void Revoke()
+    {
+        MarkRevoked();
+        Dispose();
     }
 
     public void Dispose() => Remove(closeServerReservation: true);

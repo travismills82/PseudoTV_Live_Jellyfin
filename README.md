@@ -5,12 +5,26 @@ television channels and supplies channels and programming to Jellyfin's
 native Live TV interface. It is an independently maintained port of PseudoTV
 Live for Kodi.
 
-Development takes place on [`develop`](https://github.com/travismills82/PseudoTV_Live_Jellyfin/tree/develop).
+Development takes place on [`develop`](https://github.com/travismills82/PseudoTV_Live_Jellyfin/tree/develop). The [qualification branch](https://github.com/travismills82/PseudoTV_Live_Jellyfin/tree/feature/release-qualification) contains the work in progress for the next checkpoint.
 The current development target is Jellyfin 12.4.0 and .NET 10. The stable
 catalogue is empty while release qualification is in progress.
 
 - [Development setup](docs/development.md)
 - [Progress](docs/progress.md)
 - [Qualification and test evidence](docs/qualification.md)
+- [Endurance runs](docs/endurance.md)
 - [Upstream feature parity](docs/feature-parity.md)
 - [Licence and attribution](NOTICE)
+
+## Isolated Jellyfin screenshots
+
+Channel manager, using synthetic fixtures.
+
+![PseudoTV channel manager in stock Jellyfin Web](docs/screenshots/jellyfin-channel-manager.png)
+
+Native programme guide with generated channel artwork.
+
+![Programme guide in stock Jellyfin Web](docs/screenshots/native-artwork-guide.png)
+
+[Programme artwork](docs/screenshots/native-artwork-programme.png) ·
+[Live HLS playback](docs/screenshots/jellyfin-web-playback.png)

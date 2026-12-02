@@ -12,6 +12,7 @@ channel = json.loads((root / "smoke-channel.json").read_text())["native"]
 fixture = api("LiveTv/Programs?" + urlencode({"channelIds": channel, "limit": 1}))["Items"][0]["Id"]
 users = []
 restore = api("PseudoTV/Configuration")["Broadcast"]["PublishProgrammeMetadata"]
+restricted_audience = False
 
 
 def create(name):
@@ -79,26 +80,31 @@ try:
     finally:
         api("LiveStreams/Close?" + urlencode({"liveStreamId": live}), "POST", status=204)
 
-    live = make_stream(authorized)
-    with request(stream_path(live), token=authorized) as reader:
-        assert len(reader.read(188 * 128)) == 188 * 128
-        revoked = time.monotonic()
-        policy(authorized_id, EnableLiveTvAccess=False)
-        denied(stream_path(live), authorized)
-        try:
-            while time.monotonic() - revoked < 5:
-                if not reader.read(188 * 128):
-                    break
-            else:
-                raise AssertionError("Direct MPEG-TS stayed open after Live TV access was revoked")
-        except (IncompleteRead, ConnectionResetError):
-            # An aborted response can end before the chunk terminator.
-            pass
-        assert time.monotonic() - revoked < 5, "Direct MPEG-TS response did not close within five seconds"
+    other_live = make_stream()
+    try:
+        live = make_stream(authorized)
+        with request(stream_path(other_live)) as unaffected, request(stream_path(live), token=authorized) as reader:
+            assert len(unaffected.read(188 * 128)) == len(reader.read(188 * 128)) == 188 * 128
+            revoked = time.monotonic()
+            policy(authorized_id, EnableLiveTvAccess=False)
+            denied(stream_path(live), authorized)
+            try:
+                while time.monotonic() - revoked < 5:
+                    if not reader.read(188 * 128):
+                        break
+                else:
+                    raise AssertionError("Direct MPEG-TS stayed open after Live TV access was revoked")
+            except (IncompleteRead, ConnectionResetError):
+                # An aborted response can end before the chunk terminator.
+                pass
+            assert time.monotonic() - revoked < 5, "Direct MPEG-TS response did not close within five seconds"
+            assert len(unaffected.read(188 * 128)) == 188 * 128
+            assert api("PseudoTV/Diagnostics")["Streaming"]["ActiveReaders"] == 1
+    finally:
+        api("LiveStreams/Close?" + urlencode({"liveStreamId": other_live}), "POST", status=204)
     policy(authorized_id, EnableLiveTvAccess=True)
     wait("revoked MPEG-TS worker cleanup", lambda: api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0,
          seconds=10)
-
     latest = api("PseudoTV/Configuration")
     latest["Broadcast"]["PublishProgrammeMetadata"] = True
     api("PseudoTV/Configuration", "PUT", latest)
@@ -106,6 +112,7 @@ try:
 
     restricted_id, restricted = create("restricted")
     policy(restricted_id, EnableAllFolders=False, EnabledFolders=[])
+    restricted_audience = True
     assert api(f"LiveTv/Programs/{fixture}", token=restricted)["Name"] == "Scheduled programming"
     assert all(item["Name"] != "Synthetic Linear" for item in api("LiveTv/Channels", token=authorized)["Items"])
 
@@ -119,4 +126,5 @@ finally:
     latest = api("PseudoTV/Configuration")
     latest["Broadcast"]["PublishProgrammeMetadata"] = restore
     api("PseudoTV/Configuration", "PUT", latest)
-    refresh_guide()
+    if restricted_audience:
+        refresh_guide()

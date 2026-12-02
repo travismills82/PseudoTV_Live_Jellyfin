@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0.2 development
+
+- Handle immediate Jellyfin policy-change events and source access updates during active MPEG-TS playback. Close the revoked stream while another entitled viewer keeps watching.
+- Add a continuous HLS decoder and cache monitor that verifies the installed package hash and every fragment sequence.
+- Cover studio, TV network, decade, seasonal, collection and playlist Autotune behavior in the core suite.
+
 ## 0.2.0.1 development
 
 - Close the current native MPEG-TS response promptly when viewer or source policy revokes access.
