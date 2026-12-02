@@ -55,6 +55,12 @@ public sealed class SharedTvAccess(
             && IsViewerAllowed(viewerId);
     }
 
+    internal Action? CaptureRequestAbort()
+    {
+        var context = request.HttpContext;
+        return context is null ? null : context.Abort;
+    }
+
     internal bool IsSessionAllowed(Guid viewerId)
         => viewerId == Guid.Empty ? recordings.CanStart(lineup.Options) : IsViewerAllowed(viewerId);
 

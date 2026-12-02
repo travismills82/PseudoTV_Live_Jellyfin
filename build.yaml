@@ -1,6 +1,6 @@
 name: "PseudoTV Live for Jellyfin"
 guid: "d6e690ae-2c3b-44fb-b983-ef57483bfee0"
-version: "0.2.0.0"
+version: "0.2.0.1"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Scheduled linear channels from your Jellyfin media libraries"

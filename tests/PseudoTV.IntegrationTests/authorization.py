@@ -2,6 +2,7 @@
 import json
 import secrets
 import time
+from http.client import IncompleteRead
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 
@@ -84,12 +85,16 @@ try:
         revoked = time.monotonic()
         policy(authorized_id, EnableLiveTvAccess=False)
         denied(stream_path(live), authorized)
-        while time.monotonic() - revoked < 5:
-            if not reader.read(188 * 128):
-                break
-        else:
-            raise AssertionError("Direct MPEG-TS kept sending after Live TV access was revoked")
-        assert time.monotonic() - revoked < 5
+        try:
+            while time.monotonic() - revoked < 5:
+                if not reader.read(188 * 128):
+                    break
+            else:
+                raise AssertionError("Direct MPEG-TS stayed open after Live TV access was revoked")
+        except (IncompleteRead, ConnectionResetError):
+            # An aborted response can end before the chunk terminator.
+            pass
+        assert time.monotonic() - revoked < 5, "Direct MPEG-TS response did not close within five seconds"
     policy(authorized_id, EnableLiveTvAccess=True)
     wait("revoked MPEG-TS worker cleanup", lambda: api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0,
          seconds=10)

@@ -160,7 +160,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
     internal async Task WriteChannel(
         Guid channelId, Guid viewerId, NativeTvOptions profile, System.IO.Pipelines.PipeWriter output,
-        Action<Guid, double>? sourceTime, CancellationToken cancellationToken)
+        Action<Guid, double>? sourceTime, Action? onAccessRevoked, CancellationToken cancellationToken)
     {
         var ffmpeg = _encoder.EncoderPath;
         if (string.IsNullOrWhiteSpace(ffmpeg) || !Path.IsPathFullyQualified(ffmpeg) || !File.Exists(ffmpeg))
@@ -181,6 +181,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         {
             if (_broadcast.GetChannel(channelId) is null || !_access.IsSessionAllowed(viewerId))
             {
+                onAccessRevoked?.Invoke();
                 return;
             }
 
@@ -276,6 +277,9 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                     if (_broadcast.GetChannel(channelId) is null || !_access.IsSessionAllowed(viewerId)
                         || (mediaId.HasValue && _access.FindShared(mediaId.Value) is null))
                     {
+                        // Jellyfin wraps direct streams in a progressive reader that retries EOF.
+                        // Aborting the active response also closes that reader after policy revocation.
+                        onAccessRevoked?.Invoke();
                         lifetime.Cancel();
                         return;
                     }
@@ -291,6 +295,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             }
             catch
             {
+                onAccessRevoked?.Invoke();
                 lifetime.Cancel();
                 throw;
             }

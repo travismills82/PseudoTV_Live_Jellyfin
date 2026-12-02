@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.1 development
+
+- Close the current native MPEG-TS response promptly when viewer or source policy revokes access.
+- Run the expanded native authorization, artwork, HLS, DVR and configuration recovery suites in hosted CI.
+
 ## 0.2.0.0 development
 
 - Added authenticated native channel and programme artwork, including generated fallback logos.

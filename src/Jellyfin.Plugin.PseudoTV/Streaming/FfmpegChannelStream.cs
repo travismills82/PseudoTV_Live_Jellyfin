@@ -86,10 +86,10 @@ internal sealed class FfmpegChannelStream(
             return Stream.Null;
         }
 
-        return OpenTransport() ?? Stream.Null;
+        return OpenTransport(onAccessRevoked: access.CaptureRequestAbort()) ?? Stream.Null;
     }
 
-    internal Stream? OpenTransport(Action<Guid, double>? sourceTime = null)
+    internal Stream? OpenTransport(Action<Guid, double>? sourceTime = null, Action? onAccessRevoked = null)
     {
         lock (_gate)
         {
@@ -101,18 +101,19 @@ internal sealed class FfmpegChannelStream(
             _hasReader = true;
             owner.OnReaderAttached();
             var pipe = new Pipe(new PipeOptions(pauseWriterThreshold: 256 * 1024, resumeWriterThreshold: 128 * 1024));
-            _ = Produce(pipe.Writer, sourceTime, _close.Token);
+            _ = Produce(pipe.Writer, sourceTime, onAccessRevoked, _close.Token);
             return pipe.Reader.AsStream();
         }
     }
 
-    private async Task Produce(PipeWriter writer, Action<Guid, double>? sourceTime, CancellationToken cancellationToken)
+    private async Task Produce(PipeWriter writer, Action<Guid, double>? sourceTime, Action? onAccessRevoked,
+        CancellationToken cancellationToken)
     {
         // The reader attaches while holding the session gate. The writer completes independently.
         await Task.Yield();
         try
         {
-            await owner.WriteChannel(channelId, viewerId, profile, writer, sourceTime, cancellationToken).ConfigureAwait(false);
+            await owner.WriteChannel(channelId, viewerId, profile, writer, sourceTime, onAccessRevoked, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
