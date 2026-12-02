@@ -40,6 +40,16 @@ Isolated startup and disk-write benchmarks, large Jellyfin library ingestion,
 steady-state CPU/GPU, disk consumption during playback and viewer scaling
 beyond two sessions remain open.
 
+## Shared library lookup
+
+A second full run reused one candidate index for scopes restricted to named
+libraries. In the 100,000-item, 500-channel scenario, initial generation
+measured 4,328.7 ms and the two-hour extension measured 2,127.3 ms. The
+first run measured 7,788.1 ms and 8,408.4 ms for the same operations.
+Both runs generated 151,785 entries and exactly 31,572,411 XMLTV bytes.
+Single runs on a shared host give observed timings. They do not establish
+a controlled percentage speedup.
+
 ## Native playback
 
 The isolated server had zero PseudoTV FFmpeg workers before tuning and

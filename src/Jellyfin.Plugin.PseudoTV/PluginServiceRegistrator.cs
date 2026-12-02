@@ -25,7 +25,11 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddSingleton<PseudoTvBroadcast>();
         services.AddSingleton<PseudoTvNativeRegistration>();
         services.AddSingleton<FfmpegChannelStreamFactory>();
-        services.Configure<MvcOptions>(options => options.Filters.Add<PseudoTvStreamResultFilter>());
+        services.Configure<MvcOptions>(options =>
+        {
+            options.Filters.Add<PseudoTvGuideResultFilter>();
+            options.Filters.Add<PseudoTvStreamResultFilter>();
+        });
         services.AddSingleton<ITunerHost, PseudoTvTuner>();
         services.AddSingleton<IListingsProvider, PseudoTvListings>();
     }

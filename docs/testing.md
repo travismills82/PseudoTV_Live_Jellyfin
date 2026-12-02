@@ -19,4 +19,11 @@ catalogue test uses two packaged versions and starts a second localhost
 listener for the fixture repository. Run `scripts/test-catalogue.sh` with
 the two package directories only on the isolated instance.
 
+Use `scripts/test-fillers.sh` and `scripts/test-recording.sh` for native
+post-roll and DVR tests. Use `scripts/test-recovery.sh` for a missing source and terminated FFmpeg
+worker, and `scripts/test-native-hardware.sh` for validated VA-API selection
+and software fallback on the Intel test machine. Run `scripts/test-endurance.sh`
+for the continuous 24-hour native MPEG-TS test. Its evidence records the
+requested duration, start and finish time, bytes, worker count and cleanup.
+
 See [progress](progress.md) for PASS, FAIL, BLOCKED and NOT TESTED results.

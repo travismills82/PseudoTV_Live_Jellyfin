@@ -20,6 +20,7 @@ public sealed record NativeTvOptions
     public Guid[] SharedLibraryIds { get; init; } = [];
     public bool PublishProgrammeMetadata { get; init; }
     public bool EnableAuthenticatedExports { get; init; }
+    public bool AllowNativeRecordings { get; init; }
     public int Width { get; init; } = 1280;
     public int Height { get; init; } = 720;
     public int FramesPerSecond { get; init; } = 30;

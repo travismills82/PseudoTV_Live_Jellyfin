@@ -21,9 +21,10 @@ processing and reports unresolved sources. Export links exclude credentials.
 
 ## Open release gates
 
-Jellyfin 12.4 caches materialized native guide records. Rich metadata is
-opt-in and needs verification for existing programme, image and recording
-IDs after an account loses library or rating access. The current approved
-test scope uses redacted native guides. Validate the HLS session and segment
-authorization path, policy changes during broadcast, DVR lifetime and
-user restrictions before qualifying a release.
+Jellyfin 12.4 stores neutral guide records. Opt-in programme titles and
+descriptions are projected into Live TV responses only after current
+audience and source checks. The isolated test verified visibility loss
+through the same programme ID immediately after library access revocation.
+Native artwork and cache behavior, HLS session and segment authorization,
+policy changes during active streams and recorded-media access remain open.
+Native recordings are disabled by default.

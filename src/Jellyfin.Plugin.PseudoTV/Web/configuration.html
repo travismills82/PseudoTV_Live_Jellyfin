@@ -39,6 +39,14 @@
               <label>Pad to minute interval <input name="PadToMinutes" type="number" min="1" max="1440"></label></p>
               <p><label>Include genres <input name="IncludeGenres" placeholder="Separated by commas"></label>
               <label>Exclude genres <input name="ExcludeGenres" placeholder="Separated by commas"></label></p>
+              <p><label>Languages <input name="Languages" placeholder="Separated by commas"></label>
+              <label>Content ratings <input name="Ratings" placeholder="Separated by commas"></label></p>
+              <p><label>Minimum duration (seconds) <input name="MinimumSeconds" type="number" min="1" max="86400"></label>
+              <label>Maximum duration (seconds) <input name="MaximumSeconds" type="number" min="1" max="86400"></label></p>
+              <p><label>Earliest release year <input name="MinimumYear" type="number" min="1800" max="3000"></label>
+              <label>Latest release year <input name="MaximumYear" type="number" min="1800" max="3000"></label>
+              <label>Repeat programmes <select name="Repeat"><option value="">Use default</option>
+                <option value="true">Enable</option><option value="false">Disable</option></select></label></p>
               <details>
                 <summary>Advanced sources and rules</summary>
                 <p><label>Source filters (JSON)<br><textarea name="SourceFilters" rows="6" cols="58"></textarea></label></p>
@@ -69,7 +77,7 @@
             <p><label><input name="BroadcastEnabled" type="checkbox"> Enable native Live TV</label>
             <label>Shared libraries <select name="SharedLibraryIds" multiple size="6"></select></label></p>
             <p>Shared channels are available only when their content is accessible to every enabled Jellyfin account.</p>
-            <p><label><input name="PublishProgrammeMetadata" type="checkbox"> Publish programme metadata and artwork to the shared Jellyfin guide</label></p>
+            <p><label><input name="PublishProgrammeMetadata" type="checkbox"> Display authorized programme details in the Jellyfin guide</label></p>
             <p><label><input name="EnableAuthenticatedExports" type="checkbox"> Allow administrator-authenticated IPTV exports</label></p>
             <p><label>Hardware acceleration <select name="HardwareAcceleration"></select></label>
             <label>Width <input name="Width" type="number" min="320" max="3840" step="2"></label>

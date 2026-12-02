@@ -3,6 +3,8 @@ const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
 const profileFields = ['Width', 'Height', 'FramesPerSecond', 'MaximumStreams'];
 const scopeFields = { Library: 'LibraryIds', Collection: 'CollectionIds', Playlist: 'PlaylistIds' };
+const textFilters = ['IncludeGenres', 'ExcludeGenres', 'Languages', 'Ratings'];
+const numericFilters = ['MinimumSeconds', 'MaximumSeconds', 'MinimumYear', 'MaximumYear'];
 const json = value => JSON.stringify(value, null, 2);
 
 function element(tag, text) {
@@ -157,8 +159,10 @@ export default function (view) {
         const selectedScopes = Object.values(scopeFields).flatMap(name => sources[name] ?? []);
         options(fields.Sources, sourceChoices.map(source => [source.Id, source.Name + ' (' + source.Kind + ')']), selectedScopes);
         options(fields.Order, [['', 'Use default'], ...orders.map(order => [order, order])], [enumValue(channel.Rules?.Order, orders)]);
+        fields.Repeat.value = channel.Rules?.Repeat === undefined ? '' : String(channel.Rules.Repeat);
         for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) fields[name].value = channel.Rules?.[name] ?? '';
-        for (const name of ['IncludeGenres', 'ExcludeGenres']) fields[name].value = (sources[name] ?? []).join(', ');
+        for (const name of textFilters) fields[name].value = (sources[name] ?? []).join(', ');
+        for (const name of numericFilters) fields[name].value = sources[name] ?? '';
         fields.SourceFilters.value = json(sources);
         fields.Rules.value = json(channel.Rules ?? {});
         fields.Blocks.value = json(channel.Blocks ?? []);
@@ -265,11 +269,17 @@ export default function (view) {
             if ([...pickedItems].sort().join(',') !== (editing.Sources?.ItemIds ?? []).slice().sort().join(',')) {
                 sources.ItemIds = [...pickedItems];
             }
-            for (const name of ['IncludeGenres', 'ExcludeGenres']) {
+            for (const name of textFilters) {
                 const values = csv(fields[name]);
                 if (json(values) !== json(editing.Sources?.[name] ?? [])) sources[name] = values;
             }
+            for (const name of numericFilters) {
+                const value = optionalNumber(fields[name]);
+                if (value !== (editing.Sources?.[name] ?? undefined)) sources[name] = value;
+            }
             if (fields.Order.value !== enumValue(editing.Rules?.Order, orders)) rules.Order = fields.Order.value || undefined;
+            const repeat = fields.Repeat.value === '' ? undefined : fields.Repeat.value === 'true';
+            if (repeat !== (editing.Rules?.Repeat ?? undefined)) rules.Repeat = repeat;
             for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) {
                 const number = optionalNumber(fields[name]);
                 if (number !== (editing.Rules?.[name] ?? undefined)) rules[name] = number;

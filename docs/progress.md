@@ -11,17 +11,17 @@ Jellyfin instance and synthetic media unless a row names a different scope.
 | 3. Media discovery | PASS for a synthetic movie library and local media paths. Collections, playlists, TV and music libraries require runtime fixtures. |
 | 4. Channel management and Autotune | PASS for revisioned API save, a manual channel and automatic generation from a three-item library. Stock Web create, save, preview and delete passed. Advanced and bulk workflows remain open. |
 | 5. Scheduling | PASS for the current deterministic unit fixtures and contiguous schedule preview. Coverage and higher-scale persistence remain open. |
-| 6. Native Live TV and guide | PASS for plugin-owned tuner/listings registration, native channel enumeration and redacted programme guide. Local metadata artwork and native DVR remain open. |
+| 6. Native Live TV and guide | PASS for plugin-owned tuner/listings registration, native channel enumeration and redacted programme guide. Authorized programme details project at request time. A synthetic native DVR recording completed at 20.73 seconds. Native logos and programme artwork remain open. |
 | 7–8. Streaming and transitions | PASS for two concurrent readers, native MPEG-TS, multiple 20-second programme boundaries, explicit H.264/HEVC fixture transitions, mid-file seek in the decoded FFmpeg fixture and reader cleanup. Stock Web HLS crossed a programme boundary. Measured end-to-end wall-clock alignment remains open. |
-| 9–10. Rules and fillers | PASS for the covered core rule and filler timing cases. Upstream rule gaps and full media recovery tests remain open. |
-| 11. Acceleration | PASS for the Jellyfin FFmpeg VA-API fixture on the Intel N100. Native accelerated streaming, hardware failure fallback and additional devices remain open. |
+| 9–10. Rules and fillers | PASS for the covered core rule and filler timing cases. Native post-roll filler, missing-input slate and child-process recovery passed. Remaining upstream rule and filler differences are tracked separately. |
+| 11. Acceleration | PASS for Intel VA-API native MPEG-TS and decoded fixture. A failing NVENC probe fell back to software on the Intel host. Other hardware implementations are NOT TESTED. |
 | 12–13. Dashboard, import and parity | PASS for native embedded resource serving and Kodi migration dry-run through the isolated administrator API. Administrator XMLTV and M3U export passed over localhost. Additional legacy data sets and rule mappings remain open. |
-| 14. Security | PASS for the isolated administrator/anonymous policy checks and user-bound native stream ID probes. BLOCKED for rich native EPG qualification pending verified revocation of materialized metadata. |
-| 15. Automated testing | PASS for 32 unit tests, isolated integration and native streaming. Unique covered core source lines reached 92.95%, including 98.46% across the scheduler, calendar, pools, filters and rule models. |
-| 16. Clients | PASS for stock Jellyfin Web dashboard and HLS playback through one scheduled boundary. Physical clients are NOT TESTED. |
+| 14. Security | PASS for the isolated administrator/anonymous policy checks, native stream ownership, and rich guide revocation without refresh. Locked dependency audit reported no applicable advisories. Wider HLS, artwork and recording authorization remain open. |
+| 15. Automated testing | PASS for 33 unit tests, isolated integration and native streaming. Unique covered core source lines reached 93.09%, including 98.52% across the scheduler, source index, calendar, pools, filters and rule models. |
+| 16. Clients | PASS for stock Jellyfin Web dashboard and HLS playback through one scheduled boundary. PASS for physical Jellyfin Android 2.7.3 native channels, playback across a boundary and channel switching. Other physical clients are NOT TESTED. |
 | 17. Performance | PASS for the requested core load matrix and zero FFmpeg processes when idle or after controlled disconnect. Isolated server performance and viewer scaling remain open. |
-| 18. Endurance | NOT TESTED. A continuous 24-hour playback run is required for qualification. |
-| 19. Builds and distribution | PASS for initial ZIP construction and checksum verification. Catalogue install, upgrade and removal require isolated execution. |
+| 18. Endurance | NOT TESTED. The 8-second harness check passed. A completed 24-hour run against the release bytes is required. |
+| 19. Builds and distribution | PASS for initial ZIP construction and checksum verification. PASS for a localhost catalogue install of 0.1.0.0, upgrade to 0.1.0.1 with preserved channel state, and removal with Jellyfin data intact. Revalidate on release bytes. |
 | 20. Release candidate | BLOCKED on incomplete feature and qualification gates. Stable publication and production installation require owner approval. |
 
 ## Runtime evidence
@@ -42,7 +42,6 @@ maximum video DTS gap and 40.0 ms audio DTS gap in both software and VA-API.
 1. Build and start the isolated instance using [development](development.md).
 2. Run the integration and native streaming suite against the current build
    and rerun the relevant checks after changes to authorization or playout.
-3. Verify the dashboard in Jellyfin Web, exercise safe native guide permission
-   changes and catalogue install/upgrade/removal, and verify native DVR.
-4. Complete feature differences, system benchmarks and continuous endurance
-   before requesting release candidate review.
+3. Verify native artwork and expand client and security coverage.
+4. Bound native HLS cache growth, complete the remaining parity features and
+   finish the release endurance and system tests before requesting review.

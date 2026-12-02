@@ -13,3 +13,5 @@ administrator's edits can be reloaded before retrying.
 
 Open Advanced sources and rules for typed JSON source filters, channel
 rules, filler pools and calendar blocks. See [channel rules](channel-rules.md).
+
+[Channel manager with an isolated synthetic lineup](screenshots/jellyfin-channel-manager.png)

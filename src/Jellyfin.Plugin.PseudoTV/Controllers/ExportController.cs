@@ -4,6 +4,7 @@ using Jellyfin.Plugin.PseudoTV.Services;
 using Jellyfin.Plugin.PseudoTV.Streaming;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Model.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -30,12 +31,11 @@ public sealed class ExportController(
             return NotFound();
         }
 
-        var origin = new UriBuilder(Request.Scheme, Request.Host.Host, Request.Host.Port ?? -1,
-            (Request.PathBase.Value ?? string.Empty).TrimEnd('/') + "/").Uri;
+        var origin = GetOrigin();
         using var output = new StringWriter();
         GuideExports.WriteM3u(output, Channels(cancellationToken),
             channel => new Uri(origin, $"PseudoTV/Export/Stream/{channel.Id:N}/stream.ts"),
-            guideUri: new Uri(origin, "PseudoTV/Export/Xmltv"));
+            id => ArtworkUri(origin, id), new Uri(origin, "PseudoTV/Export/Xmltv"));
         return File(Encoding.UTF8.GetBytes(output.ToString()), "audio/x-mpegurl", "pseudotv.m3u");
     }
 
@@ -81,7 +81,12 @@ public sealed class ExportController(
                         return UnprocessableEntity("The export exceeds the programme limit. Reduce the number of channels or guide days.");
                     }
 
-                    guide.Add(details && programme.MediaId is Guid id && IsShared(id) ? programme : Redact(programme));
+                    guide.Add(details && programme.MediaId is Guid id && IsShared(id)
+                        ? programme with
+                        {
+                            ArtworkItemId = programme.ArtworkItemId is Guid art && IsShared(art) ? art : null
+                        }
+                        : Redact(programme));
                 }
 
                 schedules[channel.Id] = schedule with { Programmes = guide.ToArray() };
@@ -91,7 +96,8 @@ public sealed class ExportController(
             Directory.CreateDirectory(directory);
             output = new FileStream(Path.Combine(directory, $"{Guid.NewGuid():N}.xml"), FileMode.CreateNew,
                 FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
-            GuideExports.WriteXmlTv(output, channels, schedules, start, end, cancellationToken: cancellationToken);
+            var origin = GetOrigin();
+            GuideExports.WriteXmlTv(output, channels, schedules, start, end, id => ArtworkUri(origin, id), cancellationToken);
             output.Position = 0;
             var file = File(output, "application/xml", "pseudotv.xml");
             HttpContext.Response.RegisterForDispose(new ExportLease());
@@ -135,20 +141,65 @@ public sealed class ExportController(
         return File(reservation.GetStream(), "video/mp2t");
     }
 
+    [HttpGet("Artwork/{itemId:guid}")]
+    public IActionResult Artwork(Guid itemId)
+    {
+        var options = lineup.Options;
+        var audience = access.GetAudience();
+        if (!ExportEnabled() || !access.MayPublishMetadata(options, audience) ||
+            !access.TryAuthorizeRequest(out var viewerId) || viewerId == Guid.Empty ||
+            GetArtworkPath(itemId, options, audience) is not { } image)
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(image.Path, image.ContentType);
+    }
+
     private bool ExportEnabled() => lineup.Options is { Enabled: true, EnableAuthenticatedExports: true };
 
-    private ChannelDefinition[] Channels(CancellationToken cancellationToken) =>
-        broadcast.GetChannels(cancellationToken).Select(channel =>
+    private ChannelDefinition[] Channels(CancellationToken cancellationToken)
+    {
+        var options = lineup.Options;
+        var audience = access.GetAudience();
+        var allowDetails = access.MayPublishMetadata(options, audience);
+        return broadcast.GetChannels(cancellationToken).Select(channel =>
         {
             PseudoTvBroadcast.TryParseExternalId(channel.Id, out var id);
+            var definition = allowDetails ? broadcast.GetChannel(id) : null;
             return new ChannelDefinition
             {
                 Id = id,
-                Name = channel.Name,
-                Group = channel.ChannelGroup,
+                Name = definition?.Name ?? channel.Name,
+                Group = definition?.Group,
+                LogoItemId = definition?.LogoItemId is Guid logo && GetArtworkPath(logo, options, audience) is not null ? logo : null,
                 Number = int.Parse(channel.Number, System.Globalization.CultureInfo.InvariantCulture)
             };
         }).ToArray();
+    }
+
+    private Uri GetOrigin() => new UriBuilder(Request.Scheme, Request.Host.Host, Request.Host.Port ?? -1,
+        (Request.PathBase.Value ?? string.Empty).TrimEnd('/') + "/").Uri;
+
+    private static Uri ArtworkUri(Uri origin, Guid itemId) => new(origin, $"PseudoTV/Export/Artwork/{itemId:N}");
+
+    private (string Path, string ContentType)? GetArtworkPath(Guid id, NativeTvOptions options,
+        IReadOnlyList<Jellyfin.Database.Implementations.Entities.User> audience)
+    {
+        var path = access.FindShared(id, options.SharedLibraryIds, audience)?.GetImagePath(ImageType.Primary, 0);
+        if (path is null || !Path.IsPathFullyQualified(path) || !System.IO.File.Exists(path))
+        {
+            return null;
+        }
+
+        return Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => (path, "image/jpeg"),
+            ".png" => (path, "image/png"),
+            ".webp" => (path, "image/webp"),
+            _ => null
+        };
+    }
 
     private static Programme Redact(Programme programme) => new()
     {

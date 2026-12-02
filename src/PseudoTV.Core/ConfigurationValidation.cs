@@ -5,6 +5,7 @@ public static class ConfigurationValidation
     public const int MaximumLabelLength = 128;
     public const int MaximumChannelNumber = 999_999;
     public const int MaximumChannels = 500;
+    public const int MaximumLineupEntries = 750_000;
     internal const int MaximumRepeatMinutes = 10_080;
 
     public static IReadOnlyList<string> Validate(ChannelDefinition channel)

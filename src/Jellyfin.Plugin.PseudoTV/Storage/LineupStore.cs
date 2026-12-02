@@ -124,7 +124,9 @@ public sealed class LineupStore(IApplicationPaths paths, ILogger<LineupStore> lo
             }
 
             state.Configuration.Validate();
-            if (state.Schedules.Count > 500 || state.Schedules.Any(pair => !IsValidSchedule(pair.Key, pair.Value)))
+            if (state.Schedules.Count > ConfigurationValidation.MaximumChannels ||
+                state.Schedules.Any(pair => !IsValidSchedule(pair.Key, pair.Value)) ||
+                state.Schedules.Values.Sum(schedule => schedule.Programmes.Length) > ConfigurationValidation.MaximumLineupEntries)
             {
                 throw new InvalidDataException("Invalid stored PseudoTV schedule.");
             }

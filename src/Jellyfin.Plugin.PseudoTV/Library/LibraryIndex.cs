@@ -108,6 +108,7 @@ public sealed class LibraryIndex : IDisposable
             Add(path, new(id, kind));
         }
 
+        var roots = new Dictionary<string, HashSet<KodiSourceMatch>>(comparer);
         foreach (var folder in _library.GetVirtualFolders())
         {
             if (Guid.TryParse(folder.ItemId, out var id))
@@ -115,9 +116,20 @@ public sealed class LibraryIndex : IDisposable
                 foreach (var location in folder.Locations.Where(requested.Contains))
                 {
                     // The configured media root belongs to its library even if Jellyfin also indexes it as a folder.
-                    matches[location] = [new(id, KodiSourceKind.Library)];
+                    if (!roots.TryGetValue(location, out var known))
+                    {
+                        known = [];
+                        roots.Add(location, known);
+                    }
+
+                    known.Add(new(id, KodiSourceKind.Library));
                 }
             }
+        }
+
+        foreach (var (path, libraries) in roots)
+        {
+            matches[path] = libraries;
         }
 
         return matches.ToDictionary(entry => entry.Key, entry => entry.Value.ToArray(), comparer);

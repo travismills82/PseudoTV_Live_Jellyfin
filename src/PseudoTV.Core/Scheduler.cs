@@ -7,6 +7,34 @@ public static class Scheduler
     public static ChannelSchedule Extend(ChannelDefinition channel, ChannelRules defaults, IReadOnlyList<MediaItem> library,
         ChannelSchedule? previous, ScheduleSettings settings, DateTimeOffset now, bool regenerate = false,
         CancellationToken cancellationToken = default)
+        => Extend(channel, defaults, new SchedulingLibrary(library), previous, settings, now, regenerate, cancellationToken);
+
+    public static Dictionary<Guid, ChannelSchedule> ExtendAll(IEnumerable<ChannelDefinition> channels, ChannelRules defaults,
+        IReadOnlyList<MediaItem> library, IReadOnlyDictionary<Guid, ChannelSchedule>? previous, ScheduleSettings settings,
+        DateTimeOffset now, bool regenerate = false, CancellationToken cancellationToken = default)
+    {
+        var index = new SchedulingLibrary(library);
+        var schedules = new Dictionary<Guid, ChannelSchedule>();
+        var programmeCount = 0;
+        foreach (var channel in channels)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var schedule = Extend(channel, defaults, index, previous?.GetValueOrDefault(channel.Id),
+                settings, now, regenerate, cancellationToken);
+            programmeCount += schedule.Programmes.Length;
+            if (programmeCount > ConfigurationValidation.MaximumLineupEntries)
+            {
+                throw new ArgumentException("The lineup exceeds its programme budget. Reduce the guide window or enabled channels.");
+            }
+
+            schedules.Add(channel.Id, schedule);
+        }
+
+        return schedules;
+    }
+
+    private static ChannelSchedule Extend(ChannelDefinition channel, ChannelRules defaults, SchedulingLibrary library,
+        ChannelSchedule? previous, ScheduleSettings settings, DateTimeOffset now, bool regenerate, CancellationToken cancellationToken)
     {
         EnsureValid(ConfigurationValidation.Validate(channel), nameof(channel));
         EnsureValid(ConfigurationValidation.Validate(defaults), nameof(defaults));
@@ -95,14 +123,14 @@ public static class Scheduler
     }
 
     private static Scope CreateScope(Guid channelId, ScheduleBlock? block, MediaFilter sources, ChannelRules rules,
-        IReadOnlyList<MediaItem> library, DateTimeOffset now)
+        SchedulingLibrary library, DateTimeOffset now)
     {
         var fillers = block?.CommercialBlock == true ? [] : (rules.Fillers?.Pools ?? [])
-            .Select(pool => new PreparedFiller(pool, pool.Sources.Select(library, now)
+            .Select(pool => new PreparedFiller(pool, library.Select(pool.Sources, now)
                 .DistinctBy(item => item.Id).OrderBy(item => item.Id).ToArray()))
             .ToArray();
         var reserved = fillers.SelectMany(filler => filler.Items).Select(item => item.Id).ToHashSet();
-        var items = sources.Select(library, now).Where(item => !reserved.Contains(item.Id));
+        var items = library.Select(sources, now).Where(item => !reserved.Contains(item.Id));
         if (rules.Filter is not null)
         {
             items = rules.Filter.Select(items, now);

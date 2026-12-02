@@ -7,5 +7,6 @@
     <Project Path="tests/PseudoTV.UnitTests/PseudoTV.UnitTests.csproj" />
     <Project Path="tests/PseudoTV.StreamingTests/PseudoTV.StreamingTests.csproj" />
     <Project Path="tests/PseudoTV.PerformanceTests/PseudoTV.PerformanceTests.csproj" />
+    <Project Path="tests/PseudoTV.CompatibilityTests/PseudoTV.CompatibilityTests.csproj" />
   </Folder>
 </Solution>

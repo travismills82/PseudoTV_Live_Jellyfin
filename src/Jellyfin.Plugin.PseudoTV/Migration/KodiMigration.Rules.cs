@@ -6,7 +6,7 @@ namespace Jellyfin.Plugin.PseudoTV.Migration;
 
 public static partial class KodiMigration
 {
-    // Numeric IDs from the migration table in the pinned PseudoTV Live nightly.
+    // Numeric IDs from constants.py in the pinned PseudoTV Live nightly (Lunatixz, GPL-3.0-or-later).
     private static readonly Dictionary<int, int> LegacyIds = new()
     {
         [2] = 100, [50] = 101, [51] = 102, [52] = 103, [53] = 104, [54] = 105, [55] = 106,

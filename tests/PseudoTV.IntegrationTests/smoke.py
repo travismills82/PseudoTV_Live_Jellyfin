@@ -75,11 +75,13 @@ def configure():
             },
         }, status=204)
 
-    sources = wait("three duration-indexed fixture items",
-                   lambda: (data if (data := api("PseudoTV/Sources"))["ItemCount"] == 3 else None))
-    library = next(source for source in sources["Sources"] if source["Name"] == fixture_name)
-    items = api("PseudoTV/Items?" + urlencode({"libraryId": library["Id"]}))["Items"]
-    assert len(items) == 3
+    def find_library():
+        return next((source for source in api("PseudoTV/Sources")["Sources"] if source["Name"] == fixture_name), None)
+
+    library = wait("the indexed fixture library", find_library)
+    item_query = "PseudoTV/Items?" + urlencode({"libraryId": library["Id"]})
+    items = wait("three duration-indexed fixture items",
+                 lambda: (rows if len(rows := api(item_query)["Items"]) == 3 else None))
     config = api("PseudoTV/Configuration")
     channel_id = "dce460b7-d5f0-49f3-bab3-ac2483aadb01"
     config["Channels"] = [{
@@ -87,7 +89,8 @@ def configure():
         "Sources": {"LibraryIds": [library["Id"]]}, "Rules": {"Order": "Sequential"},
     }]
     config["Schedule"].update({"GuideDays": 1, "ProtectedMinutes": 0, "HistoryHours": 0})
-    config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 3})
+    config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 3,
+                               "IncludedLibraries": [library["Id"]]})
     config["Broadcast"].update({
         "Enabled": True, "SharedLibraryIds": [library["Id"]], "PublishProgrammeMetadata": False,
         "Width": 640, "Height": 360, "VideoBitrateKbps": 1200,

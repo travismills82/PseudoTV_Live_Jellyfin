@@ -124,6 +124,27 @@ public sealed class ScheduleTests
     }
 
     [Fact]
+    public void BatchLookupRetainsSourceUnionsAndLibraryIntersections()
+    {
+        var first = Media(1, "A");
+        var second = Media(2, "B") with { LibraryId = Id(98) };
+        var union = Channel() with { Sources = new MediaFilter { LibraryIds = [first.LibraryId], ItemIds = [second.Id] } };
+        var intersected = union with
+        {
+            Id = Id(501), Number = 11, Sources = union.Sources with { RequiredLibraryIds = [second.LibraryId] }
+        };
+        var libraryOnly = union with
+        {
+            Id = Id(502), Number = 12, Sources = new MediaFilter { LibraryIds = [second.LibraryId, second.LibraryId] }
+        };
+
+        var batch = Scheduler.ExtendAll([union, intersected, libraryOnly], DefaultRules, [first, second], null, Settings, Start);
+        Assert.Equal(new[] { first.Id, second.Id }, batch[union.Id].Programmes.Take(2).Select(entry => entry.MediaId!.Value));
+        Assert.All(batch[intersected.Id].Programmes, programme => Assert.Equal(second.Id, programme.MediaId));
+        Assert.All(batch[libraryOnly.Id].Programmes, programme => Assert.Equal(second.Id, programme.MediaId));
+    }
+
+    [Fact]
     public void GlobalDefaultsAllowScopedOverridesWithoutChangingOtherChannels()
     {
         var featured = Media(1, "Zeta", 30) with { Genres = ["Science Fiction"] };

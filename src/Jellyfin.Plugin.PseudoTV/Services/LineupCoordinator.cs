@@ -68,13 +68,8 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
                 configuration.Validate();
             }
 
-            var schedules = new Dictionary<Guid, ChannelSchedule>();
-            foreach (var channel in configuration.Channels.Where(channel => channel.Enabled))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                schedules.Add(channel.Id, Scheduler.Extend(channel, configuration.Defaults, snapshot.Items,
-                    previous.Schedules.GetValueOrDefault(channel.Id), configuration.Schedule, now, regenerate));
-            }
+            var schedules = Scheduler.ExtendAll(configuration.Channels.Where(channel => channel.Enabled), configuration.Defaults,
+                snapshot.Items, previous.Schedules, configuration.Schedule, now, regenerate, cancellationToken);
 
             var next = previous with
             {

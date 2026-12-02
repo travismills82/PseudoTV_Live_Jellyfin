@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -13,6 +14,7 @@ from xml.etree import ElementTree
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("root", type=Path)
 parser.add_argument("artifacts", type=Path)
+parser.add_argument("dotnet")
 parser.add_argument("--version", help="Version of the previously built assembly")
 parser.add_argument("--source-url", help="HTTPS package URL for a catalogue candidate")
 parser.add_argument("--timestamp", help="ISO 8601 UTC timestamp for a catalogue candidate")
@@ -38,10 +40,12 @@ inputs = {
     **{name: args.root / name for name in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md", "AUTHORS.md")},
 }
 archive = args.artifacts / f"PseudoTV.Live.Jellyfin-{version}.zip"
+inspector = args.root / "tests/PseudoTV.CompatibilityTests/bin/Release/net10.0/PseudoTV.CompatibilityTests.dll"
+if not inspector.is_file() or any(not file.is_file() for file in inputs.values()):
+    sys.exit("Run the Release solution build before packaging.")
+subprocess.run([args.dotnet, str(inspector), str(inputs["Jellyfin.Plugin.PseudoTV.dll"]), version], check=True)
 args.artifacts.mkdir(parents=True, exist_ok=True)
 if not args.verify:
-    if any(not file.is_file() for file in inputs.values()):
-        sys.exit("Run the Release build before packaging.")
     pending = archive.with_suffix(".pending")
     with zipfile.ZipFile(pending, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
         for name, file in sorted(inputs.items()):

@@ -41,7 +41,7 @@ with sync_playwright() as playwright:
     expect(row).to_be_visible(timeout=15_000)
     row.get_by_role("button", name="Preview", exact=True).click()
     expect(dashboard.locator("[data-programmes] li").first).to_be_visible(timeout=15_000)
-    page.screenshot(path=screenshots / "dashboard.png")
+    dashboard.locator("[data-workspace] > section").first.screenshot(path=screenshots / "dashboard.png")
     page.once("dialog", lambda dialog: dialog.accept())
     row.get_by_role("button", name="Delete", exact=True).click()
     expect(row).to_have_count(0, timeout=15_000)

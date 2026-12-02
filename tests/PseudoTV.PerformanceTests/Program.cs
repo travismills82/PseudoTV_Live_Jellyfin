@@ -51,14 +51,12 @@ static void Measure(MediaItem[] items, int count, DateTimeOffset now, Guid[] lib
     var defaults = new ChannelRules();
 
     stopwatch.Restart();
-    var initial = channels.ToDictionary(channel => channel.Id,
-        channel => Scheduler.Extend(channel, defaults, items, null, settings, now));
+    var initial = Scheduler.ExtendAll(channels, defaults, items, null, settings, now);
     var initialTime = stopwatch.Elapsed.TotalMilliseconds;
     var later = now.AddHours(2);
 
     stopwatch.Restart();
-    var next = channels.ToDictionary(channel => channel.Id,
-        channel => Scheduler.Extend(channel, defaults, items, initial[channel.Id], settings, later));
+    var next = Scheduler.ExtendAll(channels, defaults, items, initial, settings, later);
     var incremental = stopwatch.Elapsed.TotalMilliseconds;
 
     stopwatch.Restart();

@@ -47,7 +47,7 @@ public sealed class SharedTvAccess(
         if (context is null)
         {
             // The built-in recorder opens tuner streams in a server-side background job.
-            return true;
+            return lineup.Options is { Enabled: true, AllowNativeRecordings: true };
         }
 
         return context.User.Identity?.IsAuthenticated == true

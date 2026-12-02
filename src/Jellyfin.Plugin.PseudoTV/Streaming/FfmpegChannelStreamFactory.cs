@@ -330,11 +330,12 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         using var closeProcess = cancellationToken.Register(static state => Kill((Process)state!), process);
         var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
         var latestPcr = TimeSpan.Zero;
+        var waitingOnReader = false;
+        using var stallTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             var packetCount = MpegTsContinuity.PacketSize * 7;
             var stdout = process.StandardOutput.BaseStream;
-            using var stallTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             while (true)
             {
                 stallTimeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -357,20 +358,28 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 }
 
                 output.Advance(count);
+                waitingOnReader = true;
                 var flushed = await output.FlushAsync(stallTimeout.Token).ConfigureAwait(false);
                 if (flushed.IsCanceled || flushed.IsCompleted)
                 {
                     throw new OperationCanceledException("The PseudoTV stream reader disconnected.");
                 }
+
+                waitingOnReader = false;
             }
 
             await process.WaitForExitAsync(stallTimeout.Token).ConfigureAwait(false);
             await stderr.ConfigureAwait(false);
             return new SegmentResult(process.ExitCode == 0, latestPcr);
         }
+        catch (OperationCanceledException) when (!waitingOnReader && !cancellationToken.IsCancellationRequested && stallTimeout.IsCancellationRequested)
+        {
+            return new SegmentResult(false, latestPcr);
+        }
         finally
         {
             Kill(process);
+            await process.WaitForExitAsync().ConfigureAwait(false);
             Interlocked.Decrement(ref _processes);
         }
     }
