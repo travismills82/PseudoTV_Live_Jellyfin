@@ -28,7 +28,8 @@ their separate partial evidence. See [endurance](endurance.md).
 | Production health | PASS for the read-only health check. The production service remained active. All candidate runtime tests used isolated servers and generated media. |
 | Instrumented host tuning | PASS. 30 native MPEG-TS tunes and three targeted programme transitions. Absolute position error was 68.4 ms median, 145.3 ms p95 and 631.4 ms maximum. Maximum measured A/V cue skew was 65.5 ms. [Playback accuracy](playback-accuracy.md) |
 | Intel VA-API and software fallback | PASS. The exact package delivered native MPEG-TS using VA-API and returned to software when the selected NVENC encoder was unavailable. |
-| Physical Android on exact 0.2.0.4 | BLOCKED. The handset requires the owner's screen unlock. 0.2.0.3 passed the 30-tune timing matrix and active viewer revocation. Its stock protected DVR failed to play, so the server fix needs handset confirmation. |
+| Physical Android protected DVR | PASS. Official Jellyfin Android 2.7.3 on the OnePlus 7 Pro played the protected recording on the exact package. The app presented 503 source-marked video frames and 20 audible tones on the short recording, with 86 ms maximum skew across 17 matched cues. A separate 74.5-second native recording showed paused playback, seek to the 40.8-second source marker and resumed advancing video. [Recorded seek](screenshots/jellyfin-android-0.2.0.4-dvr-seek.png) |
+| Physical Android follow-up | Live timing, lifecycle and active authorization results are recorded separately below. |
 | Hosted native integration and security | PASS. Exact package source passed mixed programme transitions, ownership and active revocation, restricted guide and stream access, concurrent writes and recovery from a corrupted primary lineup. |
 | Native artwork | PASS. Hosted native checks verified logos, programme posters and backdrops, generated PNG, scoped browser images, artwork updates and immediate revocation. The earlier exact 0.2.0.3 handset displayed logos and a poster. |
 | Bounded HLS | PASS. Hosted 38-second rolling playback peaked at 20 retained fragments and 3,459,192 bytes. The first playlist arrived in 5.84 seconds. Owner, anonymous and revoked requests were checked and cache cleanup passed. |
@@ -44,8 +45,9 @@ their separate partial evidence. See [endurance](endurance.md).
 [Manual package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976751994) ·
 [Read-only release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976760427)
 
-Release remains blocked while exact Android qualification and the
-[remaining applicable upstream behavior](feature-parity.md) are open.
+This development checkpoint preserves the earlier device and server evidence. Stable release still
+requires exact current candidate Android qualification and completion of
+[applicable upstream behavior](feature-parity.md).
 The development package and manifest remain staged for internal
 qualification. The owner must approve production changes and stable
 publication.
