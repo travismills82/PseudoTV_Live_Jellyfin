@@ -33,6 +33,7 @@ partial data remains separate. See [endurance](endurance.md).
 | Physical Android recorded playback | FAIL. The stock integrated player listed the administrator's recording and metadata but remained at 0:00 during two attempts. Native static recording delivery passed on the server. The recording protection retains a closed default for stock HLS and transcoder routes. |
 | Live subtitles | NOT TESTED on Android. The current live stream profile forwards video and audio and drops source subtitle tracks. |
 | Host playback accuracy | PASS. 30 instrumented native MPEG-TS tuning attempts had 56.5 ms median, 96.0 ms p95 and 179.6 ms maximum absolute positioning error. The largest measured A/V marker skew was 66.7 ms. See [playback accuracy](playback-accuracy.md). |
+| Native hardware | PASS. The exact package delivered MPEG-TS with Intel VA-API. Requesting unavailable NVENC exercised the software fallback. This verifies encoder selection and transport on the controlled host. |
 | Bounded HLS | PASS in exact hosted integration. First playlist in 5.79 seconds. After 38 seconds the cache peaked at 19 fragments and 3,308,170 bytes and cleared after revocation or inactivity. |
 | 24-hour endurance | NOT TESTED. Deferred by the owner for current qualification. Neither preserved historical run reached 24 hours. |
 | Production | PASS for the read-only health check. Jellyfin remained active. Isolated software and device tests used generated media. The stable catalogue remains empty. |
