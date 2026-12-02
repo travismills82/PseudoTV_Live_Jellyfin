@@ -6,15 +6,20 @@ using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Streaming;
 
-internal sealed record VideoInput(string Path, bool HasVideo, bool HasAudio);
+internal sealed record VideoInput(string Path, bool HasVideo, bool HasAudio, LiveSubtitleInput? Subtitle = null);
+
+internal sealed record LiveSubtitleInput(string FilePath, int Index, string? SidecarFormat);
 
 internal sealed record GraphicOverlay(byte[] Image, GraphicWatermark Settings, Guid? SourceItemId = null);
 
 internal static class FfmpegArguments
 {
+    private const string AllowedInputFormats = "matroska,mov,mpegts,avi,mpeg,flv,asf,ogg,mp3,wav,flac,aac,ac3";
+
     internal static ProcessStartInfo Segment(
         string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration,
-        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition? channel = null, GraphicOverlay? graphic = null)
+        string renderDevice, TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition? channel = null, GraphicOverlay? graphic = null,
+        LiveSubtitleFiles.RenderFile? subtitles = null)
     {
         var info = Common(ffmpeg);
         var size = FormattableString.Invariant($"{profile.Width}x{profile.Height}");
@@ -28,7 +33,7 @@ internal static class FfmpegArguments
         else
         {
             Add(info, "-ss", Seconds(seek), "-readrate", "1", "-threads", "2",
-                "-protocol_whitelist", "file,pipe", "-format_whitelist", "matroska,mov,mpegts,avi,mpeg,flv,asf,ogg,mp3,wav,flac,aac,ac3",
+                "-protocol_whitelist", "file,pipe", "-format_whitelist", AllowedInputFormats,
                 "-i", input.Path);
         }
 
@@ -53,6 +58,12 @@ internal static class FfmpegArguments
         filters.Add("setsar=1");
         filters.Add("setpts=PTS-STARTPTS");
         filters.Add($"fps={rate}");
+        if (subtitles is not null)
+        {
+            info.WorkingDirectory = subtitles.Directory;
+            filters.Add($"subtitles=filename={subtitles.Name}:force_style='FontSize=22,Outline=2'");
+        }
+
         if (channel?.Watermark is { Enabled: true } watermark)
         {
             AddWatermarkFilters(filters, channel.Number, watermark, profile.Width, profile.Height);
@@ -86,6 +97,24 @@ internal static class FfmpegArguments
             "-mpegts_flags", "initial_discontinuity+resend_headers",
             "-mpegts_start_pid", "256", "-mpegts_pmt_start_pid", "4096",
             "-flush_packets", "1", "-f", "mpegts", "pipe:1");
+        return info;
+    }
+
+    internal static ProcessStartInfo ExtractSubtitle(string ffmpeg, LiveSubtitleInput subtitle)
+    {
+        var info = Common(ffmpeg);
+        Add(info, "-threads", "1", "-protocol_whitelist", "file");
+        if (subtitle.SidecarFormat is { } format)
+        {
+            Add(info, "-f", format);
+        }
+        else
+        {
+            Add(info, "-format_whitelist", AllowedInputFormats);
+        }
+
+        var map = subtitle.SidecarFormat is null ? FormattableString.Invariant($"0:{subtitle.Index}") : "0:s:0";
+        Add(info, "-i", subtitle.FilePath, "-map", map, "-c:s", "srt", "-f", "srt", "pipe:1");
         return info;
     }
 

@@ -64,6 +64,20 @@ public static class ConfigurationValidation
             Label(errors, export.Label, "Export label", maximumLength: MaximumExportLabelLength);
         }
 
+        if (channel.Subtitles is { } subtitles)
+        {
+            if (!Enum.IsDefined(subtitles.Mode))
+            {
+                errors.Add("Live subtitle mode is invalid.");
+            }
+
+            if (subtitles.Language is { } language
+                && (language.Length > 16 || !IsSubtitleLanguage(language)))
+            {
+                errors.Add("Live subtitle language must be a language tag such as en, eng or pt-BR.");
+            }
+        }
+
         Filter(errors, channel.Sources, "Channel sources");
         Rules(errors, channel.Rules, "Channel rules");
         if (channel.Blocks is null || channel.Blocks.Length > 64)
@@ -108,6 +122,13 @@ public static class ConfigurationValidation
         }
 
         return errors;
+    }
+
+    private static bool IsSubtitleLanguage(string language)
+    {
+        var parts = language.Split('-');
+        return parts[0].Length is 2 or 3 && parts[0].All(char.IsAsciiLetter)
+            && parts.Skip(1).All(part => part.Length is >= 2 and <= 8 && part.All(char.IsAsciiLetterOrDigit));
     }
 
     public static IReadOnlyList<string> Validate(ChannelRules rules)

@@ -40,7 +40,7 @@ jobs:
       - name: Prepare isolated Jellyfin executables
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libfontconfig1 libicu74 libjemalloc2
+          sudo apt-get install --yes --no-install-recommends fonts-dejavu-core libfontconfig1 libicu74 libjemalloc2
           fixture="$RUNNER_TEMP/pseudotv-jellyfin"
           scripts/fetch-ci-jellyfin.sh "$fixture"
           {
@@ -63,3 +63,4 @@ jobs:
           scripts/test-graphics.sh
           scripts/test-recording.sh
           scripts/test-storage.sh
+          scripts/test-live-subtitles.sh

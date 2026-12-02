@@ -46,6 +46,19 @@
               <p data-selected-items></p>
             </fieldset>
             <fieldset>
+              <legend>Live subtitles</legend>
+              <p><label>Live subtitle mode <select name="LiveSubtitleMode">
+                <option value="Off">Off</option>
+                <option value="Default">Default or forced track</option>
+                <option value="ForcedOnly">Forced tracks only</option>
+                <option value="Preferred">Preferred track</option>
+                <option value="ViewerPreference">Follow Jellyfin viewer preferences</option>
+              </select></label>
+              <label>Subtitle language <input name="LiveSubtitleLanguage" maxlength="16" pattern="[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*" placeholder="Any"></label></p>
+              <p><label><input type="checkbox" name="LiveSubtitleSdh"> Prefer hearing-impaired captions</label></p>
+              <p>Selected text captions are burned into the video and are retained in recordings.</p>
+            </fieldset>
+            <fieldset>
               <legend>Channel artwork</legend>
               <label>Logo source item ID <input name="LogoItemId" maxlength="36"></label>
               <p>Manage the source image in Jellyfin and enable authorized programme details to display it in Live TV.</p>

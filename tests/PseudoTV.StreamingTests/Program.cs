@@ -59,21 +59,26 @@ try
         await Execute(FfmpegArguments.Probe(ffmpeg, mode, device));
     }
 
+    const string caption = "1\n00:00:02,000 --> 00:00:03,900\nProgramme caption\n\n";
+    var segmentCaptions = LiveSubtitleCues.Read(caption).ForSegment(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(2));
+    using var subtitleFiles = new LiveSubtitleFiles(fixture.FullName);
+    using var rendered = subtitleFiles.Create(segmentCaptions!) ?? throw new InvalidOperationException("Caption fixture was refused.");
     var continuity = new MpegTsContinuity();
     var position = TimeSpan.FromSeconds(1);
     var stopwatch = Stopwatch.StartNew();
     await using (var output = File.Create(transport))
     {
-        await AppendSegment(new VideoInput(ramp, true, true), seekSeconds: 3, seconds: 2);
+        await AppendSegment(new VideoInput(ramp, true, true), seekSeconds: 3, seconds: 2, captions: rendered);
         await AppendSegment(new VideoInput(episode, true, true), seekSeconds: 1, seconds: 2);
         await AppendSegment(new VideoInput(filler, true, false), seekSeconds: 0.5, seconds: 1, includeGraphic: false);
         await AppendSegment(null, seekSeconds: 0, seconds: 1);
 
-        async Task AppendSegment(VideoInput? input, double seekSeconds, double seconds, bool includeGraphic = true)
+        async Task AppendSegment(VideoInput? input, double seekSeconds, double seconds, bool includeGraphic = true,
+            LiveSubtitleFiles.RenderFile? captions = null)
         {
             var duration = TimeSpan.FromSeconds(seconds);
             var arguments = FfmpegArguments.Segment(ffmpeg, input, profile, mode, device,
-                TimeSpan.FromSeconds(seekSeconds), duration, position, station, includeGraphic ? graphic : null);
+                TimeSpan.FromSeconds(seekSeconds), duration, position, station, includeGraphic ? graphic : null, captions);
             var bytes = await Execute(arguments, includeGraphic ? logo : null);
             Check(bytes.Length > 0 && bytes.Length % MpegTsContinuity.PacketSize == 0, "MPEG-TS packet alignment");
             var pcr = continuity.Normalize(bytes, position);
@@ -198,6 +203,19 @@ try
     }
 
     Console.WriteLine($"PASS {mode}: Transparent graphic appeared on both programme codecs and slate, with no graphic on filler, in MPEG-TS and fMP4.");
+
+    foreach (var path in new[] { transport, reconstructed })
+    {
+        const int captionFrame = 320 * 76;
+        var pixels = await Run(ffmpeg, "-v", "error", "-i", path, "-vf", "crop=320:76:160:280,format=gray",
+            "-an", "-frames:v", "46", "-f", "rawvideo", "pipe:1");
+        Check(pixels.Length >= 46 * captionFrame, $"caption fixture frames decoded for {Path.GetFileName(path)}");
+        var visible = pixels.AsSpan(10 * captionFrame, captionFrame).ToArray().Count(value => value > 185);
+        var clear = pixels.AsSpan(45 * captionFrame, captionFrame).ToArray().Count(value => value > 185);
+        Check(visible > 10 && clear == 0, $"clipped caption visible then cleared ({visible}/{clear})");
+    }
+
+    Console.WriteLine($"PASS {mode}: Timed text captions rebased, rendered and cleared in MPEG-TS and fMP4.");
 }
 finally
 {

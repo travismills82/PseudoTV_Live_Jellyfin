@@ -146,11 +146,9 @@ compare the first presented source clock with scheduled positions at
 both tune and display. The latter incorporates HLS buffering and
 device presentation latency.
 
-The current live profile normalizes to H.264/AAC with video and audio
-tracks. It drops source subtitle streams before MPEG-TS or HLS delivery.
-Ordinary Jellyfin files may still expose captions through Jellyfin's
-native track selection. Live source captions are outside this transport's
-supported behavior.
+The 0.2.0.3 and 0.2.0.4 profiles used for these measurements
+normalized to H.264/AAC without captions. See [live subtitles](live-subtitles.md)
+for the later opt-in renderer and its separate qualification fixture.
 
 [Official scrcpy recording and audio documentation](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/audio.md)
 

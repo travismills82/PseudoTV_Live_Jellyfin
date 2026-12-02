@@ -13,6 +13,8 @@
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/GeneratedChannelLogo.cs" Link="GeneratedChannelLogo.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/StationDigits.cs" Link="StationDigits.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/HlsCache*.cs" Link="Streaming/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/LiveSubtitleCues.cs" Link="Streaming/LiveSubtitleCues.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/LiveSubtitleFiles.cs" Link="Streaming/LiveSubtitleFiles.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

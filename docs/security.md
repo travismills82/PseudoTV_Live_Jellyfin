@@ -96,3 +96,14 @@ during and after capture. It also checks that revoking Live TV access
 closes the affected administrator's active recording response while the
 recorder and an authorized viewer continue. See
 [qualification](qualification.md) for package-specific results.
+
+
+## Live subtitles
+
+Live text captions are part of the authorized video stream. The renderer
+opens an indexed text track from the same authorized local media source. It has no separate subtitle endpoint. Eligible sidecars must be in the
+same folder and named for the media item. Symlink sidecars, network paths
+and arbitrary configuration paths are excluded. Subtitle extraction,
+working files and playback caches remain bounded. A caption-bearing HLS
+fragment requires the same valid viewer session and current play
+permission as an uncaptioned fragment. [Live subtitles](live-subtitles.md)

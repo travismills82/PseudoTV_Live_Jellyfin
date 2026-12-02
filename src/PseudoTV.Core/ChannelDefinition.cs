@@ -11,6 +11,7 @@ public sealed record ChannelDefinition
     public StationWatermark Watermark { get; init; } = new();
     public GraphicWatermark? GraphicWatermark { get; init; }
     public bool ShowInGuide { get; init; } = true;
+    public LiveSubtitleSettings? Subtitles { get; init; }
     public ChannelExportRules? ExportRules { get; init; }
     public string? AutoKey { get; init; }
     public MediaFilter Sources { get; init; } = new();

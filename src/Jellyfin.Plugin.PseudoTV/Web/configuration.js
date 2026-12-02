@@ -1,6 +1,7 @@
 const orders = ['Sequential', 'Shuffle', 'Random', 'EpisodeOrder', 'InterleavedSeries', 'PremiereDate', 'RecentlyAdded'];
 const watermarkPositions = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'];
 const graphicPositions = [...watermarkPositions, 'Center'];
+const liveSubtitleModes = ['Off', 'Default', 'ForcedOnly', 'Preferred', 'ViewerPreference'];
 const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
 const channelPageSize = 25;
@@ -217,6 +218,9 @@ export default function (view) {
         fields.ExportLabel.value = channel.ExportRules?.Label ?? '';
         fields.HiddenExportGroups.value = (channel.ExportRules?.HiddenGroups ?? []).join('\n');
         fields.PlaylistStartNumber.value = channel.ExportRules?.PlaylistStartNumber ?? '';
+        fields.LiveSubtitleMode.value = enumValue(channel.Subtitles?.Mode, liveSubtitleModes) || 'Off';
+        fields.LiveSubtitleLanguage.value = channel.Subtitles?.Language ?? '';
+        fields.LiveSubtitleSdh.checked = channel.Subtitles?.PreferHearingImpaired ?? false;
         const sources = channel.Sources ?? {};
         pickedItems = new Set(sources.ItemIds ?? []);
         const selectedScopes = Object.values(scopeFields).flatMap(name => sources[name] ?? []);
@@ -478,6 +482,10 @@ export default function (view) {
                 OpacityPercent: Number(fields.WatermarkOpacity.value), SizePercent: Number(fields.WatermarkSize.value)
             },
             GraphicWatermark: fields.GraphicEnabled.checked || editing.GraphicWatermark ? readGraphic() : undefined,
+            Subtitles: fields.LiveSubtitleMode.value === 'Off' ? undefined : {
+                Mode: fields.LiveSubtitleMode.value, Language: fields.LiveSubtitleLanguage.value.trim() || undefined,
+                PreferHearingImpaired: fields.LiveSubtitleSdh.checked
+            },
             Sources: sources, Rules: rules, Blocks: blocks, ExportRules: exportRules
         };
     }

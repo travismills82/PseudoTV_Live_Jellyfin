@@ -12,7 +12,8 @@ At a programme boundary a new FFmpeg segment starts with a fixed output
 profile and an updated transport offset. The plugin normalizes MPEG-TS
 continuity counters. Missing or prematurely ending inputs can yield a
 generated slate for the rest of their schedule interval. Deinterlacing
-is enabled by default. Subtitles and HDR profile behavior need qualification.
+is enabled by default. Channels can opt into [live text subtitle rendering](live-subtitles.md).
+HDR profile behavior needs qualification.
 
 The default profile is 1280 × 720 at 30 frames per second, with a 2400 kbps
 video target, 128 kbps AAC and up to two stream reservations. Adjust the

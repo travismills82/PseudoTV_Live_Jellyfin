@@ -40,6 +40,9 @@ with sync_playwright() as playwright:
     editor = dashboard.locator("[data-channel-form]")
     editor.get_by_label("Name", exact=True).fill("Browser fixture channel")
     editor.get_by_label("Number", exact=True).fill("877")
+    editor.get_by_label("Live subtitle mode", exact=True).select_option("Preferred")
+    editor.get_by_label("Subtitle language", exact=True).fill("en")
+    editor.get_by_label("Prefer hearing-impaired captions").check()
     editor.locator('select[name="Sources"]').select_option(label="PseudoTV Synthetic Smoke (Library)")
     expect(editor.get_by_label("Show channel number on video")).not_to_be_checked()
     editor.get_by_label("Show channel number on video").check()
@@ -86,6 +89,9 @@ with sync_playwright() as playwright:
     expect(editor.locator('input[name="ExportLabel"]')).to_have_value("Browser export name")
     expect(editor.locator('textarea[name="HiddenExportGroups"]')).to_have_value("Fixture group A\nFixture group B")
     expect(editor.locator('input[name="PlaylistStartNumber"]')).to_have_value("800")
+    expect(editor.get_by_label("Live subtitle mode", exact=True)).to_have_value("Preferred")
+    expect(editor.get_by_label("Subtitle language", exact=True)).to_have_value("en")
+    expect(editor.get_by_label("Prefer hearing-impaired captions")).to_be_checked()
     editor.get_by_role("button", name="Cancel", exact=True).click()
     row.get_by_role("button", name="Preview", exact=True).click()
     expect(dashboard.locator("[data-programmes] li").first).to_be_visible(timeout=15_000)
@@ -94,7 +100,7 @@ with sync_playwright() as playwright:
     page.once("dialog", lambda dialog: dialog.accept())
     row.get_by_role("button", name="Delete", exact=True).click()
     expect(row).to_have_count(0, timeout=15_000)
-    print("PASS Jellyfin Web dashboard, Autotune and unsaved previews, graphic preview, watermark and export settings round-trip, "
+    print("PASS Jellyfin Web dashboard, Autotune and unsaved previews, graphic preview, watermark, subtitle and export settings round-trip, "
           "guide preview and deletion.", flush=True)
 
     dashboard.get_by_text("Import and export", exact=True).click()
