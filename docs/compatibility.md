@@ -21,3 +21,5 @@ from the host.
 [Stock Jellyfin Web playing a generated fixture](screenshots/jellyfin-web-playback.png)
 
 [Android channel listing](screenshots/jellyfin-android-0.2.0.3-channels.png) · [Android programme poster and description](screenshots/jellyfin-android-0.2.0.3-programme.png)
+
+See [0.2.0.4 qualification](qualification-0.2.0.4.md) for the newer candidate and exact retest status.

@@ -104,3 +104,17 @@ timing matrix. The exact 0.2.0.3 package and its hosted artefacts match.
   QUALIFICATION SCOPE.
 
 See [the exact 0.2.0.3 qualification record](qualification-0.2.0.3.md).
+
+## 0.2.0.4 development checkpoint
+
+This candidate ports the served playlist and XMLTV rules, adds an
+optional channel-number watermark, and allows authorized static native
+DVR when a client advertises the equivalent MPEG-TS container spelling.
+It retains the packaged 0.2.0.3 Android baseline and 0.2.0.2 rollback ZIP.
+
+The development ZIP and CycloneDX inventory match the hosted push,
+manual build and read-only release artifacts. All 81 unit tests passed.
+The exact candidate passed hosted native integration, Web playback,
+catalogue upgrade and rollback, 30 instrumented host tunes, and the
+scheduler benchmark matrix. The official Android device needs the owner's unlock for exact
+0.2.0.4 playback confirmation. See [the exact candidate record](qualification-0.2.0.4.md).

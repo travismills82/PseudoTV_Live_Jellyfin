@@ -157,3 +157,30 @@ HTTP readiness check. The synthetic fixture's Jellyfin database file
 occupied 4,759,552 bytes. Both figures include the test server's loaded
 libraries and plugins. Cold startup and large-library storage remain
 unmeasured.
+
+## Exact 0.2.0.4 comparison
+
+All 20 scheduler scenarios and the 250,000-item stress case passed.
+They matched 0.2.0.3 on programme counts and XMLTV byte lengths in
+every case. The first run at 100,000 items and 500 channels measured
+559.5 ms initial, 456.2 ms for the two-hour extension and 437.9 ms
+for XMLTV. The 250,000-item, 1,000-channel stress case measured
+4,356.1 ms initial, 1,847.2 ms extension and 2,542.7 ms XMLTV.
+
+The long extension in the first run prompted three alternating complete
+matrix runs of the two exact source revisions on the same shared host.
+The 100,000-item, 500-channel results were:
+
+| Revision | Initial median ms | Extension median ms | XMLTV median ms |
+|---|---:|---:|---:|
+| 0.2.0.3 | 413.6 | 114.5 | 316.6 |
+| 0.2.0.4 | 478.3 | 125.7 | 364.1 |
+
+The 0.2.0.4 extension measured 96.9–142.9 ms in the alternating runs,
+overlapping the earlier candidate's 94.7–121.9 ms range. Both revisions
+had substantial between-run variance. The scheduler and Autotune
+implementations are identical, while channel validation and guide
+export rules changed. The measurements do not establish the cause of
+the remaining median difference. The original 4,328.7 ms initial and
+2,127.3 ms extension baseline remains preserved. Raw CSVs are under
+`.artifacts/qualification/0.2.0.4/`.

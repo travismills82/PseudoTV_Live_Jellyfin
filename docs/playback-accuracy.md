@@ -238,3 +238,25 @@ Run it after the accuracy fixture setup on a fresh isolated test instance.
 python3 tests/PseudoTV.IntegrationTests/midroll.py \
   "$PWD/.test-server" "$PSEUDOTV_TEST_PORT" /usr/lib/jellyfin-ffmpeg/ffmpeg
 ```
+
+## Exact 0.2.0.4 host run
+
+The exact 0.2.0.4 package passed 30 native MPEG-TS tunes and explicit
+movie-to-episode, movie-to-bumper and bumper-to-episode checks. The
+host tested the software profile using an independent local Jellyfin
+12.4.0 process and generated sources.
+
+| Measurement | Median ms | P95 ms | Maximum ms |
+|---|---:|---:|---:|
+| Absolute source position error | 68.4 | 145.3 | 631.4 |
+| Transport request to first bytes | 161.3 | 342.2 | 995.4 |
+| Transport request to first decoded video | 570.1 | 741.7 | 1,370.9 |
+| Transport request to first decoded audio | 571.8 | 741.7 | 1,376.7 |
+| Switch request to first decoded video | 696.2 | 952.7 | 2,161.7 |
+| Absolute A/V marker skew (109 matched cues) | 39.7 | 60.7 | 65.5 |
+| Video timestamp gap at programme transition | 83.3 | 100.0 | 100.0 |
+
+The longest tune occurred on a busy shared host. Playback source
+position stayed within the two-second limit on every attempt.
+The physical Android timings apply to the preserved 0.2.0.3
+checkpoint. [Exact candidate record](qualification-0.2.0.4.md)

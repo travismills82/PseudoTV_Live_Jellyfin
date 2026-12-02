@@ -17,7 +17,7 @@ The owner has deferred 24-hour runs for the current qualification.
 
 - [Development setup](docs/development.md)
 - [Progress](docs/progress.md)
-- [Qualification and test evidence](docs/qualification-0.2.0.3.md)
+- [Current qualification and test evidence](docs/qualification-0.2.0.4.md)
 - [Instrumented playback and Android method](docs/playback-accuracy.md)
 - [Endurance runs](docs/endurance.md)
 - [Upstream feature parity](docs/feature-parity.md)
@@ -27,7 +27,7 @@ The owner has deferred 24-hour runs for the current qualification.
 
 Channel manager, using synthetic fixtures.
 
-![PseudoTV channel manager in stock Jellyfin Web](docs/screenshots/jellyfin-channel-manager.png)
+![PseudoTV channel manager in stock Jellyfin Web](docs/screenshots/jellyfin-channel-manager-0.2.0.4.png)
 
 Native programme guide with generated channel artwork.
 

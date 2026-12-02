@@ -147,3 +147,14 @@ and both DLL lengths match. A binary comparison isolated 142 changed
 bytes per DLL to commit version metadata, PE/PDB IDs and stamps, debug
 checksums and module identity. All bytes outside those metadata ranges
 match. Keep the exact runtime-tested ZIP for the recorded qualification.
+
+## Exact 0.2.0.4 development package
+
+Source `7362acf412fd7706c2b3f892989f632d734e1b34` built with the pinned
+SDK for Jellyfin 12.4.0. The local archive and CycloneDX inventory match
+the artifacts from the hosted [push build](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976750911),
+[manual build](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976751994)
+and [read-only release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976760427).
+GitHub skipped draft creation. The [locked dependency advisory scan](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976750729)
+passed. The exact archive identity and runtime results are in
+[0.2.0.4 qualification](qualification-0.2.0.4.md).

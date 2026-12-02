@@ -1,0 +1,71 @@
+# 0.2.0.4 development qualification
+
+The official Jellyfin Android app remains the required physical client.
+Automated stock Jellyfin Web remains in scope. The owner deferred 24-hour
+runs for the current qualification. The stopped historical tests retain
+their separate partial evidence. See [endurance](endurance.md).
+
+| Identity | Value |
+|---|---|
+| Source | `7362acf412fd7706c2b3f892989f632d734e1b34` |
+| Branch | `feature/release-qualification` |
+| Plugin, server and ABI | 0.2.0.4, Jellyfin 12.4.0, ABI 12.4.0.0 |
+| Runtime and SDK | .NET 10, SDK 10.0.403 |
+| ZIP | `.artifacts/qualification/0.2.0.4/PseudoTV.Live.Jellyfin-0.2.0.4.zip` |
+| SHA-256 | `3a5dc7a87281ea79fd87866707821ec2261d580700bb3f8c396cf7cc2458d9aa` |
+| Jellyfin manifest MD5 | `59c7b12f31f11cd1d55d7d80828f22c0` |
+| Previous checkpoint | [Exact 0.2.0.3 qualification](qualification-0.2.0.3.md) and `checkpoint/validated-0.2.0.3` |
+
+| Gate | Result |
+|---|---|
+| Locked Release build and metadata | PASS. Zero compiler warnings and errors. The package inspector verified framework and assembly version. |
+| Unit tests | PASS. 81 tests, with 97.04% coverage of unique executable Core lines. |
+| Development and release reproduction | PASS. The hosted push build, manual build and read-only release workflow each produced a ZIP and CycloneDX inventory identical to the local files. No draft was created. |
+| Dependencies | PASS. GitHub's advisory workflow completed successfully using the locked dependency set. |
+| Native installation, upgrade and rollback | PASS. Installed 0.2.0.2 from a loopback catalogue, upgraded to exact 0.2.0.4, preserved the previous configuration, removed the plugin and restored both lineup files. After reinstalling 0.2.0.2 the complete prior configuration was present and a candidate-only name and enabled watermark were discarded. |
+| Stock Web | PASS. Native guide and HLS crossed a programme boundary. The client reached two decoded seconds in 10.91 seconds. The dashboard exercised Autotune, preview, watermark and export-rule round-trips, save and deletion. |
+| Exact authenticated guide exports | PASS. M3U and XMLTV dropped the same group, preserved stable native channel identities, obeyed metadata redaction and applied export numbering and labels. |
+| Production health | PASS for the read-only health check. The production service remained active. All candidate runtime tests used isolated servers and generated media. |
+| Instrumented host tuning | PASS. 30 native MPEG-TS tunes and three targeted programme transitions. Absolute position error was 68.4 ms median, 145.3 ms p95 and 631.4 ms maximum. Maximum measured A/V cue skew was 65.5 ms. [Playback accuracy](playback-accuracy.md) |
+| Intel VA-API and software fallback | PASS. The exact package delivered native MPEG-TS using VA-API and returned to software when the selected NVENC encoder was unavailable. |
+| Physical Android on exact 0.2.0.4 | BLOCKED. The handset requires the owner's screen unlock. 0.2.0.3 passed the 30-tune timing matrix and active viewer revocation. Its stock protected DVR failed to play, so the server fix needs handset confirmation. |
+| Hosted native integration and security | PASS. Exact package source passed mixed programme transitions, ownership and active revocation, restricted guide and stream access, concurrent writes and recovery from a corrupted primary lineup. |
+| Native artwork | PASS. Hosted native checks verified logos, programme posters and backdrops, generated PNG, scoped browser images, artwork updates and immediate revocation. The earlier exact 0.2.0.3 handset displayed logos and a poster. |
+| Bounded HLS | PASS. Hosted 38-second rolling playback peaked at 20 retained fragments and 3,459,192 bytes. The first playlist arrived in 5.84 seconds. Owner, anonymous and revoked requests were checked and cache cleanup passed. |
+| Protected DVR negotiation and authorization | PASS in the exact hosted integration. Jellyfin recorded 20.80 seconds of H.264/AAC. The Android device profile negotiated authorized static MPEG-TS ranges. Incompatible and unauthorized requests were rejected. The native suite exercised timer management, revocation before and during a recording, protected static playback, download and deletion. |
+| Upstream rules | PASS on the isolated feature branches for authenticated export group exclusions, sequential M3U numbering and channel labels, and optional generated watermarks. Native guide identity and permission boundaries remained in force. |
+| Performance | PASS for all 20 scenarios and the 250,000-item stress case. Repeated 100,000-item, 500-channel medians were 478.3 ms initial and 125.7 ms for a two-hour extension. Guide counts and byte lengths matched 0.2.0.3. The [performance report](performance-report.md) records the first-run variance and comparison. |
+| 24-hour runs | NOT TESTED. Deferred for current qualification. |
+| Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
+
+[Exact hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976750661) ·
+[Advisory audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976750729) ·
+[Push package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976750911) ·
+[Manual package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976751994) ·
+[Read-only release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46976760427)
+
+Release remains blocked while exact Android qualification and the
+[remaining applicable upstream behavior](feature-parity.md) are open.
+The development package and manifest remain staged for internal
+qualification. The owner must approve production changes and stable
+publication.
+
+## Android DVR retest
+
+Use the official Jellyfin Android app against the isolated synthetic
+fixture over its USB test connection. Sign in with the fixture
+administrator. Verify the installed DLL hashes against the ZIP before
+testing. The Android recording fixture prepares one individually scheduled
+native recording inside the test server's dedicated recording library.
+
+```bash
+python3 tests/PseudoTV.IntegrationTests/android_dvr_setup.py \
+  "$PWD/.test-server" "$PSEUDOTV_TEST_PORT" "$PWD/.artifacts/android-dvr-before.json"
+```
+
+Open Live TV, then Recordings. Play the latest fixture recording in the
+stock integrated player. Record its first advancing source marker and
+confirm the stream has audio. Also verify a restricted test account
+cannot see or open the recording. Restore the isolated settings by rerunning
+the fixture command with `--restore`. Complete the screen lock and wake
+case with the device owner available to unlock the handset.
