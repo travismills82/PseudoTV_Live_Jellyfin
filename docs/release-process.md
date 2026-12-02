@@ -1,11 +1,11 @@
 # Release process
 
 Keep changes on `develop` or a feature branch until qualification and owner
-approval. CI builds and tests source. The manual build workflow creates
-artifacts. The release workflow is manually dispatched and creates a draft
-with immutable versioned ZIP and checksum candidates. It prepares a
-catalogue manifest with the package URL and Jellyfin checksum. Catalogue
-publication and stable release publication require explicit owner approval.
+approval. CI builds and tests source, and development pushes generate build
+artifacts. The manually dispatched release workflow validates an exact source
+ref and produces a ZIP, its checksums, a candidate catalogue manifest and a
+CycloneDX SBOM. Draft creation is opt-in. Catalogue and stable publication
+require owner approval. See [automation and qualification evidence](automation.md).
 
 Before asking for approval, verify the reproducible build, automated tests,
 security, actual catalogue install/upgrade/removal, streaming, compatible

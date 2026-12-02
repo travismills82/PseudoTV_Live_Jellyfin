@@ -18,3 +18,5 @@ The source audit uses the following refs captured on 2026-12-02. Keep the checko
 Use `git ls-remote` to locate refs and a shallow fetch of the recorded commit for review. GitHub wiki history is maintained in `https://github.com/PseudoTV/PseudoTV_Live.wiki.git`. The initial checkout root was `~/Development/.pseudotv-references`. The nightly checkout initially materialized Python, settings, languages, remotes and documentation with sparse checkout. The asset audit used its full tracked tree without duplicating generated packages.
 
 The pinned Jellyfin controller targets `net10.0`. The pinned template uses .NET 9 and Jellyfin 10.11.5 and serves as a structural reference. The ABI and SDK chosen for the port are recorded in [host environment](host-environment.md) and the repository build files.
+
+A second remote check on 2026-12-02 confirmed that PseudoTV Live `master` and `nightly` still point at the commits above. The current upstream check found no intervening revisions on either branch.

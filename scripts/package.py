@@ -11,6 +11,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree
 
+from sbom import build_inventory
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("root", type=Path)
 parser.add_argument("artifacts", type=Path)
@@ -74,13 +76,28 @@ for suffix, digest in (("sha256", sha256), ("md5", md5)):
     else:
         checksum.write_text(line, encoding="ascii")
 
+def verify_or_write(path, content):
+    if args.verify:
+        if path.read_text(encoding="utf-8") != content:
+            sys.exit(f"Generated evidence differs from {path.name}.")
+    else:
+        path.write_text(content, encoding="utf-8")
+
+
+commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.root, text=True).strip()
+inventory = build_inventory(args.root, archive, version, target + ".0", commit)
+verify_or_write(archive.with_suffix(".zip.cdx.json"), json.dumps(inventory, indent=2) + "\n")
+
 if args.source_url:
     url = urlparse(args.source_url)
     if url.username or url.password or url.query or url.fragment or url.path.rsplit("/", 1)[-1] != archive.name:
         sys.exit("The package URL must point to the exact ZIP without a query or credentials.")
     if not (url.scheme == "https" and url.hostname or url.scheme == "http" and url.hostname == "127.0.0.1"):
         sys.exit("Use HTTPS for published packages or HTTP localhost for the isolated catalogue.")
-    timestamp = args.timestamp or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    timestamp = args.timestamp or datetime.datetime.fromtimestamp(
+        int(subprocess.check_output(["git", "show", "-s", "--format=%ct", commit], cwd=args.root, text=True)),
+        datetime.timezone.utc,
+    ).isoformat(timespec="seconds")
     if datetime.datetime.fromisoformat(timestamp).utcoffset() != datetime.timedelta(0):
         sys.exit("The manifest timestamp must use UTC.")
     changelog = args.changelog_file.read_text().strip() if args.changelog_file else "Isolated development package."
@@ -97,5 +114,5 @@ if args.source_url:
             "timestamp": timestamp, "changelog": changelog,
         }],
     }]
-    (args.artifacts / "manifest.candidate.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    verify_or_write(args.artifacts / "manifest.candidate.json", json.dumps(manifest, indent=2) + "\n")
 print(f"{archive}\nSHA-256 {sha256}\nJellyfin MD5 {md5}")

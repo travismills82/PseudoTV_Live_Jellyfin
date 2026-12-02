@@ -19,7 +19,7 @@ All PseudoTV paths are relative to `plugin.video.pseudotv.live` or its `resource
 
 | Source | License at the pinned revision | Use |
 | --- | --- | --- |
-| Jellyfin server and Jellyfin Web | GPL version 2 license texts | Jellyfin provides the runtime, APIs and UI. Link to installed Jellyfin components through the plugin API. Keep Jellyfin-owned binaries out of the ZIP. |
+| Jellyfin server and Jellyfin Web | Source repositories contain GPL version 2 texts. The pinned Jellyfin 12.4 NuGet packages declare `GPL-3.0-only`. | Jellyfin provides the runtime, APIs and UI. Link to installed Jellyfin components through the plugin API. Keep Jellyfin-owned binaries out of the ZIP. |
 | Jellyfin Plugin Template | GPL version 3 license text | Reference for plugin structure, configuration pages and build metadata. |
 | Jellyfin TVHeadend plugin | MIT, copyright 2016 Media Browser | Reference for service registration, channel listings and stream lifecycle. |
 | ErsatzTV legacy | zlib, copyright 2026 Jason Dove | Reference for scheduled playout, FFmpeg session management and HLS. |
@@ -27,7 +27,7 @@ All PseudoTV paths are relative to `plugin.video.pseudotv.live` or its `resource
 | Jellyfin documentation | CC BY-ND 4.0 International | Reference links and source of installation behavior. Write independent documentation. |
 | FFmpeg and FFprobe | Depends on the particular installed build and its configure flags | Invoke the Jellyfin-installed executables as child processes. Plugin ZIPs omit both executables. |
 
-Review the versioned dependency lock files and final package contents for every release. Record the license, upstream homepage, version and required notice for each binary actually distributed. Keep development-only test tooling and Jellyfin's provided assemblies outside the installation archive.
+Review the versioned dependency lock files and final package contents for every release. Record the license, upstream homepage, version and required notice for each binary actually distributed. Keep development-only test tooling and Jellyfin's provided assemblies outside the installation archive. The CycloneDX sidecar reports the locked external package graph, published NuGet license metadata and the exact ZIP file hashes. References to license files preserve what the upstream package declares. Any future redistribution of Jellyfin binaries requires reconciling the source and package notices.
 
 ## Asset review
 

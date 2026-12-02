@@ -11,6 +11,10 @@ on:
         description: Four-component assembly version
         required: true
         type: string
+      create-draft:
+        description: Create a GitHub draft after validation
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -18,59 +22,24 @@ concurrency:
   cancel-in-progress: false
 jobs:
   package:
-    runs-on: ubuntu-24.04
-    outputs:
-      commit: ${{ steps.revision.outputs.commit }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: ${{ inputs.source }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
-        with:
-          global-json-file: global.json
-      - name: Record package commit and candidate notes
-        id: revision
-        run: |
-          git diff --exit-code
-          git rev-parse HEAD | sed 's/^/commit=/' >> "$GITHUB_OUTPUT"
-          mkdir -p .artifacts
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
-          {
-            printf '## What’s new\n\n'
-            if [[ -n "$previous" ]]; then
-              git log --no-merges --format='- %s (%h)' "$previous..HEAD"
-            else
-              git log --no-merges --format='- %s (%h)'
-            fi
-            printf '\nThis is a development draft targeting Jellyfin 12.4.0. See docs/progress.md for runtime qualification.\n'
-          } > .artifacts/release-notes.md
-      - name: Validate build and produce candidate manifest
-        env:
-          PSEUDOTV_PACKAGE_VERSION: ${{ inputs.version }}
-        run: |
-          timestamp="$(git show -s --format=%ct HEAD)"
-          scripts/validate-release.sh --version "$PSEUDOTV_PACKAGE_VERSION" \
-            --source-url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$PSEUDOTV_PACKAGE_VERSION/PseudoTV.Live.Jellyfin-$PSEUDOTV_PACKAGE_VERSION.zip" \
-            --timestamp "$(date -u -d "@$timestamp" +'%Y-%m-%dT%H:%M:%SZ')" \
-            --changelog-file .artifacts/release-notes.md
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: release-candidate
-          path: .artifacts/
-          include-hidden-files: true
-          if-no-files-found: error
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      source: ${{ inputs.source }}
+      version: ${{ inputs.version }}
   draft:
+    if: inputs.create-draft
     needs: package
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - name: Download verified assets
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: release-candidate
+          name: ${{ needs.package.outputs.artifact }}
       - name: Create a new draft for the verified commit
         env:
           GH_TOKEN: ${{ github.token }}

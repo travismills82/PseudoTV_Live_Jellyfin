@@ -1,5 +1,7 @@
 name: Build development package
 on:
+  push:
+    branches: [develop, 'feature/release-*']
   workflow_dispatch:
     inputs:
       source:
@@ -12,22 +14,81 @@ on:
         required: true
         type: choice
         options: ['12.4.0']
+  workflow_call:
+    inputs:
+      source:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+    outputs:
+      commit:
+        value: ${{ jobs.package.outputs.commit }}
+      artifact:
+        value: ${{ jobs.package.outputs.artifact }}
 permissions:
   contents: read
 jobs:
   package:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.revision.outputs.commit }}
+      artifact: ${{ steps.revision.outputs.artifact }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ inputs.source }}
+          ref: ${{ inputs.source || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
           global-json-file: global.json
-      - run: scripts/validate-release.sh
+      - name: Record source and package version
+        id: revision
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          REQUESTED_ABI: ${{ inputs.jellyfin-version || '12.4.0' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          from xml.etree import ElementTree
+          props = ElementTree.parse("src/Jellyfin.Plugin.PseudoTV/Jellyfin.Plugin.PseudoTV.csproj")
+          version = os.environ["REQUESTED_VERSION"] or props.findtext(".//Version")
+          if not version or not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){3}", version):
+              raise SystemExit("A four-component package version is required.")
+          if props.findtext(".//JellyfinPackageVersion") != os.environ["REQUESTED_ABI"]:
+              raise SystemExit("The requested Jellyfin version differs from the checked-out target.")
+          commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"commit={commit}", f"version={version}", f"artifact=pseudotv-{version}-{commit}", sep="\n", file=output)
+          PY
+      - name: Prepare release notes
+        run: |
+          mkdir -p .artifacts
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
+          {
+            printf '## What’s new\n\n'
+            git log --no-merges --format='- %s (%h)' --max-count=50 "${previous:+$previous..}HEAD"
+            printf '\nDevelopment build targeting Jellyfin 12.4.0. See docs/progress.md for runtime qualification.\n'
+          } > .artifacts/release-notes.md
+      - name: Build and verify package, candidate manifest, and SBOM
+        env:
+          PSEUDOTV_PACKAGE_VERSION: ${{ inputs.version }}
+          PACKAGE_VERSION: ${{ steps.revision.outputs.version }}
+        run: |
+          scripts/validate-release.sh --version "$PACKAGE_VERSION" \
+            --source-url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$PACKAGE_VERSION/PseudoTV.Live.Jellyfin-$PACKAGE_VERSION.zip" \
+            --changelog-file .artifacts/release-notes.md
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: pseudotv-jellyfin-${{ inputs.jellyfin-version }}
-          path: .artifacts/PseudoTV.Live.Jellyfin-*.zip*
+          name: ${{ steps.revision.outputs.artifact }}
+          path: |
+            .artifacts/PseudoTV.Live.Jellyfin-*.zip*
+            .artifacts/manifest.candidate.json
+            .artifacts/release-notes.md
           include-hidden-files: true
           if-no-files-found: error

@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [develop, main]
+    branches: [develop, main, 'feature/release-*']
   pull_request:
 permissions:
   contents: read
@@ -25,3 +25,33 @@ jobs:
           name: coverage
           path: .artifacts/coverage/
           include-hidden-files: true
+  native-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Prepare isolated Jellyfin executables
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libfontconfig1 libicu74 libjemalloc2
+          fixture="$RUNNER_TEMP/pseudotv-jellyfin"
+          scripts/fetch-ci-jellyfin.sh "$fixture"
+          {
+            printf 'PSEUDOTV_JELLYFIN=%s/jellyfin/usr/lib/jellyfin/bin/jellyfin\n' "$fixture"
+            printf 'PSEUDOTV_JELLYFIN_WEB=%s/jellyfin/usr/share/jellyfin/web\n' "$fixture"
+            printf 'PSEUDOTV_FFMPEG=%s/ffmpeg/ffmpeg\n' "$fixture"
+          } >> "$GITHUB_ENV"
+      - name: Test software playout and native integration on loopback
+        run: |
+          scripts/build.sh
+          scripts/test-streaming.sh
+          scripts/install-local.sh
+          trap 'scripts/stop-test-server.sh' EXIT
+          scripts/start-test-server.sh
+          scripts/test-integration.sh
+          scripts/test-streaming.sh --native
