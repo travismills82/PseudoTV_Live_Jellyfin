@@ -45,18 +45,44 @@ may use that global setting, so review it before enabling the feature.
 The plugin checks access to virtual libraries overlapping the recording
 root and rejects symlink ancestors.
 
-The individual timer belongs to administrator-managed Jellyfin DVR.
-Standard users with generic Live TV management rights cannot control
-these recordings. The plugin gates protected recordings along native DVR
-and item routes. Administrator raw downloads and direct media can use
-Jellyfin's restricted item access. Jellyfin's legacy HLS recorder playback
-path cannot provide the same owner checks. PseudoTV closes that HLS path
-for files in its dedicated root. Per-user and recurring series recording
-remain open.
+An individual timer belongs to the Jellyfin administrator group. PseudoTV
+requires a current enabled administrator account with Live TV playback
+permissions and unrestricted library, channel and parental access. API keys
+and standard users with delegated Live TV management do not satisfy that
+request policy. Downloads, direct recording playback and management use
+this policy alongside Jellyfin's native handling. A protected file
+response rechecks the current account once per second and closes if its
+access is revoked. Bytes already downloaded or buffered remain available
+to the client.
+
+The native DVR worker receives the timer and its channel. Its tuner-open
+call supplies the channel without the scheduling user's identity, and
+Jellyfin's finished item does not retain the source identity and rights
+for every programme clip in the file. Administrator-group ownership and
+the unrestricted-reader policy therefore apply to past recordings as well
+as new ones. Existing recordings remain administrator-group assets when
+an administrator leaves that group. Per-user ownership and PseudoTV
+series timers are unsupported by this integration. PseudoTV closes native
+legacy HLS playback for its dedicated recordings because that route cannot
+provide the same reader checks.
+
+Every recording starts with the current opt-in, dedicated directory and
+library access checks. At least one unrestricted administrator must
+remain eligible. The tuner rechecks recording and shared source access
+during capture. Deactivating recording or making the recording library
+accessible to a standard account prevents a pending writer from starting
+and stops an active writer. When an airing source stops being accessible
+to the shared audience, the writer stops serving that source. A stopped
+recording can leave an administrator-protected partial file.
 
 ## Release qualification
 
 The isolated tests use synthetic content, known test IDs and temporary
 administrator, authorized, restricted, parental, disabled and anonymous
-identities. See [qualification](qualification.md) for the exact scopes
-that have passed and the authorization cases still open.
+identities. The native recording test covers creation, administrator-group
+cancellation, completed recording deletion, concurrent authorized live
+viewing, protected playback and downloads, and policy changes before,
+during and after capture. It also checks that revoking Live TV access
+closes the affected administrator's active recording response while the
+recorder and an authorized viewer continue. See
+[qualification](qualification.md) for package-specific results.

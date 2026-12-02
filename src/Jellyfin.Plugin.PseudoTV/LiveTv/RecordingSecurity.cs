@@ -15,6 +15,9 @@ public sealed class RecordingSecurity(IApplicationPaths paths, IConfigurationMan
 
     internal bool Exists => Directory.Exists(_root);
 
+    internal bool CanRead(Guid viewer) => viewer != Guid.Empty && users.GetUserById(viewer) is { } user
+        && CanReadRecording(user);
+
     internal bool CanStart(NativeTvOptions options)
     {
         if (!options.Enabled || !options.AllowNativeRecordings ||
@@ -34,8 +37,13 @@ public sealed class RecordingSecurity(IApplicationPaths paths, IConfigurationMan
             }
         }
 
-        var viewers = users.GetUsers().Where(user => !user.HasPermission(PermissionKind.IsAdministrator)
-            && !user.HasPermission(PermissionKind.IsDisabled)).ToArray();
+        var enabledUsers = users.GetUsers().Where(user => !user.HasPermission(PermissionKind.IsDisabled)).ToArray();
+        if (!enabledUsers.Any(CanReadRecording))
+        {
+            return false;
+        }
+
+        var viewers = enabledUsers.Where(user => !user.HasPermission(PermissionKind.IsAdministrator)).ToArray();
         if (viewers.Length == 0)
         {
             return true;
@@ -46,6 +54,16 @@ public sealed class RecordingSecurity(IApplicationPaths paths, IConfigurationMan
         return folders.Any(folder => folder.Locations.Any(IsRoot)) && !folderIds.Contains(Guid.Empty)
             && viewers.All(user => folderIds.All(id => !CanViewFolder(user, id)));
     }
+
+    // Native DVR output has no durable mapping back to the permissions of all sources
+    // mixed into it, so a library- or parental-restricted administrator cannot read it.
+    private static bool CanReadRecording(User user) => user.HasPermission(PermissionKind.IsAdministrator)
+        && !user.HasPermission(PermissionKind.IsDisabled)
+        && user.HasPermission(PermissionKind.EnableLiveTvAccess)
+        && user.HasPermission(PermissionKind.EnableMediaPlayback)
+        && user.HasPermission(PermissionKind.EnableAllChannels)
+        && user.GetPreference(PreferenceKind.BlockedChannels).Length == 0
+        && !user.HasContentRestrictions() && user.IsParentalScheduleAllowed();
 
     private static bool CanViewFolder(User user, Guid id)
     {
