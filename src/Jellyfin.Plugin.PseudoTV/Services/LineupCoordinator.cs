@@ -39,7 +39,9 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
         Func<LineupConfiguration, LibrarySnapshot, LineupConfiguration>? update,
         bool forceLibrary,
         bool regenerate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? kodiMigrationOwner = null,
+        bool rollbackKodiMigration = false)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -52,8 +54,21 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
 
             var snapshot = library.Refresh(forceLibrary, cancellationToken);
             var now = clock.GetUtcNow();
-            var configuration = update?.Invoke(previous.Configuration, snapshot) ?? previous.Configuration;
-            if (update is null && configuration.RefreshAutomaticChannels)
+            var configuration = previous.Configuration;
+            if (rollbackKodiMigration)
+            {
+                if (previous.KodiRollback is not { } rollback || rollback.AppliedBy != kodiMigrationOwner)
+                {
+                    throw new LineupConflictException("The last Kodi import cannot be rolled back at this revision by this administrator.");
+                }
+
+                configuration = rollback.Configuration;
+            }
+            else if (update is not null)
+            {
+                configuration = update(previous.Configuration, snapshot);
+            }
+            else if (configuration.RefreshAutomaticChannels)
             {
                 var generated = GenerateAutomatic(configuration, snapshot, now);
                 if (generated.Channels.Length != configuration.Channels.Length)
@@ -62,10 +77,13 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
                 }
             }
 
+            var kodiRollback = previous.KodiRollback;
             if (!ReferenceEquals(configuration, previous.Configuration))
             {
                 configuration = configuration with { Revision = checked(previous.Configuration.Revision + 1) };
                 configuration.Validate();
+                kodiRollback = !rollbackKodiMigration && kodiMigrationOwner is Guid author
+                    ? new KodiMigrationRollback(configuration.Revision, author, previous.Configuration) : null;
             }
 
             var schedules = Scheduler.ExtendAll(configuration.Channels.Where(channel => channel.Enabled), configuration.Defaults,
@@ -75,7 +93,8 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
             {
                 Configuration = configuration,
                 Schedules = schedules,
-                LastScheduleRefresh = now
+                LastScheduleRefresh = now,
+                KodiRollback = kodiRollback
             };
             await store.Save(next, cancellationToken).ConfigureAwait(false);
             Volatile.Write(ref _published, next);
@@ -122,8 +141,8 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
 
 public sealed class LineupConflictException : InvalidOperationException
 {
-    public LineupConflictException()
-        : base("The lineup changed. Reload it before saving.")
+    public LineupConflictException(string message = "The lineup changed. Reload it before saving.")
+        : base(message)
     {
     }
 }

@@ -7,12 +7,17 @@ using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Storage;
 
+public sealed record KodiMigrationRollback(long AppliedRevision, Guid AppliedBy, LineupConfiguration Configuration);
+
 public sealed record LineupState
 {
     public int SchemaVersion { get; init; } = 1;
     public LineupConfiguration Configuration { get; init; } = new();
     public Dictionary<Guid, ChannelSchedule> Schedules { get; init; } = [];
     public DateTimeOffset? LastScheduleRefresh { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public KodiMigrationRollback? KodiRollback { get; init; }
 }
 
 public sealed class LineupStore(IApplicationPaths paths, ILogger<LineupStore> logger)
@@ -124,6 +129,18 @@ public sealed class LineupStore(IApplicationPaths paths, ILogger<LineupStore> lo
             }
 
             state.Configuration.Validate();
+            if (state.KodiRollback is { } rollback)
+            {
+                if (rollback.Configuration is null || rollback.AppliedBy == Guid.Empty ||
+                    rollback.AppliedRevision != state.Configuration.Revision ||
+                    rollback.Configuration.Revision != rollback.AppliedRevision - 1)
+                {
+                    throw new InvalidDataException("Invalid Kodi migration rollback state.");
+                }
+
+                rollback.Configuration.Validate();
+            }
+
             if (state.Schedules.Count > ConfigurationValidation.MaximumChannels ||
                 state.Schedules.Any(pair => !IsValidSchedule(pair.Key, pair.Value)) ||
                 state.Schedules.Values.Sum(schedule => schedule.Programmes.Length) > ConfigurationValidation.MaximumLineupEntries)

@@ -544,30 +544,79 @@ export default function (view) {
     }, 'Import processed.'));
     bind('[data-xmltv]', () => run(async () => download('pseudotv.xml', await api('Export/Xmltv', 'GET', undefined, true), 'application/xml')));
     bind('[data-m3u]', () => run(async () => download('pseudotv.m3u', await api('Export/M3u', 'GET', undefined, true), 'audio/x-mpegurl')));
+    const kodiActions = ['Add', 'Update', 'NumberConflict', 'CapacityExceeded', 'Invalid'];
+    const kodiActionLabels = {
+        Add: 'Add', Update: 'Update', NumberConflict: 'Number already in use',
+        CapacityExceeded: 'Channel limit reached', Invalid: 'Review required'
+    };
+    function updateMigrationButton() {
+        const update = query('[data-kodi-updates]').checked;
+        const settings = query('[data-kodi-apply-settings]').checked;
+        query('[data-kodi-apply]').disabled = !migration || !(migration.plan.Decisions.some(decision => {
+            const action = enumValue(decision.Action, kodiActions);
+            return action === 'Add' || (update && action === 'Update');
+        }) || settings && migration.plan.Settings.HasChanges);
+    }
+
+    function renderMigration(plan) {
+        query('[data-kodi-decisions]').replaceChildren(...(plan?.Decisions ?? []).map(decision => {
+            const action = enumValue(decision.Action, kodiActions);
+            return element('li', kodiActionLabels[action] + ' · ' + (decision.Name ?? 'Channel ' + decision.ChannelIndex) +
+                (decision.Number == null ? '' : ' · ' + decision.Number));
+        }));
+        query('[data-kodi-summary]').textContent = plan ? plan.Decisions.length + ' channel decisions, ' + plan.Issues.length + ' review issues' : '';
+        query('[data-kodi-details]').hidden = !plan;
+        query('[data-kodi-proposal]').textContent = plan ? json({ Channels: plan.Channels, Settings: plan.Settings,
+            Issues: plan.Issues, Decisions: plan.Decisions }) : '';
+        updateMigrationButton();
+    }
+
+    for (const selector of ['[data-kodi-updates]', '[data-kodi-apply-settings]']) {
+        query(selector).addEventListener('change', updateMigrationButton);
+    }
     bind('[data-kodi-preview]', () => run(async () => {
         migration = undefined;
-        query('[data-kodi-apply]').disabled = true;
+        query('[data-kodi-updates]').checked = false;
+        query('[data-kodi-apply-settings]').checked = false;
+        renderMigration();
         const channels = query('[data-kodi-channels]').files[0];
         const settingsFile = query('[data-kodi-settings]').files[0];
         if (!channels || channels.size + (settingsFile?.size ?? 0) > 1048576) {
             throw new Error('Select a channel export and optional settings file totaling up to 1 MiB.');
         }
-        migration = await api('Migration/Preview', 'POST', {
-            ChannelsJson: await channels.text(), SettingsXml: await settingsFile?.text(), Dialect: query('[data-kodi-dialect]').value
+        const mappings = query('[data-kodi-mappings]').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+            const parts = line.split('=>').map(part => part.trim());
+            if (parts.length !== 2 || parts.some(part => !part)) throw new Error('Enter a Kodi path and a Jellyfin path on each mapping line.');
+            return { KodiRoot: parts[0], JellyfinRoot: parts[1] };
         });
-        query('[data-kodi-proposal]').textContent = json(migration);
-        query('[data-kodi-apply]').disabled = migration.Channels.length === 0;
+        const input = { ChannelsJson: await channels.text(), SettingsXml: await settingsFile?.text(),
+            Dialect: query('[data-kodi-dialect]').value, PathMappings: mappings };
+        const plan = await api('Migration/Preview', 'POST', input);
+        migration = { input, plan };
+        renderMigration(plan);
     }, 'Migration preview generated.'));
-    bind('[data-kodi-apply]', () => run(async () => {
-        if (!migration || !window.confirm('Add the proposed Kodi channels and apply the proposed settings?')) return;
-        const { GuideDays, AutoTune } = migration.Settings;
-        await save({ ...config, Channels: [...config.Channels, ...migration.Channels],
-            Schedule: { ...config.Schedule, GuideDays: GuideDays ?? config.Schedule.GuideDays },
-            RefreshAutomaticChannels: AutoTune ?? config.RefreshAutomaticChannels });
+    bind('[data-kodi-apply]', () => {
+        if (busy || !migration || !window.confirm('Apply the reviewed Kodi migration with the selected update and settings options?')) return;
+        run(async () => {
+            config = await api('Migration/Apply', 'POST', { Revision: migration.plan.Revision, PlanId: migration.plan.PlanId,
+                Input: migration.input, AllowUpdates: query('[data-kodi-updates]').checked,
+                ApplySettings: query('[data-kodi-apply-settings]').checked });
+            migration = undefined;
+            renderMigration();
+            renderChannels();
+            renderSettings();
+        }, 'Migration applied.');
+    });
+    bind('[data-kodi-rollback]', () => run(async () => {
+        const rollback = await api('Migration/Rollback');
+        if (!rollback.Available) throw new Error('There is no Kodi import to roll back at the current revision.');
+        if (!window.confirm('Restore the channel configuration and settings from before the last Kodi migration?')) return;
+        config = await api('Migration/Rollback', 'POST', { Revision: rollback.Revision });
         migration = undefined;
-        query('[data-kodi-apply]').disabled = true;
-        query('[data-kodi-proposal]').textContent = '';
-    }, 'Migration applied.'));
+        renderMigration();
+        renderChannels();
+        renderSettings();
+    }));
     bind('[data-diagnostics]', () => run(async () => { query('[data-report]').textContent = json(await api('Diagnostics')); }));
     bind('[data-scan]', () => run(async () => { await api('Refresh?scanLibrary=true', 'POST'); await load(); }, 'Library refreshed.'));
     bind('[data-regenerate]', () => run(async () => { await api('Refresh?regenerate=true', 'POST'); await load(); }, 'Schedules regenerated.'));

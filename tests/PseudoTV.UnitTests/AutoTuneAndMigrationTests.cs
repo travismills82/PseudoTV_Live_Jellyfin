@@ -158,7 +158,7 @@ public sealed class AutoTuneAndMigrationTests
             """);
         var preview = KodiMigration.Preview(document, null, KodiRuleDialect.Nightly, Resolve);
         Assert.False(Assert.Single(preview.Channels).Enabled);
-        Assert.Contains(preview.Issues, issue => issue.Code == "RuleUnsupported");
+        Assert.Contains(preview.Issues, issue => issue.RuleId == id && issue.Code == (id == 1102 ? "RuleArtwork" : "RuleUnsupported"));
     }
 
     [Fact]

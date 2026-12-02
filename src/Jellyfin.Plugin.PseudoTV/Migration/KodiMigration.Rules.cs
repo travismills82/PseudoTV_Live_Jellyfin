@@ -49,11 +49,14 @@ public static partial class KodiMigration
 
     private static (ChannelRules Rules, ScheduleBlock[] Blocks, bool ShowInGuide, ChannelExportRules? ExportRules) ReadRules(
         JsonElement input, int index, Guid channelId, KodiRuleDialect dialect,
-        IReadOnlyDictionary<string, KodiSourceMatch[]> matches, List<KodiMigrationIssue> issues)
+        IReadOnlyDictionary<string, KodiSourceMatch[]> matches, List<KodiMigrationIssue> issues,
+        List<int> supported, ref Guid? logo)
     {
         var rules = new ChannelRules();
         var showInGuide = true;
         var blocks = new List<ScheduleBlock>();
+        var fillers = new List<FillerPool>();
+        var hasFillerOverride = false;
         ChannelExportRules? exportRules = null;
         if (input.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
@@ -77,7 +80,7 @@ public static partial class KodiMigration
 
             if (id == 505 && dialect == KodiRuleDialect.Auto)
             {
-                issues.Add(new(index, "RuleDialect", "Select a rule dialect to interpret ambiguous rule 505."));
+                issues.Add(new(index, "RuleDialect", "Select a rule dialect to interpret ambiguous rule 505.", RuleId: id));
                 continue;
             }
 
@@ -89,27 +92,57 @@ public static partial class KodiMigration
             var values = Property(property.Value, "values");
             if (values.ValueKind != JsonValueKind.Object || !mapped.TryAdd(id, values))
             {
-                issues.Add(new(index, "RuleShape", FormattableString.Invariant($"Rule {id} has invalid or duplicate options."), true));
+                issues.Add(new(index, "RuleShape", FormattableString.Invariant($"Rule {id} has invalid or duplicate options."), true, id));
             }
         }
 
         foreach (var (id, values) in mapped)
         {
+            var firstIssue = issues.Count;
             var first = Property(values, "0");
             switch (id)
             {
+                case 502 when KnownOptions(values, "0", "1", "2", "3", "4", "5"):
+                    AddFillers(values, preRoll: true);
+                    break;
+                case 503 when KnownOptions(values, "0", "1", "2", "3", "4", "5", "6", "7"):
+                    AddFillers(values, preRoll: false);
+                    break;
+                case 505 when TryPlaybackOrder(values, out var order):
+                    rules = rules with { Order = order };
+                    break;
+                case 603 when ReadNumber(first, 0, 0, 0, out _) && KnownOptions(values, "0", "1") &&
+                    ReadHiddenGroups(Property(values, "1"), out var excludedGenres):
+                    rules = rules with { Filter = (rules.Filter ?? new()) with { ExcludeGenres = excludedGenres } };
+                    break;
                 case 604 when ReadNumber(first, 0, 0, 1440, out var min) &&
                     ReadNumber(Property(values, "1"), 0, 0, 1440, out var max) &&
                     (max == 0 || min <= max) && KnownOptions(values, "0", "1"):
                     rules = rules with
                     {
-                        Filter = new MediaFilter { MinimumSeconds = ToSeconds(min), MaximumSeconds = ToSeconds(max) }
+                        Filter = (rules.Filter ?? new()) with { MinimumSeconds = ToSeconds(min), MaximumSeconds = ToSeconds(max) }
                     };
                     break;
                 case 605 when ReadFlag(first, true, out var shuffle) && KnownOptions(values, "0"):
                     if (shuffle)
                     {
                         rules = rules with { Order = PlaybackOrder.Shuffle };
+                    }
+
+                    break;
+                case 700 when ReadFlag(first, false, out var orderedEpisodes) && KnownOptions(values, "0"):
+                    if (orderedEpisodes)
+                    {
+                        rules = rules with { Order = PlaybackOrder.InterleavedSeries };
+                    }
+
+                    break;
+                case 701 when ReadNumber(first, 0, 0, 1, out var chunk) && KnownOptions(values, "0", "1", "2") &&
+                    ReadFlag(Property(values, "1"), true, out var forceEpisode) &&
+                    ReadFlag(Property(values, "2"), false, out var forceRandom) && (chunk == 0 || forceEpisode && !forceRandom):
+                    if (chunk == 1)
+                    {
+                        rules = rules with { Order = PlaybackOrder.InterleavedSeries };
                     }
 
                     break;
@@ -134,6 +167,20 @@ public static partial class KodiMigration
                 case 1101 when KnownOptions(values, "0") && ReadHiddenGroups(first, out var groups):
                     exportRules = (exportRules ?? new()) with { HiddenGroups = groups };
                     break;
+                case 1102 when KnownOptions(values, "0") && ReadOptionalText(first, MaximumPathLength, out var logoPath):
+                    if (logoPath is not null)
+                    {
+                        if (ResolveArtwork(logoPath, matches) is { } artwork)
+                        {
+                            logo = artwork.Id;
+                        }
+                        else
+                        {
+                            issues.Add(new(index, "RuleArtwork", "The Kodi logo override has no unique indexed Jellyfin artwork match.", RuleId: id));
+                        }
+                    }
+
+                    break;
                 case 1103 when KnownOptions(values, "0") &&
                     ReadNumber(first, 0, 0, ConfigurationValidation.MaximumPlaylistStartNumber, out var startNumber):
                     exportRules = (exportRules ?? new()) with { PlaylistStartNumber = startNumber };
@@ -150,12 +197,59 @@ public static partial class KodiMigration
                     break;
                 default:
                     issues.Add(new(index, "RuleUnsupported",
-                        FormattableString.Invariant($"Rule {id} or its options require manual review.")));
+                        FormattableString.Invariant($"Rule {id} or its options require manual review."), RuleId: id));
                     break;
+            }
+
+            if (issues.Count == firstIssue)
+            {
+                supported.Add(id);
             }
         }
 
+        if (hasFillerOverride)
+        {
+            rules = rules with { Fillers = new FillerSettings { Pools = fillers.ToArray() } };
+        }
+
         return (rules, blocks.ToArray(), showInGuide, exportRules);
+
+        void AddFillers(JsonElement values, bool preRoll)
+        {
+            var ruleId = preRoll ? 502 : 503;
+            if (!ReadNumber(Property(values, "0"), -1, -1, preRoll ? 0 : 3, out var count) ||
+                !ReadNumber(Property(values, "1"), 25, 0, 100, out var chance))
+            {
+                issues.Add(new(index, "RuleFillerOptions", "The filler count or chance is invalid.", true, ruleId));
+                return;
+            }
+
+            hasFillerOverride = true;
+            if (count == 0 || chance == 0)
+            {
+                return;
+            }
+
+            var position = preRoll ? FillerPosition.PreRoll : FillerPosition.PostRoll;
+            var primary = Property(values, preRoll ? "4" : "3");
+            var secondary = Property(values, "5");
+            var sources = ReadSources(primary, index, "FillerSource", matches, issues)
+                .Concat(ReadSources(secondary, index, "FillerSource", matches, issues)).Distinct().ToArray();
+            if (sources.Length > 0)
+            {
+                fillers.Add(new FillerPool { Position = position, Sources = Filter(sources),
+                    EveryNthProgramme = (int)Math.Round(100d / chance, MidpointRounding.AwayFromZero) });
+            }
+
+            if (chance != 100 || count > 1 || sources.Length == 0 ||
+                HasValue(Property(values, "2")) || HasValue(Property(values, preRoll ? "3" : "4")) ||
+                !preRoll && (!ReadFlag(Property(values, "6"), false, out var trailers) || trailers ||
+                    !ReadFlag(Property(values, "7"), false, out var extras) || extras))
+            {
+                issues.Add(new(index, "RuleFillerOptions",
+                    "Review bounded single-clip playout, deterministic cadence, missing folders and Kodi provider options.", RuleId: ruleId));
+            }
+        }
 
         void AddDaypart(JsonElement source, int start, int end, string slot)
         {
@@ -179,6 +273,41 @@ public static partial class KodiMigration
                 Sources = Filter(sources)
             });
         }
+    }
+
+    private static bool TryPlaybackOrder(JsonElement values, out PlaybackOrder order)
+    {
+        order = PlaybackOrder.Sequential;
+        if (!KnownOptions(values, "0", "1", "2", "3") ||
+            !ReadFlag(Property(values, "2"), true, out var articles) ||
+            !ReadFlag(Property(values, "3"), true, out _))
+        {
+            return false;
+        }
+
+        var methodValue = Property(values, "0");
+        var directionValue = Property(values, "1");
+        var method = StringValue(methodValue, 40);
+        var direction = StringValue(directionValue, 12);
+        if (method is null && methodValue.ValueKind != JsonValueKind.Undefined ||
+            direction is null && directionValue.ValueKind != JsonValueKind.Undefined)
+        {
+            return false;
+        }
+
+        method ??= "random";
+        direction ??= "ascending";
+        var mapped = (method.ToLowerInvariant(), direction.ToLowerInvariant()) switch
+        {
+            ("random", "ascending" or "descending") => PlaybackOrder.Shuffle,
+            ("title", "ascending") when !articles => PlaybackOrder.Sequential,
+            ("episode", "ascending") => PlaybackOrder.EpisodeOrder,
+            ("dateadded", "descending") => PlaybackOrder.RecentlyAdded,
+            ("premiered", "ascending") => PlaybackOrder.PremiereDate,
+            _ => (PlaybackOrder?)null
+        };
+        order = mapped ?? PlaybackOrder.Sequential;
+        return mapped.HasValue;
     }
 
     private static bool TryRuleId(string input, out int id) =>

@@ -185,9 +185,19 @@
           <label>Kodi rule numbering <select data-kodi-dialect>
             <option value="Auto">Detect</option><option value="Nightly">Nightly</option><option value="Legacy">Legacy</option>
           </select></label></p>
+          <p><label>Kodi path mappings <textarea rows="4" cols="58" data-kodi-mappings></textarea></label></p>
+          <p>Enter one mapping per line, such as <code>smb://nas/movies =&gt; /media/movies</code>.</p>
           <button is="emby-button" type="button" data-kodi-preview>Preview Kodi migration</button>
-          <button is="emby-button" type="button" data-kodi-apply disabled>Add proposed channels and settings</button>
-          <pre data-kodi-proposal></pre>
+          <p data-kodi-summary aria-live="polite"></p>
+          <ul data-kodi-decisions></ul>
+          <details data-kodi-details hidden>
+            <summary>Resolved sources, rules and review issues</summary>
+            <pre data-kodi-proposal></pre>
+          </details>
+          <p><label><input type="checkbox" data-kodi-updates> Update existing channels with matching Kodi IDs</label>
+          <label><input type="checkbox" data-kodi-apply-settings> Apply supported settings</label></p>
+          <button is="emby-button" type="button" data-kodi-apply disabled>Apply reviewed migration</button>
+          <button is="emby-button" type="button" data-kodi-rollback>Roll back last Kodi migration</button>
         </details>
         <details>
           <summary>Diagnostics</summary>

@@ -6,7 +6,11 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
 using MediaBrowser.Controller.Playlists;
+using Jellyfin.Data;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Model.Entities;
 using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Library;
@@ -27,6 +31,7 @@ public sealed class LibraryIndex : IDisposable
     private const int ItemLimit = 150_000;
     private static readonly BaseItemKind[] MediaTypes =
         [BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.MusicVideo, BaseItemKind.Audio, BaseItemKind.Video];
+    private static readonly ImageType[] LogoTypes = [ImageType.Logo, ImageType.Primary, ImageType.Thumb];
     private static readonly BaseItemKind[] GroupTypes = [BaseItemKind.BoxSet, BaseItemKind.Playlist];
     private readonly ILibraryManager _library;
     private readonly object _changes = new();
@@ -79,25 +84,48 @@ public sealed class LibraryIndex : IDisposable
         }
     }
 
-    public IReadOnlyDictionary<string, KodiSourceMatch[]> ResolveKnownPaths(
-        LibrarySnapshot snapshot, IReadOnlyList<string> paths, CancellationToken cancellationToken)
+    internal IReadOnlyDictionary<string, KodiSourceMatch[]> ResolveKnownPaths(
+        LibrarySnapshot snapshot, IReadOnlyList<string> paths, User user,
+        KodiPathMapper mapper, CancellationToken cancellationToken)
     {
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        var requested = paths.ToHashSet(comparer);
-        var matches = new Dictionary<string, HashSet<KodiSourceMatch>>(comparer);
+        var mapped = paths.ToDictionary(path => path, mapper.Map, StringComparer.Ordinal);
+        var requested = mapped.Values.OfType<string>().Where(path => KodiPathMapper.ItemId(path) is null).ToHashSet(comparer);
+        var hasArtworkRequests = requested.Any(IsLogoFile);
+        var requestedIds = mapped.Values.Select(KodiPathMapper.ItemId).OfType<Guid>().ToHashSet();
+        var pathMatches = new Dictionary<string, HashSet<KodiSourceMatch>>(comparer);
+        var idMatches = new Dictionary<Guid, HashSet<KodiSourceMatch>>();
+        var rootIds = snapshot.Sources.Where(source => source.Kind == "Library").Select(source => source.Id).ToHashSet();
+        var blocked = user.GetPreferenceValues<Guid>(PreferenceKind.BlockedMediaFolders).ToHashSet();
+        var enabled = user.GetPreferenceValues<Guid>(PreferenceKind.EnabledFolders).ToHashSet();
+        var all = user.HasPermission(PermissionKind.EnableAllFolders);
+        bool LibraryAllowed(Guid id) => !blocked.Contains(id) && (blocked.Count > 0 || all || enabled.Contains(id));
+
         var ids = snapshot.Items.SelectMany(item => item.AncestorIds.Prepend(item.Id))
             .Concat(snapshot.Sources.Select(source => source.Id)).Distinct();
         foreach (var id in ids)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var item = _library.GetItemById(id);
-            if (item?.Path is not { } path || !requested.Contains(path))
+            if (_library.GetItemById(id) is not { } item)
+            {
+                continue;
+            }
+
+            // Index image metadata only for matching artwork references. Imported values never open a file.
+            var hasRequestedId = requestedIds.Contains(id);
+            var known = mapper.NormalizeIndexedPath(item.Path);
+            var hit = known is not null && requested.Contains(known);
+            var artwork = hasRequestedId || hasArtworkRequests ? FindLogoPath(item, mapper) : null;
+            var artworkHit = artwork is not null && requested.Contains(artwork);
+            if ((!hasRequestedId && !hit && !artworkHit) || !item.IsVisibleStandalone(user) ||
+                rootIds.Contains(id) && !LibraryAllowed(id))
             {
                 continue;
             }
 
             var kind = item switch
             {
+                _ when rootIds.Contains(id) => KodiSourceKind.Library,
                 BoxSet => KodiSourceKind.Collection,
                 Playlist => KodiSourceKind.Playlist,
                 Series => KodiSourceKind.Series,
@@ -105,45 +133,84 @@ public sealed class LibraryIndex : IDisposable
                 Folder => KodiSourceKind.Folder,
                 _ => KodiSourceKind.Item
             };
-            Add(path, new(id, kind));
+            if (hit)
+            {
+                Add(pathMatches, known!, new(id, kind));
+            }
+
+            if (artworkHit)
+            {
+                Add(pathMatches, artwork!, new(id, KodiSourceKind.Artwork));
+            }
+
+            if (hasRequestedId)
+            {
+                Add(idMatches, id, new(id, kind));
+                if (artwork is not null)
+                {
+                    Add(idMatches, id, new(id, KodiSourceKind.Artwork));
+                }
+            }
         }
 
         var roots = new Dictionary<string, HashSet<KodiSourceMatch>>(comparer);
         foreach (var folder in _library.GetVirtualFolders())
         {
-            if (Guid.TryParse(folder.ItemId, out var id))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Guid.TryParse(folder.ItemId, out var id) || !rootIds.Contains(id) || !LibraryAllowed(id) ||
+                _library.GetItemById(id)?.IsVisibleStandalone(user) != true)
             {
-                foreach (var location in folder.Locations.Where(requested.Contains))
-                {
-                    // The configured media root belongs to its library even if Jellyfin also indexes it as a folder.
-                    if (!roots.TryGetValue(location, out var known))
-                    {
-                        known = [];
-                        roots.Add(location, known);
-                    }
+                continue;
+            }
 
-                    known.Add(new(id, KodiSourceKind.Library));
+            foreach (var location in folder.Locations)
+            {
+                if (mapper.NormalizeIndexedPath(location) is { } path && requested.Contains(path))
+                {
+                    // A configured library root takes priority over the folder at that path.
+                    Add(roots, path, new(id, KodiSourceKind.Library));
                 }
             }
         }
 
         foreach (var (path, libraries) in roots)
         {
-            matches[path] = libraries;
+            pathMatches[path] = libraries;
         }
 
-        return matches.ToDictionary(entry => entry.Key, entry => entry.Value.ToArray(), comparer);
+        return paths.ToDictionary(path => path, path =>
+            (KodiPathMapper.ItemId(mapped[path]) is Guid id ? idMatches.GetValueOrDefault(id) :
+                mapped[path] is { } normalized ? pathMatches.GetValueOrDefault(normalized) : null)?.ToArray() ?? [],
+            StringComparer.Ordinal);
+    }
 
-        void Add(string path, KodiSourceMatch match)
+    private static string? FindLogoPath(BaseItem item, KodiPathMapper mapper)
+    {
+        foreach (var type in LogoTypes)
         {
-            if (!matches.TryGetValue(path, out var known))
+            if (item.GetImageInfo(type, 0) is { IsLocalFile: true } image &&
+                IsLogoFile(image.Path) &&
+                mapper.NormalizeIndexedPath(image.Path) is { } path)
             {
-                known = [];
-                matches.Add(path, known);
+                return path;
             }
-
-            known.Add(match);
         }
+
+        return null;
+    }
+
+    private static bool IsLogoFile(string path) => Path.GetExtension(path).ToUpperInvariant() is ".PNG" or ".JPG" or ".JPEG" or ".WEBP";
+
+    private static void Add<TKey>(Dictionary<TKey, HashSet<KodiSourceMatch>> entries, TKey key, KodiSourceMatch match)
+        where TKey : notnull
+    {
+        if (!entries.TryGetValue(key, out var matches))
+        {
+            matches = [];
+            entries.Add(key, matches);
+        }
+
+        matches.Add(match);
     }
 
     public void Dispose()

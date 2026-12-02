@@ -97,6 +97,25 @@ with sync_playwright() as playwright:
     print("PASS Jellyfin Web dashboard, Autotune and unsaved previews, graphic preview, watermark and export settings round-trip, "
           "guide preview and deletion.", flush=True)
 
+    dashboard.get_by_text("Import and export", exact=True).click()
+    document = {"channels": [{"id": "browser-migration", "name": "Browser Kodi fixture",
+                             "number": 878, "path": r"D:\Movies"}]}
+    dashboard.locator("[data-kodi-channels]").set_input_files({"name": "channels.json", "mimeType": "application/json",
+                                                           "buffer": json.dumps(document).encode()})
+    dashboard.get_by_label("Kodi path mappings").fill(r"D:\Movies" + " => " + str(root / "media"))
+    dashboard.get_by_role("button", name="Preview Kodi migration", exact=True).click()
+    expect(dashboard.locator("[data-kodi-decisions] li")).to_contain_text("Add · Browser Kodi fixture · 878", timeout=15_000)
+    apply_migration = dashboard.get_by_role("button", name="Apply reviewed migration", exact=True)
+    expect(apply_migration).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.accept())
+    apply_migration.click()
+    imported = dashboard.get_by_text("878 · Browser Kodi fixture", exact=True)
+    expect(imported).to_be_visible(timeout=15_000)
+    page.once("dialog", lambda dialog: dialog.accept())
+    dashboard.get_by_role("button", name="Roll back last Kodi migration", exact=True).click()
+    expect(imported).to_have_count(0, timeout=15_000)
+    print("PASS Jellyfin Web Kodi mapping, dry run, confirmation, and rollback.", flush=True)
+
     page.goto(site + f"#/details?id={channel}")
     expect(page.get_by_text(re.compile(r"^(Scheduled programming|PseudoTV Fixture [ABC])$")).first).to_be_visible(timeout=15_000)
     started = time.monotonic()
