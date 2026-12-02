@@ -32,6 +32,6 @@ test_pid() {
     local pid
     read -r pid < "$test_root/server.pid"
     [[ "$pid" =~ ^[0-9]+$ && -r "/proc/$pid/cmdline" ]] || return 1
-    tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- "--datadir=$test_root/data" || return 1
+    tr '\0' '\n' 2>/dev/null < "/proc/$pid/cmdline" | grep -Fxq -- "--datadir=$test_root/data" || return 1
     printf '%s\n' "$pid"
 }

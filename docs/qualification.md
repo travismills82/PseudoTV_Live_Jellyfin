@@ -8,7 +8,7 @@ The source and fixture commands are in [testing](testing.md).
 |---|---|---|
 | Native build, package identity and ABI | PASS | Locked .NET 10.0.403 build. The package inspector checked assembly name, four-part version, target framework and permanent GUID. |
 | Install and plugin load | PASS | Native isolated installation, repeated service starts and plugin discovery. |
-| Actual catalogue install, upgrade and removal | PASS | Localhost catalogue verified baseline 0.1.0.0, upgrade to 0.1.0.1, preserved lineup revision and removal. Exact release bytes require requalification. |
+| Actual catalogue install, upgrade and removal | PASS | Localhost catalogue verified baseline 0.1.0.0, upgrade to 0.1.0.1, preserved lineup revision and removal. The development source checkpoint was rebuilt byte-for-byte and the resulting ZIP was installed through the isolated catalogue. |
 | Administration | PASS | Stock Web configuration page, manual source selection, save, preview and delete. Advanced, duplicate and bulk browser workflows remain open. |
 | Automatic and manual channels | PASS | Three-file movie library, deterministic Autotune and manual creation. More media kinds and relationships require isolated coverage. |
 | Native programme guide | PASS | Native tuner/listings API and Web. The same programme ID returned redacted data immediately after source access revocation. |
@@ -28,10 +28,19 @@ The source and fixture commands are in [testing](testing.md).
 | Jellyfin Web | PASS | Real browser UI, guide and HLS playback. Fullscreen, subtitles and longer retention remain open. |
 | Physical Jellyfin Android | PASS | Jellyfin Android 2.7.3 on a physical OnePlus 7 Pro displayed native channel listings, played past a programme boundary and switched channels over USB loopback. Audio, subtitles, grid and fullscreen remain open. |
 | Other physical clients | NOT TESTED | Android TV, Media Player, iOS, Roku, smart TVs and third-party clients. |
-| 24-hour endurance | NOT TESTED | Short harness passed. A complete sustained run is required. |
+| 24-hour endurance | NOT TESTED | The continuous run started at 13:18 CST on 2026-12-02 and has an active reader. The result requires a full 24 hours. |
 | Production isolation | PASS | Localhost-only development services. Production remained active with its original process throughout validation. |
+| Hosted GitHub workflows | NOT TESTED | Workflow YAML and pinned action refs passed local validation. No hosted run was visible for the development branch. |
 | Stable release and catalogue publication | BLOCKED | Remaining qualification work and owner approval. |
 
 The detailed feature-by-feature differences remain in
 [feature parity](feature-parity.md). Known streaming and security limits
 are described in [streaming](streaming.md) and [security](security.md).
+
+## Exact development package
+
+- Source commit fbc4b2024fdc26891db4a14ad4d768ccdddc51e2
+- Target ABI 12.4.0.0 and target framework net10.0
+- ZIP SHA-256 05cb38daaba0cab53f6783c7146907e4f242594522e67667a89175fdecdeec13
+- Jellyfin manifest MD5 d9073f5cbcb2796c4027b9018f646867
+- Run evidence under .artifacts/endurance-24h in the development workspace

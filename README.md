@@ -10,6 +10,7 @@ The current development target is Jellyfin 12.4.0 and .NET 10. The stable
 catalogue is empty while release qualification is in progress.
 
 - [Development setup](docs/development.md)
-- [Progress and validation](docs/progress.md)
+- [Progress](docs/progress.md)
+- [Qualification and test evidence](docs/qualification.md)
 - [Upstream feature parity](docs/feature-parity.md)
 - [Licence and attribution](NOTICE)

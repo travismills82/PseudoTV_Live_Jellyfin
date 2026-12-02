@@ -49,6 +49,24 @@ def wait(description, check, seconds=90):
     raise RuntimeError(f"Timed out waiting for {description}")
 
 
+def refresh_guide():
+    def task():
+        return next(task for task in api("ScheduledTasks") if task["Key"] == "RefreshGuide")
+
+    def idle():
+        entry = task()
+        return entry if entry["State"] == "Idle" else None
+
+    previous = (wait("idle guide worker", idle).get("LastExecutionResult") or {}).get("EndTimeUtc")
+    api("PseudoTV/RefreshGuide", "POST", status=202)
+
+    def complete():
+        result = (idle() or {}).get("LastExecutionResult") or {}
+        return result.get("Status") == "Completed" and result.get("EndTimeUtc") != previous
+
+    wait("completed native guide refresh", complete)
+
+
 def configure():
     assert api("System/Info/Public", token=None)["Version"] == "12.4.0"
     assert any(UUID(p["Id"]) == UUID("d6e690ae-2c3b-44fb-b983-ef57483bfee0") for p in api("Plugins"))
@@ -122,7 +140,7 @@ def configure():
     assert UUID(channel_id).hex in exported
     assert all(programme.get("channel") in exported for programme in xmltv.findall("programme"))
     api("PseudoTV/Export/M3u", token=None, status=401)
-    api("PseudoTV/RefreshGuide", "POST", status=202)
+    refresh_guide()
     channels = wait("native tuner channel",
                     lambda: [item for item in api("LiveTv/Channels")["Items"] if item["Name"] == "PseudoTV 11"])
     native_id = channels[0]["Id"]

@@ -6,7 +6,10 @@ session reservation. FFmpeg normalizes mismatched inputs to H.264, AAC
 stereo and MPEG-TS. Where the playback profile permits it, Jellyfin remuxes
 the normalized output for HLS. Original source stream copy is still open. Jellyfin 12.4 retains
 its native event-playlist segments until it closes the HLS session. A rolling
-retention plan and extended Web playback qualification remain open.
+retention plan and extended Web playback qualification remain open. The
+pinned server creates an event playlist with an unlimited segment list in
+DynamicHlsController.cs. A bounded plugin-owned HLS output is a candidate
+for avoiding that dependency. See [Jellyfin source revision](upstream-versions.md).
 
 At a programme boundary a new FFmpeg segment starts with a fixed output
 profile and an updated transport offset. The plugin normalizes MPEG-TS

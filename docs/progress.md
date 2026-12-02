@@ -20,8 +20,8 @@ Jellyfin instance and synthetic media unless a row names a different scope.
 | 15. Automated testing | PASS for 33 unit tests, isolated integration and native streaming. Unique covered core source lines reached 93.09%, including 98.52% across the scheduler, source index, calendar, pools, filters and rule models. |
 | 16. Clients | PASS for stock Jellyfin Web dashboard and HLS playback through one scheduled boundary. PASS for physical Jellyfin Android 2.7.3 native channels, playback across a boundary and channel switching. Other physical clients are NOT TESTED. |
 | 17. Performance | PASS for the requested core load matrix and zero FFmpeg processes when idle or after controlled disconnect. Isolated server performance and viewer scaling remain open. |
-| 18. Endurance | NOT TESTED. The 8-second harness check passed. A completed 24-hour run against the release bytes is required. |
-| 19. Builds and distribution | PASS for initial ZIP construction and checksum verification. PASS for a localhost catalogue install of 0.1.0.0, upgrade to 0.1.0.1 with preserved channel state, and removal with Jellyfin data intact. Revalidate on release bytes. |
+| 18. Endurance | NOT TESTED. The 8-second harness passed. A continuous MPEG-TS test of the development ZIP began at 13:18 CST on 2026-12-02 and is in progress. |
+| 19. Builds and distribution | PASS for byte-identical ZIP construction from two independent checkouts of the development source commit. PASS for a localhost catalogue install of 0.1.0.0, upgrade to 0.1.0.1 with preserved channel state, and removal with Jellyfin data intact. Repeated on the exact development ZIP. Hosted CI remains NOT TESTED. |
 | 20. Release candidate | BLOCKED on incomplete feature and qualification gates. Stable publication and production installation require owner approval. |
 
 ## Runtime evidence
@@ -45,3 +45,17 @@ maximum video DTS gap and 40.0 ms audio DTS gap in both software and VA-API.
 3. Verify native artwork and expand client and security coverage.
 4. Bound native HLS cache growth, complete the remaining parity features and
    finish the release endurance and system tests before requesting review.
+
+## Endurance handoff
+
+The active worker reads the isolated station from the exact development
+package recorded in [qualification](qualification.md). Its process identity
+is in .artifacts/endurance-24h/runner.pid. Read endurance.samples.jsonl for
+progress and wait for endurance.result.json before recording PASS or FAIL.
+The first attempt stopped in preflight because a guide refresh overlapped the
+temporary access-revocation test. The harness now waits for guide refresh
+completion and republishes the neutral lineup after restoring viewer policy.
+
+The isolated instance is serving the endurance client. Use a separate
+instance for tests requiring restarts, configuration changes or user policy
+changes until this run finishes.

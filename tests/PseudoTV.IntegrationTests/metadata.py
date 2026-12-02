@@ -4,7 +4,7 @@ import secrets
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
-from smoke import api, root
+from smoke import api, refresh_guide, root
 
 native = json.loads((root / "smoke-channel.json").read_text())["native"]
 config = api("PseudoTV/Configuration")
@@ -42,3 +42,4 @@ finally:
     latest = api("PseudoTV/Configuration")
     latest["Broadcast"]["PublishProgrammeMetadata"] = before
     api("PseudoTV/Configuration", "PUT", latest)
+    refresh_guide()
