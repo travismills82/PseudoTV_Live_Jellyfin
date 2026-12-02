@@ -50,6 +50,39 @@ public sealed class ScheduleTests
     }
 
     [Fact]
+    public void SharedSourceOrderingKeepsEachChannelsRulesAndSeed()
+    {
+        var library = Id(81);
+        var media = Enumerable.Range(1, 12).Select(id => Media(id, "Title " + id, 31) with
+        {
+            LibraryId = library,
+            Genres = id % 2 == 0 ? ["Drama"] : ["Comedy"]
+        }).Append(Media(80, "Outside source") with { LibraryId = Id(82) }).ToArray();
+        var source = new MediaFilter { LibraryIds = [library] };
+        var channels = new[]
+        {
+            Channel() with { Sources = source, Rules = new ChannelRules { Order = PlaybackOrder.Random } },
+            Channel() with { Id = Id(83), Sources = source, Rules = new ChannelRules { Order = PlaybackOrder.Shuffle } },
+            Channel() with { Id = Id(84), Sources = source, Rules = new ChannelRules
+            {
+                Order = PlaybackOrder.Shuffle, GenreWeight = new GenreWeight("Comedy", 2)
+            } },
+            Channel() with { Id = Id(85), Sources = source with { IncludeGenres = ["Drama"] } }
+        };
+
+        var schedules = Scheduler.ExtendAll(channels, DefaultRules, media, null, Settings, Start);
+
+        foreach (var channel in channels)
+        {
+            var standalone = Build(channel, media);
+            Assert.Equal(standalone.Programmes.Select(Signature), schedules[channel.Id].Programmes.Select(Signature));
+        }
+
+        Assert.All(schedules[Id(85)].Programmes, entry =>
+            Assert.Contains(media, item => item.Id == entry.MediaId && item.Genres.Contains("Drama")));
+    }
+
+    [Fact]
     public void RegenerationProtectsOnAirAndUpcomingAdvertising()
     {
         var oldMedia = Media(1, "Old", 30);

@@ -41,6 +41,70 @@ public sealed class AutoTuneAndMigrationTests
     }
 
     [Fact]
+    public void MixedAutotuneOnlyCreatesGenreStationsWithBothMoviesAndEpisodes()
+    {
+        var actionMovie = Media(1, "Film", 90) with { Genres = ["Action", "Drama"] };
+        var actionEpisode = Media(2, "Episode", 45) with { Kind = MediaKind.Episode, Genres = ["action"] };
+        var movieOnly = Media(3, "Another Film", 90) with { Genres = ["Drama"] };
+        var musicVideo = Media(4, "Video", 5) with { Kind = MediaKind.MusicVideo, Genres = ["Action"] };
+        var library = new[] { actionMovie, actionEpisode, movieOnly, musicVideo };
+        var options = new AutoTuneOptions { MinimumItems = 2, MinimumMinutes = 60, MaximumChannels = 30 };
+
+        var channels = AutoTune.Generate(library, options, [], Now);
+        var mixedGenre = Assert.Single(channels, channel => channel.AutoKey == "mixed/genre/ACTION");
+        Assert.Equal(new[] { actionMovie.Id, actionEpisode.Id },
+            mixedGenre.Sources.Select(library, Now).Select(item => item.Id));
+        Assert.DoesNotContain(channels, channel => channel.AutoKey == "mixed/genre/DRAMA");
+        Assert.DoesNotContain(AutoTune.Generate(library, options with { IncludedKinds = [MediaKind.Movie] }, [], Now),
+            channel => channel.Group == "Mixed");
+    }
+
+    [Fact]
+    public void AutotunePreviewMatchesApplicationAndPreservesCustomChannels()
+    {
+        var media = new[] { Media(1, "First", 70), Media(2, "Second", 90) };
+        var existing = AutoTune.Generate(media, new AutoTuneOptions { MinimumItems = 2, MaximumChannels = 1 }, [], Now);
+        existing[0] = existing[0] with { Name = "Customized", Number = 24 };
+        var options = new AutoTuneOptions { MinimumItems = 2, MaximumChannels = 3 };
+        var preview = AutoTune.Preview(media, options, existing, Now);
+        Assert.Contains(preview.Decisions, decision => decision.Disposition == "Keep");
+        Assert.Contains(preview.Decisions, decision => decision.Disposition == "Skip");
+        Assert.Equal(AutoTune.Generate(media, options, existing, Now).Select(channel => channel.Id),
+            preview.Channels.Select(channel => channel.Id));
+        Assert.Contains(preview.Channels, channel => channel.Name == "Customized" && channel.Number == 24);
+    }
+
+    [Fact]
+    public void MigratedGenreWeightsIncreaseAirtimeWhileRepeatProtectionStillApplies()
+    {
+        var document = """
+            {"channels":[{"name":"Weighted","number":7,"path":["/media/movies"],
+              "rules":{"705":{"values":{"0":"Science","1":3}}}}]}
+            """;
+        var preview = KodiMigration.Preview(document, null, KodiRuleDialect.Nightly, Resolve);
+        var channel = Assert.Single(preview.Channels);
+        Assert.Empty(preview.Issues);
+        var stock = Media(1, "A standard movie", 10);
+        var featured = Media(2, "B featured movie", 10) with { Genres = ["Science Fiction"] };
+        var defaults = new ChannelRules { Order = PlaybackOrder.Sequential };
+        var settings = new ScheduleSettings { GuideDays = 1 };
+        var weighted = Scheduler.Extend(channel, defaults, [stock, featured], null, settings, Now);
+        Assert.Equal(new[] { stock.Id, featured.Id, featured.Id, featured.Id },
+            weighted.Programmes.Take(4).Select(item => item.MediaId!.Value));
+
+        var spaced = Scheduler.Extend(channel with
+        {
+            Rules = channel.Rules with { MinimumRepeatMinutes = 30 }
+        }, defaults, [stock, featured], null, settings, Now);
+        Assert.NotEqual(spaced.Programmes[1].MediaId, spaced.Programmes[2].MediaId);
+        var once = Scheduler.Extend(channel with
+        {
+            Rules = channel.Rules with { Repeat = false }
+        }, defaults, [stock, featured], null, settings, Now);
+        Assert.Equal(2, once.Programmes.Count(programme => programme.MediaId.HasValue));
+    }
+
+    [Fact]
     public void KodiImportDistinguishesLegacyVisibilityAndAmbiguousRule()
     {
         var document = """

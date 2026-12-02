@@ -5,8 +5,9 @@ using PseudoTV.Core;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 var matrix = args.Contains("--full", StringComparer.Ordinal);
-int[] itemCounts = matrix ? [1_000, 10_000, 50_000, 100_000] : [1_000, 10_000];
-int[] channelCounts = matrix ? [10, 50, 100, 250, 500] : [10, 50];
+var stress = args.Contains("--stress", StringComparer.Ordinal);
+int[] itemCounts = stress ? [250_000] : matrix ? [1_000, 10_000, 50_000, 100_000] : [1_000, 10_000];
+int[] channelCounts = stress ? [1_000] : matrix ? [10, 50, 100, 250, 500] : [10, 50];
 string[] genres = ["Action", "Comedy", "Science Fiction", "Drama", "Family", "Western", "Horror", "Documentary"];
 var libraries = Enumerable.Range(1, 10).Select(index => Id(1, index)).ToArray();
 var settings = new ScheduleSettings();
@@ -38,7 +39,7 @@ static void Measure(MediaItem[] items, int count, DateTimeOffset now, Guid[] lib
 {
     var baseline = GC.GetTotalMemory(forceFullCollection: true);
     var stopwatch = Stopwatch.StartNew();
-    var automatic = AutoTune.Generate(items, new AutoTuneOptions { MaximumChannels = count }, [], now);
+    var automatic = AutoTune.Generate(items, new AutoTuneOptions { MaximumChannels = Math.Min(count, ConfigurationValidation.MaximumChannels) }, [], now);
     var tuneTime = stopwatch.Elapsed.TotalMilliseconds;
     var channels = Enumerable.Range(1, count).Select(number => new ChannelDefinition
     {

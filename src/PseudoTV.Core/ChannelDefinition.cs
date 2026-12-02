@@ -33,6 +33,7 @@ public sealed record ChannelRules
     public int? MinimumRepeatMinutes { get; init; }
     public bool? Repeat { get; init; }
     public int? PadToMinutes { get; init; }
+    public GenreWeight? GenreWeight { get; init; }
     public FillerSettings? Fillers { get; init; }
 
     public ChannelRules Inherit(ChannelRules defaults) => this with
@@ -42,9 +43,12 @@ public sealed record ChannelRules
         MinimumRepeatMinutes = MinimumRepeatMinutes ?? defaults.MinimumRepeatMinutes,
         Repeat = Repeat ?? defaults.Repeat,
         PadToMinutes = PadToMinutes ?? defaults.PadToMinutes,
+        GenreWeight = GenreWeight ?? defaults.GenreWeight,
         Fillers = Fillers ?? defaults.Fillers
     };
 }
+
+public sealed record GenreWeight(string Keyword, int Multiplier = 1);
 
 public enum Holiday
 {

@@ -11,15 +11,28 @@ internal sealed class PlaybackPool
     private long _shuffledCycle = -1;
     private MediaItem[]? _shuffled;
 
-    public PlaybackPool(Guid channelId, Guid scopeId, IEnumerable<MediaItem> items, ChannelRules rules)
+    public PlaybackPool(Guid channelId, Guid scopeId, MediaItem[] orderedItems, ChannelRules rules)
     {
         _channelId = channelId;
         _scopeId = scopeId;
         _order = rules.Order ?? PlaybackOrder.Shuffle;
         _repeat = rules.Repeat ?? true;
         _minimumRepeat = TimeSpan.FromMinutes(rules.MinimumRepeatMinutes ?? 0);
+        _items = orderedItems;
+
+        if (_repeat && rules.GenreWeight is { Multiplier: > 1 } weight)
+        {
+            // Rule 705 appends extra positions for matching genres. Air history still uses real item IDs.
+            var extras = _items.Where(item => item.Genres.Any(genre => genre.Contains(weight.Keyword, StringComparison.OrdinalIgnoreCase)))
+                .SelectMany(item => Enumerable.Repeat(item, weight.Multiplier - 1));
+            _items = [.. _items, .. extras];
+        }
+    }
+
+    internal static MediaItem[] OrderItems(IEnumerable<MediaItem> items, PlaybackOrder order)
+    {
         var ranked = items.DistinctBy(item => item.Id);
-        _items = _order switch
+        return order switch
         {
             PlaybackOrder.EpisodeOrder => Episodes(ranked).ToArray(),
             PlaybackOrder.InterleavedSeries => Interleave(ranked),

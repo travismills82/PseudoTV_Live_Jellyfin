@@ -50,6 +50,32 @@ Both runs generated 151,785 entries and exactly 31,572,411 XMLTV bytes.
 Single runs on a shared host give observed timings. They do not establish
 a controlled percentage speedup.
 
+## Shared candidate ordering
+
+The qualification worktree ran all 20 scenarios before and after sharing the
+validated, canonically ordered candidates for simple single-library sources.
+The sharing is confined to one schedule generation with a 64-source and
+250,000-item-reference limit. Shuffle and repeat history remain per channel.
+
+| Items | Channels | Measurement | Before | After |
+|---:|---:|---|---:|---:|
+| 100,000 | 500 | Initial schedule | 2,068.1 ms | 485.8 ms |
+| 100,000 | 500 | Two-hour extension | 2,919.4 ms | 197.0 ms |
+| 100,000 | 500 | XMLTV | 808.0 ms | 527.9 ms |
+| 250,000 | 1,000 | Initial schedule | 23,909.8 ms | 2,742.6 ms |
+| 250,000 | 1,000 | Two-hour extension | 43,348.9 ms | 2,432.1 ms |
+| 250,000 | 1,000 | XMLTV | 1,727.8 ms | 4,329.3 ms |
+
+The emitted guide at 100,000 items had 151,785 entries and 31,572,411
+bytes in both runs. The 250,000-item stress fixture produced 303,201 entries
+and 63,270,252 bytes in both runs. Managed retained memory changed from
+40,731,280 to 40,723,056 bytes at 500 channels, and from 81,617,832 to
+83,448,024 bytes at 1,000. Guide serialization does not use the ordering
+cache. Other isolated tests were active on the host, and the slower stress
+serialization needs a controlled repeat before attributing it to the change.
+The 1,000-channel measurement uses the core harness with `scripts/benchmark.sh
+--stress`. The server still validates a maximum of 500 configured channels.
+
 ## Native playback
 
 The isolated server had zero PseudoTV FFmpeg workers before tuning and

@@ -112,6 +112,12 @@ public static partial class KodiMigration
                     }
 
                     break;
+                case 705 when KnownOptions(values, "0", "1") &&
+                    ReadNumber(Property(values, "1"), 1, 1, 3, out var boost) &&
+                    (StringValue(first, 100) is not null || !HasValue(first)):
+                    var genre = StringValue(first, 100);
+                    rules = rules with { GenreWeight = new GenreWeight(genre ?? string.Empty, genre is null ? 1 : boost) };
+                    break;
                 case 706 when ReadFlag(first, true, out var repeat) && KnownOptions(values, "0"):
                     rules = rules with { Repeat = repeat };
                     break;

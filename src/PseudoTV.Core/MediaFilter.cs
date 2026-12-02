@@ -29,6 +29,14 @@ public sealed record MediaFilter
         ItemIds?.Length > 0 || LibraryIds?.Length > 0 || FolderIds?.Length > 0 || CollectionIds?.Length > 0 ||
         PlaylistIds?.Length > 0 || SeriesIds?.Length > 0 || SeasonIds?.Length > 0;
 
+    internal bool IsPlainLibrarySource =>
+        LibraryIds.Length == 1 && ItemIds.Length == 0 && RequiredLibraryIds.Length == 0 &&
+        ExcludeLibraryIds.Length == 0 && FolderIds.Length == 0 && CollectionIds.Length == 0 &&
+        PlaylistIds.Length == 0 && SeriesIds.Length == 0 && SeasonIds.Length == 0 &&
+        Kinds.Length == 0 && IncludeGenres.Length == 0 && ExcludeGenres.Length == 0 &&
+        Tags.Length == 0 && Studios.Length == 0 && Networks.Length == 0 && Languages.Length == 0 && Ratings.Length == 0 &&
+        MinimumYear is null && MaximumYear is null && MinimumSeconds is null && MaximumSeconds is null && AddedWithinDays is null;
+
     public IEnumerable<MediaItem> Select(IEnumerable<MediaItem> library, DateTimeOffset now) =>
         library.Where(Compile(now));
 

@@ -149,6 +149,12 @@ public static class ConfigurationValidation
             Filter(errors, rules.Filter, scope + " media filter");
         }
 
+        if (rules.GenreWeight is { } weight)
+        {
+            Label(errors, weight.Keyword, scope + " genre weight keyword", required: weight.Multiplier > 1, maximumLength: 100);
+            Range(errors, weight.Multiplier, 1, 3, scope + " genre weight multiplier");
+        }
+
         if (rules.Fillers is null)
         {
             return;

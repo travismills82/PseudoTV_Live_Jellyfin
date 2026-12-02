@@ -130,12 +130,7 @@ public static class Scheduler
                 .DistinctBy(item => item.Id).OrderBy(item => item.Id).ToArray()))
             .ToArray();
         var reserved = fillers.SelectMany(filler => filler.Items).Select(item => item.Id).ToHashSet();
-        var items = library.Select(sources, now).Where(item => !reserved.Contains(item.Id));
-        if (rules.Filter is not null)
-        {
-            items = rules.Filter.Select(items, now);
-        }
-
+        var items = library.Order(sources, rules, reserved, now);
         return new Scope(new PlaybackPool(channelId, block?.Id ?? Guid.Empty, items, rules), rules, fillers,
             block?.CommercialBlock == true);
     }

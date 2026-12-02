@@ -3,6 +3,10 @@ namespace PseudoTV.Core;
 /// <summary>Shares source-library lookups across all scopes in one schedule update.</summary>
 internal sealed class SchedulingLibrary(IReadOnlyList<MediaItem> items)
 {
+    private const int MaximumSharedSourceItems = 250_000;
+    private const int MaximumSharedSources = 64;
+    private readonly Dictionary<(Guid Library, PlaybackOrder Order), MediaItem[]> _orderedSources = [];
+    private int _sharedSourceItems;
     private readonly Lazy<ILookup<Guid, MediaItem>> _byLibrary = new(() => items.ToLookup(item => item.LibraryId));
 
     public IEnumerable<MediaItem> Select(MediaFilter filter, DateTimeOffset now)
@@ -22,6 +26,32 @@ internal sealed class SchedulingLibrary(IReadOnlyList<MediaItem> items)
         }
 
         return filter.Select(items, now);
+    }
+
+    public MediaItem[] Order(MediaFilter sources, ChannelRules rules, HashSet<Guid> reserved, DateTimeOffset now)
+    {
+        var order = rules.Order ?? PlaybackOrder.Shuffle;
+        if (rules.Filter is null && reserved.Count == 0 && sources.IsPlainLibrarySource)
+        {
+            // Random and shuffle begin with the same canonical ID order. Their per-channel state is separate.
+            var key = (sources.LibraryIds[0], order == PlaybackOrder.Random ? PlaybackOrder.Shuffle : order);
+            if (_orderedSources.TryGetValue(key, out var ordered))
+            {
+                return ordered;
+            }
+
+            ordered = PlaybackPool.OrderItems(Select(sources, now), order);
+            if (_orderedSources.Count < MaximumSharedSources && ordered.Length <= MaximumSharedSourceItems - _sharedSourceItems)
+            {
+                _orderedSources.Add(key, ordered);
+                _sharedSourceItems += ordered.Length;
+            }
+
+            return ordered;
+        }
+
+        var items = Select(sources, now).Where(item => !reserved.Contains(item.Id));
+        return PlaybackPool.OrderItems(rules.Filter?.Select(items, now) ?? items, order);
     }
 
     private IEnumerable<MediaItem> Libraries(Guid[] ids)
