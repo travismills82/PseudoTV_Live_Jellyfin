@@ -89,23 +89,32 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
 
     public static LineupConfiguration GenerateAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot, DateTimeOffset now)
     {
+        var options = GetAutomaticOptions(configuration, snapshot);
+        return options.MaximumChannels < 1 ? configuration :
+            configuration with { Channels = AutoTune.Generate(snapshot.Items, options, configuration.Channels, now) };
+    }
+
+    public static AutoTuneProposal PreviewAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot, DateTimeOffset now)
+    {
+        var options = GetAutomaticOptions(configuration, snapshot);
+        return options.MaximumChannels < 1
+            ? new AutoTuneProposal(configuration.Channels, [new("Lineup", "Skip", Reason: "The channel limit has been reached.")], false)
+            : AutoTune.Preview(snapshot.Items, options, configuration.Channels, now);
+    }
+
+    private static AutoTuneOptions GetAutomaticOptions(LineupConfiguration configuration, LibrarySnapshot snapshot)
+    {
         if (snapshot.Truncated)
         {
-            throw new ArgumentException("The library index reached its item limit. Narrow the source libraries before autotuning.");
+            throw new ArgumentException("The media index reached its item limit. Narrow the source libraries before autotuning.");
         }
 
-        var options = configuration.AutoTune with
+        return configuration.AutoTune with
         {
             SourceNames = snapshot.Sources.ToDictionary(source => source.Id, source => source.Name),
             MaximumChannels = Math.Min(configuration.AutoTune.MaximumChannels,
-                500 - configuration.Channels.Count(channel => channel.AutoKey is null))
+                ConfigurationValidation.MaximumChannels - configuration.Channels.Count(channel => channel.AutoKey is null))
         };
-        if (options.MaximumChannels < 1)
-        {
-            return configuration;
-        }
-
-        return configuration with { Channels = AutoTune.Generate(snapshot.Items, options, configuration.Channels, now) };
     }
 
     public void Dispose() => _gate.Dispose();

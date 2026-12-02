@@ -24,6 +24,28 @@ internal sealed class FfmpegChannelStream(
     private bool _hasReader;
     private MediaSourceInfo _source = source;
 
+    internal Guid ChannelId => channelId;
+    internal NativeTvOptions Profile => profile;
+    internal bool AllowNativeEncoder => viewerId == Guid.Empty;
+    internal string? LiveStreamId => _source.LiveStreamId;
+    internal bool CanUseCurrentRequest => viewerId != Guid.Empty
+        && access.TryAuthorizeRequest(out var requester) && requester == viewerId;
+
+    internal Stream? OpenHlsTransport(Action<Guid, double> sourceTime, out CancellationToken lifetime)
+    {
+        lock (_gate)
+        {
+            lifetime = default;
+            if (_disposed || !CanUseCurrentRequest)
+            {
+                return null;
+            }
+
+            lifetime = _close.Token;
+            return OpenTransport(sourceTime);
+        }
+    }
+
     public int ConsumerCount { get; set; } = 1;
     public string OriginalStreamId { get; set; } = string.Empty;
     public string UniqueId => _source.Id;
@@ -67,7 +89,7 @@ internal sealed class FfmpegChannelStream(
         return OpenTransport() ?? Stream.Null;
     }
 
-    internal Stream? OpenTransport()
+    internal Stream? OpenTransport(Action<Guid, double>? sourceTime = null)
     {
         lock (_gate)
         {
@@ -79,18 +101,18 @@ internal sealed class FfmpegChannelStream(
             _hasReader = true;
             owner.OnReaderAttached();
             var pipe = new Pipe(new PipeOptions(pauseWriterThreshold: 256 * 1024, resumeWriterThreshold: 128 * 1024));
-            _ = Produce(pipe.Writer, _close.Token);
+            _ = Produce(pipe.Writer, sourceTime, _close.Token);
             return pipe.Reader.AsStream();
         }
     }
 
-    private async Task Produce(PipeWriter writer, CancellationToken cancellationToken)
+    private async Task Produce(PipeWriter writer, Action<Guid, double>? sourceTime, CancellationToken cancellationToken)
     {
         // The reader attaches while holding the session gate. The writer completes independently.
         await Task.Yield();
         try
         {
-            await owner.WriteChannel(channelId, viewerId, profile, writer, cancellationToken).ConfigureAwait(false);
+            await owner.WriteChannel(channelId, viewerId, profile, writer, sourceTime, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

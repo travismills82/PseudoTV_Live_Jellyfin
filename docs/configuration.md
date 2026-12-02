@@ -19,7 +19,14 @@ application needs to supply administrator authentication to follow the
 exported URLs. Playlist URLs contain no credentials. Tune playback requires
 Live TV and media playback rights.
 
-Background native recording requires the AllowNativeRecordings option. It
-initially stays off while recorded-media authorization is being qualified.
+Enable background native recording only after provisioning an
+administrator-only recording library using the dedicated
+`pseudotv-recordings` folder inside Jellyfin's application data path.
+Set Jellyfin's DVR recording path to that directory and keep any
+movie and series overrides empty or identical. Only an administrator
+can schedule an individual timer for a PseudoTV programme. The
+plugin verifies that nonadministrators cannot browse any virtual
+library overlapping that directory before starting a capture.
+See [security](security.md) for the native DVR policy.
 
 Player and encoding settings are described under [streaming](streaming.md).

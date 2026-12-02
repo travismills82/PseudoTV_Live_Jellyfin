@@ -12,12 +12,16 @@ jellyfin_web="${PSEUDOTV_JELLYFIN_WEB:-/usr/share/jellyfin/web}"
 test_root="$project_root/.test-server"
 test_port="${PSEUDOTV_TEST_PORT:-18096}"
 test_url="http://127.0.0.1:$test_port"
-plugin_dir="$test_root/data/plugins/PseudoTV Live for Jellyfin_0.1.0.0"
+default_plugin_version="$(sed -n 's/^[[:space:]]*<Version>\([0-9.]*\)<\/Version>[[:space:]]*$/\1/p' \
+    "$project_root/src/Jellyfin.Plugin.PseudoTV/Jellyfin.Plugin.PseudoTV.csproj")"
+plugin_version="${PSEUDOTV_PACKAGE_VERSION:-$default_plugin_version}"
+plugin_dir="$test_root/data/plugins/PseudoTV Live for Jellyfin_$plugin_version"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 require() { command -v "$1" >/dev/null || fail "Required executable: $1"; }
 need_sdk() { [[ -n "$dotnet_bin" && -x "$dotnet_bin" ]] || fail 'Run scripts/setup-dev.sh or set PSEUDOTV_DOTNET.'; }
 validate_test_root() {
+    [[ "$plugin_version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || fail 'Test plugin version must have four numeric components.'
     [[ "$test_port" =~ ^[1-9][0-9]{4}$ && "$test_port" -ge 10240 && "$test_port" -le 65535 ]] || fail 'Test port must be between 10240 and 65535.'
     [[ "$(realpath -m -- "$test_root")" == "$test_root" ]] || fail 'Refusing redirected test root.'
     local child

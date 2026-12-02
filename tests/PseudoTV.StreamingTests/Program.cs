@@ -93,6 +93,41 @@ try
     Check(average is > 71 and < 100, $"mid-programme seek fixture luma ({average:F1})");
     await Run(ffmpeg, "-v", "error", "-xerror", "-i", transport, "-f", "null", "-");
     Console.WriteLine($"PASS {mode}: H.264→HEVC→H.264→slate, 6 s transport decoded in {stopwatch.Elapsed.TotalSeconds:F2} s elapsed.");
+
+    var fragmented = await Execute(FfmpegArguments.FragmentedMp4(ffmpeg), transport);
+    using var input = new MemoryStream(fragmented);
+    var reader = new FragmentedMp4(input);
+    var reconstructed = Path.Combine(fixture.FullName, "hls-window.mp4");
+    double measuredDuration = 0;
+    double previousStart = -1;
+    var fragments = 0;
+    await using (var hls = File.Create(reconstructed))
+    {
+        var initialization = await reader.ReadInitializationAsync(timeout.Token);
+        await hls.WriteAsync(initialization, timeout.Token);
+        var initFile = Path.Combine(fixture.FullName, "hls-init.mp4");
+        await File.WriteAllBytesAsync(initFile, initialization, timeout.Token);
+        using var initProbe = JsonDocument.Parse(await Run(ffprobe, "-v", "error", "-select_streams", "a:0",
+            "-show_entries", "stream=profile,extradata_size", "-of", "json", initFile));
+        var aac = initProbe.RootElement.GetProperty("streams")[0];
+        Check(aac.TryGetProperty("extradata_size", out var decoderConfiguration) && decoderConfiguration.GetInt32() >= 2,
+            $"HLS initialization contains the AAC decoder configuration ({aac})");
+        Check(reader.VideoCodec.StartsWith("avc3.", StringComparison.Ordinal) && reader.VideoCodec.Length == 11,
+            "HLS advertises the AVC codec parameters from the initialization data");
+        while (input.Position < input.Length)
+        {
+            var next = await reader.ReadFragmentAsync(timeout.Token);
+            Check(next.Start > previousStart, "HLS fragment decode start moves forward");
+            previousStart = next.Start;
+            measuredDuration += next.Duration;
+            fragments++;
+            await hls.WriteAsync(next.Bytes, timeout.Token);
+        }
+    }
+
+    Check(fragments >= 5 && measuredDuration is > 5.8 and < 6.2, "HLS fragment timing matches the normalized programme timeline");
+    await Run(ffmpeg, "-v", "error", "-xerror", "-i", reconstructed, "-f", "null", "-");
+    Console.WriteLine($"PASS {mode}: {fragments} HLS fragments stream-copied and decoded across transitions ({measuredDuration:F2}s).");
 }
 finally
 {
@@ -110,7 +145,7 @@ Task<byte[]> Run(string executable, params string[] args)
     return Execute(startInfo);
 }
 
-async Task<byte[]> Execute(ProcessStartInfo startInfo)
+async Task<byte[]> Execute(ProcessStartInfo startInfo, string? inputPath = null)
 {
     using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start a fixture command.");
     using var cancel = timeout.Token.Register(() =>
@@ -125,10 +160,25 @@ async Task<byte[]> Execute(ProcessStartInfo startInfo)
     await Task.WhenAll(
         process.StandardOutput.BaseStream.CopyToAsync(output, timeout.Token),
         process.WaitForExitAsync(timeout.Token),
-        readError);
+        readError,
+        inputPath is null ? Task.CompletedTask : FeedInput(process, inputPath));
     var error = await readError;
     Check(process.ExitCode == 0, $"{Path.GetFileName(startInfo.FileName)} exited {process.ExitCode}: {error}");
     return output.ToArray();
+}
+
+async Task FeedInput(Process process, string path)
+{
+    await using var source = File.OpenRead(path);
+    await using var destination = process.StandardInput.BaseStream;
+    try
+    {
+        await source.CopyToAsync(destination, timeout.Token);
+    }
+    catch (IOException)
+    {
+        // The main runner reports FFmpeg's stderr and exit code if the input closes early.
+    }
 }
 
 static void Check(bool condition, string evidence)

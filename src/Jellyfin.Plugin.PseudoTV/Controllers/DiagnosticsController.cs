@@ -19,7 +19,8 @@ public sealed class DiagnosticsController(
     LibraryIndex library,
     LineupStore store,
     ITaskManager tasks,
-    FfmpegChannelStreamFactory streams) : ControllerBase
+    FfmpegChannelStreamFactory streams,
+    PseudoTvHlsManager hls) : ControllerBase
 {
     [HttpGet]
     public ActionResult Get()
@@ -41,6 +42,7 @@ public sealed class DiagnosticsController(
             state.LastScheduleRefresh,
             StorageBytes = store.StorageBytes,
             Streaming = streams.GetDiagnostics(),
+            Hls = hls.GetDiagnostics(),
             Tasks = tasks.ScheduledTasks.Where(worker => worker.ScheduledTask.Key is "RefreshGuide" or "PseudoTV.RefreshLineup")
                 .Select(worker => new { worker.Name, worker.State, LastStatus = worker.LastExecutionResult?.Status })
         });

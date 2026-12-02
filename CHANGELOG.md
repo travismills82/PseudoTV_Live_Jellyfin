@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0.0 development
+
+- Added authenticated native channel and programme artwork, including generated fallback logos.
+- Added bounded, per-viewer HLS with rolling media playlists, segment leases and storage limits.
+- Tightened native resource and recording authorization with a dedicated DVR storage policy.
+- Added mixed Autotune categories, previews, channel pagination and genre-weighting migration.
+- Reused bounded candidate ordering across schedule scopes and expanded the isolated test suite.
+
 ## 0.1.0.0 development
 
 - Added a native Jellyfin tuner and listings provider for scheduled virtual TV.

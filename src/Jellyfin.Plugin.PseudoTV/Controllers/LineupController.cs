@@ -73,6 +73,61 @@ public sealed class LineupController(
             LineupCoordinator.GenerateAutomatic(configuration, snapshot, clock.GetUtcNow()),
             false, false, cancellationToken);
 
+    [HttpGet("Autotune/Preview")]
+    public async Task<ActionResult> PreviewAutotune(long revision, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var snapshot = await lineup.GetLibrary(cancellationToken).ConfigureAwait(false);
+            var configuration = lineup.State.Configuration;
+            if (configuration.Revision != revision)
+            {
+                return Conflict("The lineup changed. Reload it before previewing.");
+            }
+
+            var proposal = LineupCoordinator.PreviewAutomatic(configuration, snapshot, clock.GetUtcNow());
+            return Ok(new { Revision = revision, proposal.Decisions, proposal.HasMoreDecisions });
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(exception.Message);
+        }
+    }
+
+    [HttpPost("Preview")]
+    [RequestSizeLimit(256 * 1024)]
+    public async Task<ActionResult> PreviewChanges(PreviewChannelRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var snapshot = await lineup.GetLibrary(cancellationToken).ConfigureAwait(false);
+            var state = lineup.State;
+            if (state.Configuration.Revision != request.Revision)
+            {
+                return Conflict("The lineup changed. Reload it before previewing.");
+            }
+
+            var channel = request.Channel;
+            var configuration = state.Configuration with
+            {
+                Channels = [.. state.Configuration.Channels.Where(candidate => candidate.Id != channel.Id), channel]
+            };
+            configuration.Validate();
+            var now = clock.GetUtcNow();
+            var schedule = Scheduler.Extend(channel, configuration.Defaults, snapshot.Items,
+                state.Schedules.GetValueOrDefault(channel.Id), configuration.Schedule with
+                {
+                    GuideDays = 1,
+                    MaximumEntriesPerChannel = Math.Min(8192, configuration.Schedule.MaximumEntriesPerChannel)
+                }, now, true, cancellationToken);
+            return Ok(schedule.Between(now, now.AddHours(6)).Take(500).ToArray());
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(exception.Message);
+        }
+    }
+
     [HttpPost("Refresh")]
     public Task<ActionResult<LineupConfiguration>> Refresh(bool scanLibrary, bool regenerate, CancellationToken cancellationToken) =>
         Apply(null, null, scanLibrary, regenerate, cancellationToken);
@@ -158,3 +213,5 @@ public sealed class LineupController(
         }
     }
 }
+
+public sealed record PreviewChannelRequest(long Revision, ChannelDefinition Channel);

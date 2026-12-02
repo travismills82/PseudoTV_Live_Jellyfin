@@ -56,12 +56,24 @@ internal static class FfmpegArguments
             "-vf", string.Join(',', filters), "-af", "aresample=48000:async=1:first_pts=0,asetpts=PTS-STARTPTS+1024/SR/TB,apad",
             "-t", Seconds(duration), "-shortest");
         AddVideoEncoder(info, acceleration, profile);
-        Add(info, "-c:a", "aac", "-ar", "48000", "-ac", "2",
+        Add(info, "-c:a", "aac", "-profile:a", "aac_low", "-ar", "48000", "-ac", "2",
             "-b:a", Kbps(profile.AudioBitrateKbps), "-output_ts_offset", Seconds(transportOffset),
             "-mpegts_copyts", "1", "-muxdelay", "0", "-muxpreload", "0",
             "-mpegts_flags", "initial_discontinuity+resend_headers",
             "-mpegts_start_pid", "256", "-mpegts_pmt_start_pid", "4096",
             "-flush_packets", "1", "-f", "mpegts", "pipe:1");
+        return info;
+    }
+
+    internal static ProcessStartInfo FragmentedMp4(string ffmpeg)
+    {
+        var info = Common(ffmpeg);
+        info.RedirectStandardInput = true;
+        // Delay writing moov until the ADTS filter supplies AAC decoder configuration.
+        Add(info, "-probesize", "524288", "-analyzeduration", "1000000", "-f", "mpegts", "-i", "pipe:0",
+            "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", "-tag:v", "avc3", "-bsf:a", "aac_adtstoasc",
+            "-movflags", "+empty_moov+delay_moov+default_base_moof+frag_keyframe+skip_trailer+negative_cts_offsets",
+            "-f", "mp4", "pipe:1");
         return info;
     }
 

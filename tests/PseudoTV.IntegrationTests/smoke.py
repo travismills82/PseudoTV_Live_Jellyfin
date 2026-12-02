@@ -1,6 +1,7 @@
 """Drive stock Jellyfin APIs against the isolated synthetic-media instance."""
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -107,6 +108,8 @@ def configure():
         "Sources": {"LibraryIds": [library["Id"]]}, "Rules": {"Order": "Sequential"},
     }]
     config["Schedule"].update({"GuideDays": 1, "ProtectedMinutes": 0, "HistoryHours": 0})
+    if "PSEUDOTV_FIXTURE_MAX_ENTRIES" in os.environ:
+        config["Schedule"]["MaximumEntriesPerChannel"] = int(os.environ["PSEUDOTV_FIXTURE_MAX_ENTRIES"])
     config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 3,
                                "IncludedLibraries": [library["Id"]]})
     config["Broadcast"].update({

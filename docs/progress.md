@@ -59,3 +59,22 @@ completion and republishes the neutral lineup after restoring viewer policy.
 The isolated instance is serving the endurance client. Use a separate
 instance for tests requiring restarts, configuration changes or user policy
 changes until this run finishes.
+
+## Qualification branch
+
+Work for the next development checkpoint is on
+`feature/release-qualification` in a separate worktree. The isolated
+Jellyfin service used port 18196. Dedicated artwork, catalogue and
+security fixtures used independent localhost listeners and state.
+The original 18096 endurance instance retains its exact 0.1.0.0
+plugin and configuration. See [endurance qualification](endurance.md).
+
+| Work area | Status and evidence |
+|---|---|
+| Rollback checkpoint | PASS. Recomputed the historical ZIP SHA-256 and verified that later development commits through `fd04c5a` contain no packaged source changes. |
+| Native artwork | PASS for Web Channels, Guide and upcoming programme Details and native API authorization. Changed, corrupt and deleted source images were exercised. See [artwork](artwork.md). |
+| Bounded HLS | PASS for rolling-cache API and ownership test. The 38-second trace peaked at 3,311,815 bytes and 19 segments, then returned to zero after revocation or idle expiry. Recheck the exact package and longer playback. |
+| Scheduling and Autotune | PASS for focused deterministic core regressions. Mixed channel sources and genre weighting are tracked in [feature parity](feature-parity.md). |
+| Performance | PASS for the 20-scenario scheduler matrix and 250,000-item core stress fixture, with the server's 500-channel validation limit kept in place. See [measurements](performance-report.md). |
+| Hosted Actions | PASS for hosted CI, development package, manual build, dependency audit and package-only release validation of the named tooling commits. Refer to [automation](automation.md) for exact builds and reproducibility. |
+| Full release qualification | BLOCKED pending exhaustive security and DVR verification, current package client and catalogue tests, remaining parity work and a completed exact-build endurance run. |

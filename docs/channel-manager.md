@@ -2,14 +2,22 @@
 
 Open PseudoTV Live for Jellyfin under Dashboard and Plugins. Use Create
 channel to assign a number, name, optional group, sources and ordering.
+Search by channel number, name or group. Use the enabled-state filter and
+sort control to refine the results. The list shows up to 25 rows per page.
 Choose libraries, collections or playlists from the source selector, or use
 Search playable items to add individual media. Logo item ID references a
-Jellyfin artwork item. The native guide applies its separate sharing policy.
+Jellyfin artwork item. Use the artwork section to choose a permitted item
+or leave it unset for a generated station logo. The native guide applies its
+sharing policy.
 
 Each row has Edit, Duplicate, Preview and Delete actions. The channel number
 sets display order. Use the channel search and row checkboxes to enable or
 disable the selected channels. Save uses a revision check so a second
 administrator's edits can be reloaded before retrying.
+
+Before saving, use Preview unsaved schedule to see upcoming entries for the
+draft. The preview uses the current revision and preserves published entries
+guarded by the scheduling window.
 
 Open Advanced sources and rules for typed JSON source filters, channel
 rules, filler pools and calendar blocks. See [channel rules](channel-rules.md).

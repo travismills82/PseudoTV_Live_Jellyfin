@@ -1,6 +1,9 @@
 const orders = ['Sequential', 'Shuffle', 'Random', 'EpisodeOrder', 'InterleavedSeries', 'PremiereDate', 'RecentlyAdded'];
 const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
+const channelPageSize = 25;
+const hlsFields = ['PlaylistSegments', 'RetentionSeconds', 'IdleTimeoutSeconds', 'CleanupIntervalSeconds',
+    'MaximumChannelMiB', 'MaximumTotalMiB', 'MinimumFreeMiB'];
 const profileFields = ['Width', 'Height', 'FramesPerSecond', 'MaximumStreams'];
 const scopeFields = { Library: 'LibraryIds', Collection: 'CollectionIds', Playlist: 'PlaylistIds' };
 const textFilters = ['IncludeGenres', 'ExcludeGenres', 'Languages', 'Ratings'];
@@ -70,6 +73,8 @@ export default function (view) {
     let editing;
     let pickedItems = new Set();
     let migration;
+    let tunePreview;
+    let channelPage = 0;
     let busy = false;
 
     function api(path, method = 'GET', input, text = false) {
@@ -114,12 +119,25 @@ export default function (view) {
 
     function renderChannels() {
         const nameFilter = query('[data-channel-search]').value.trim().toLocaleLowerCase();
+        const enabled = query('[data-channel-state]').value;
+        const sort = query('[data-channel-sort]').value;
         const channels = config.Channels.filter(channel =>
+            (enabled === 'all' || channel.Enabled === (enabled === 'enabled')) &&
             (channel.Number + ' ' + channel.Name + ' ' + (channel.Group ?? '')).toLocaleLowerCase().includes(nameFilter));
+        channels.sort((left, right) =>
+            (sort === 'name' ? left.Name.localeCompare(right.Name) :
+                sort === 'group' ? (left.Group ?? '').localeCompare(right.Group ?? '') : 0) || left.Number - right.Number);
+        const pageCount = Math.max(1, Math.ceil(channels.length / channelPageSize));
+        channelPage = Math.min(channelPage, pageCount - 1);
+        query('[data-overview]').textContent =
+            config.Channels.filter(channel => channel.Enabled).length + ' enabled of ' + config.Channels.length + ' channels';
+        query('[data-channel-prev]').disabled = channelPage === 0;
+        query('[data-channel-next]').disabled = channelPage >= pageCount - 1;
+        query('[data-channel-page]').textContent = 'Page ' + (channelPage + 1) + ' of ' + pageCount;
         const list = query('[data-channels]');
         list.replaceChildren();
         if (channels.length === 0) list.append(element('p', 'No channels found.'));
-        for (const channel of [...channels].sort((left, right) => left.Number - right.Number)) {
+        for (const channel of channels.slice(channelPage * channelPageSize, (channelPage + 1) * channelPageSize)) {
             const row = element('div');
             row.className = 'listItem';
             const select = element('input');
@@ -131,6 +149,7 @@ export default function (view) {
             row.append(select, name, button('Edit', () => edit(channel)), button('Duplicate', () => edit({
                 ...channel, Id: channelId(), Number: nextNumber(), Name: (channel.Name + ' copy').slice(0, 128), AutoKey: undefined
             })), button('Preview', () => run(() => preview(channel.Id))), button('Delete', () => {
+                if (busy) return;
                 if (window.confirm('Delete ' + channel.Name + '?')) {
                     run(() => save({ ...config, Channels: config.Channels.filter(item => item.Id !== channel.Id) }), 'Channel deleted.');
                 }
@@ -159,13 +178,15 @@ export default function (view) {
         const selectedScopes = Object.values(scopeFields).flatMap(name => sources[name] ?? []);
         options(fields.Sources, sourceChoices.map(source => [source.Id, source.Name + ' (' + source.Kind + ')']), selectedScopes);
         options(fields.Order, [['', 'Use default'], ...orders.map(order => [order, order])], [enumValue(channel.Rules?.Order, orders)]);
-        fields.Repeat.value = channel.Rules?.Repeat === undefined ? '' : String(channel.Rules.Repeat);
+        fields.Repeat.value = channel.Rules?.Repeat == null ? '' : String(channel.Rules.Repeat);
         for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) fields[name].value = channel.Rules?.[name] ?? '';
         for (const name of textFilters) fields[name].value = (sources[name] ?? []).join(', ');
         for (const name of numericFilters) fields[name].value = sources[name] ?? '';
         fields.SourceFilters.value = json(sources);
         fields.Rules.value = json(channel.Rules ?? {});
         fields.Blocks.value = json(channel.Blocks ?? []);
+        fields.GenreWeightKeyword.value = channel.Rules?.GenreWeight?.Keyword ?? '';
+        fields.GenreWeightMultiplier.value = channel.Rules?.GenreWeight?.Multiplier ?? '';
         query('[data-items]').replaceChildren();
         renderPicked();
         fields.Name.focus();
@@ -183,10 +204,17 @@ export default function (view) {
         fields.BroadcastEnabled.checked = config.Broadcast.Enabled;
         fields.PublishProgrammeMetadata.checked = config.Broadcast.PublishProgrammeMetadata;
         fields.EnableAuthenticatedExports.checked = config.Broadcast.EnableAuthenticatedExports;
+        fields.AllowNativeRecordings.checked = config.Broadcast.AllowNativeRecordings;
         options(fields.SharedLibraryIds, sourceChoices
             .filter(source => source.Kind === 'Library').map(source => [source.Id, source.Name]), config.Broadcast.SharedLibraryIds);
         options(fields.HardwareAcceleration, accelerators.map(mode => [mode, mode]), [enumValue(config.Broadcast.HardwareAcceleration, accelerators)]);
         for (const name of profileFields) fields[name].value = config.Broadcast[name];
+        const hls = config.Broadcast.Hls;
+        query('[data-hls-settings]').hidden = !hls;
+        if (hls) {
+            fields.HlsEnabled.checked = hls.Enabled;
+            for (const name of hlsFields) fields[name].value = hls[name];
+        }
         for (const name of ['AutoTune', 'Defaults', 'Broadcast']) fields[name].value = json(config[name]);
     }
 
@@ -206,21 +234,47 @@ export default function (view) {
     }
 
     async function preview(id) {
-        const entries = await api('Preview/' + encodeURIComponent(id));
+        renderPreview(await api('Preview/' + encodeURIComponent(id)));
+    }
+
+    function renderPreview(entries) {
         const display = query('[data-programmes]');
-        display.replaceChildren(...entries.map(entry => element('li',
+        display.replaceChildren(...entries.slice(0, 100).map(entry => element('li',
             new Date(entry.Start).toLocaleString() + ' · ' + entry.Title)));
+        if (entries.length === 0) display.append(element('li', 'No upcoming programmes.'));
         query('[data-preview]').hidden = false;
     }
 
     view.addEventListener('viewshow', () => run(load));
-    query('[data-channel-search]').addEventListener('input', renderChannels);
+    function resetChannelPage() {
+        channelPage = 0;
+        renderChannels();
+    }
+    query('[data-channel-search]').addEventListener('input', resetChannelPage);
+    query('[data-channel-sort]').addEventListener('change', resetChannelPage);
+    query('[data-channel-state]').addEventListener('change', resetChannelPage);
+    bind('[data-channel-prev]', () => { channelPage = Math.max(0, channelPage - 1); renderChannels(); });
+    bind('[data-channel-next]', () => { channelPage++; renderChannels(); });
     bind('[data-create]', () => edit({ Id: channelId(), Number: nextNumber(), Name: '', Enabled: true, ShowInGuide: true }));
     bind('[data-cancel]', () => { query('[data-editor]').hidden = true; });
     bind('[data-autotune]', () => run(async () => {
-        config = await api('Autotune?revision=' + config.Revision, 'POST');
+        tunePreview = await api('Autotune/Preview?revision=' + config.Revision);
+        const decisions = tunePreview.Decisions;
+        const created = decisions.filter(decision => decision.Disposition === 'Create').length;
+        const kept = decisions.filter(decision => decision.Disposition === 'Keep').length;
+        query('[data-autotune-summary]').textContent = created + ' to create, ' + kept + ' preserved, ' +
+            (decisions.length - created - kept) + ' skipped' + (tunePreview.HasMoreDecisions ? ' in this preview.' : '.');
+        query('[data-autotune-decisions]').replaceChildren(...decisions.map(decision => element('li',
+            decision.Disposition + ' · ' + (decision.Number ? decision.Number + ' · ' : '') + decision.Name +
+            (decision.Reason ? ' · ' + decision.Reason : ''))));
+        query('[data-autotune-apply]').disabled = created === 0;
+        query('[data-autotune-plan]').hidden = false;
+    }));
+    bind('[data-autotune-apply]', () => run(async () => {
+        config = await api('Autotune?revision=' + tunePreview.Revision, 'POST');
         renderChannels();
-    }, 'Autotune complete.'));
+        query('[data-autotune-plan]').hidden = true;
+    }, 'Automatic channels added.'));
     for (const [selector, enabled] of [['[data-bulk-enable]', true], ['[data-bulk-disable]', false]]) {
         bind(selector, () => run(() => save({
             ...config, Channels: config.Channels.map(channel => chosen.has(channel.Id) ? { ...channel, Enabled: enabled } : channel)
@@ -250,46 +304,62 @@ export default function (view) {
         if (result.HasMore) list.append(element('p', 'Use a more specific search to see other matches.'));
     }));
 
+    function readEditor() {
+        const fields = form.elements;
+        const sources = JSON.parse(fields.SourceFilters.value);
+        const rules = JSON.parse(fields.Rules.value);
+        const blocks = JSON.parse(fields.Blocks.value);
+        const selected = new Set(selection(fields.Sources));
+        for (const [kind, key] of Object.entries(scopeFields)) {
+            const visible = new Set(sourceChoices.filter(source => source.Kind === kind).map(source => source.Id));
+            const existing = editing.Sources?.[key] ?? [];
+            const edited = sourceChoices.filter(source => source.Kind === kind && selected.has(source.Id)).map(source => source.Id);
+            if (existing.filter(id => visible.has(id)).sort().join(',') !== edited.sort().join(',')) {
+                sources[key] = [...(sources[key] ?? []).filter(id => !visible.has(id)), ...edited];
+            }
+        }
+        if ([...pickedItems].sort().join(',') !== (editing.Sources?.ItemIds ?? []).slice().sort().join(',')) {
+            sources.ItemIds = [...pickedItems];
+        }
+        for (const name of textFilters) {
+            const values = csv(fields[name]);
+            if (json(values) !== json(editing.Sources?.[name] ?? [])) sources[name] = values;
+        }
+        for (const name of numericFilters) {
+            const value = optionalNumber(fields[name]);
+            if (value !== (editing.Sources?.[name] ?? undefined)) sources[name] = value;
+        }
+        if (fields.Order.value !== enumValue(editing.Rules?.Order, orders)) rules.Order = fields.Order.value || undefined;
+        const repeat = fields.Repeat.value === '' ? undefined : fields.Repeat.value === 'true';
+        if (repeat !== (editing.Rules?.Repeat ?? undefined)) rules.Repeat = repeat;
+        for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) {
+            const number = optionalNumber(fields[name]);
+            if (number !== (editing.Rules?.[name] ?? undefined)) rules[name] = number;
+        }
+        const keyword = fields.GenreWeightKeyword.value.trim();
+        const multiplier = optionalNumber(fields.GenreWeightMultiplier);
+        if (keyword !== (editing.Rules?.GenreWeight?.Keyword ?? '') ||
+            multiplier !== editing.Rules?.GenreWeight?.Multiplier) {
+            rules.GenreWeight = keyword || multiplier ? { Keyword: keyword, Multiplier: multiplier ?? 1 } : undefined;
+        }
+        return {
+            ...editing, Name: fields.Name.value.trim(), Number: Number(fields.Number.value),
+            Group: fields.Group.value.trim() || undefined, LogoItemId: fields.LogoItemId.value.trim() || undefined,
+            Enabled: fields.Enabled.checked, ShowInGuide: fields.ShowInGuide.checked,
+            Sources: sources, Rules: rules, Blocks: blocks
+        };
+    }
+
+    bind('[data-preview-changes]', () => {
+        if (form.reportValidity()) {
+            run(async () => renderPreview(await api('Preview', 'POST', { Revision: config.Revision, Channel: readEditor() })));
+        }
+    });
+
     form.addEventListener('submit', event => {
         event.preventDefault();
         run(async () => {
-            const fields = form.elements;
-            const sources = JSON.parse(fields.SourceFilters.value);
-            const rules = JSON.parse(fields.Rules.value);
-            const blocks = JSON.parse(fields.Blocks.value);
-            const selected = new Set(selection(fields.Sources));
-            for (const [kind, key] of Object.entries(scopeFields)) {
-                const visible = new Set(sourceChoices.filter(source => source.Kind === kind).map(source => source.Id));
-                const existing = editing.Sources?.[key] ?? [];
-                const edited = sourceChoices.filter(source => source.Kind === kind && selected.has(source.Id)).map(source => source.Id);
-                if (existing.filter(id => visible.has(id)).sort().join(',') !== edited.sort().join(',')) {
-                    sources[key] = [...(sources[key] ?? []).filter(id => !visible.has(id)), ...edited];
-                }
-            }
-            if ([...pickedItems].sort().join(',') !== (editing.Sources?.ItemIds ?? []).slice().sort().join(',')) {
-                sources.ItemIds = [...pickedItems];
-            }
-            for (const name of textFilters) {
-                const values = csv(fields[name]);
-                if (json(values) !== json(editing.Sources?.[name] ?? [])) sources[name] = values;
-            }
-            for (const name of numericFilters) {
-                const value = optionalNumber(fields[name]);
-                if (value !== (editing.Sources?.[name] ?? undefined)) sources[name] = value;
-            }
-            if (fields.Order.value !== enumValue(editing.Rules?.Order, orders)) rules.Order = fields.Order.value || undefined;
-            const repeat = fields.Repeat.value === '' ? undefined : fields.Repeat.value === 'true';
-            if (repeat !== (editing.Rules?.Repeat ?? undefined)) rules.Repeat = repeat;
-            for (const name of ['MinimumRepeatMinutes', 'PadToMinutes']) {
-                const number = optionalNumber(fields[name]);
-                if (number !== (editing.Rules?.[name] ?? undefined)) rules[name] = number;
-            }
-            const channel = {
-                ...editing, Name: fields.Name.value.trim(), Number: Number(fields.Number.value),
-                Group: fields.Group.value.trim() || undefined, LogoItemId: fields.LogoItemId.value.trim() || undefined,
-                Enabled: fields.Enabled.checked, ShowInGuide: fields.ShowInGuide.checked,
-                Sources: sources, Rules: rules, Blocks: blocks
-            };
+            const channel = readEditor();
             await save({ ...config, Channels: [...config.Channels.filter(item => item.Id !== channel.Id), channel] });
             query('[data-editor]').hidden = true;
         }, 'Channel saved.');
@@ -312,9 +382,18 @@ export default function (view) {
             }
             for (const name of ['GuideDays', 'ProtectedMinutes']) schedule[name] = Number(fields[name].value);
             schedule.TimeZoneId = fields.TimeZoneId.value.trim();
+            if (config.Broadcast.Hls) {
+                broadcast.Hls ??= { ...config.Broadcast.Hls };
+                if (fields.HlsEnabled.checked !== config.Broadcast.Hls.Enabled) broadcast.Hls.Enabled = fields.HlsEnabled.checked;
+                for (const name of hlsFields) {
+                    const value = Number(fields[name].value);
+                    if (value !== config.Broadcast.Hls[name]) broadcast.Hls[name] = value;
+                }
+            }
             broadcast.Enabled = fields.BroadcastEnabled.checked;
             broadcast.PublishProgrammeMetadata = fields.PublishProgrammeMetadata.checked;
             broadcast.EnableAuthenticatedExports = fields.EnableAuthenticatedExports.checked;
+            broadcast.AllowNativeRecordings = fields.AllowNativeRecordings.checked;
             broadcast.SharedLibraryIds = selection(fields.SharedLibraryIds);
             broadcast.HardwareAcceleration = fields.HardwareAcceleration.value;
             await save({ ...config, Broadcast: broadcast, Schedule: schedule, AutoTune: autoTune,

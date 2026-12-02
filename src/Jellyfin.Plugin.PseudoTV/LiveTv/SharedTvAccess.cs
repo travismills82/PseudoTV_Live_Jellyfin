@@ -9,7 +9,7 @@ namespace Jellyfin.Plugin.PseudoTV.LiveTv;
 
 /// <summary>Applies Jellyfin library and parental checks to the entire shared native TV audience.</summary>
 public sealed class SharedTvAccess(
-    IPseudoTvLineup lineup, IUserManager users, ILibraryManager library, IHttpContextAccessor request)
+    IPseudoTvLineup lineup, IUserManager users, ILibraryManager library, IHttpContextAccessor request, RecordingSecurity recordings)
 {
     internal User[] GetAudience() => users.GetUsers()
         .Where(user => !user.HasPermission(PermissionKind.IsDisabled))
@@ -47,13 +47,16 @@ public sealed class SharedTvAccess(
         if (context is null)
         {
             // The built-in recorder opens tuner streams in a server-side background job.
-            return lineup.Options is { Enabled: true, AllowNativeRecordings: true };
+            return recordings.CanStart(lineup.Options);
         }
 
         return context.User.Identity?.IsAuthenticated == true
             && Guid.TryParse(context.User.FindFirst("Jellyfin-UserId")?.Value, out viewerId)
             && IsViewerAllowed(viewerId);
     }
+
+    internal bool IsSessionAllowed(Guid viewerId)
+        => viewerId == Guid.Empty ? recordings.CanStart(lineup.Options) : IsViewerAllowed(viewerId);
 
     internal bool IsViewerAllowed(Guid userId)
     {

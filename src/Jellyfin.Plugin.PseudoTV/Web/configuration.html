@@ -4,16 +4,30 @@
       <h2>PseudoTV Live for Jellyfin</h2>
       <p data-status role="status" aria-live="polite"></p>
       <div data-workspace hidden>
-        <section>
-          <h3>Channels</h3>
+        <section aria-label="Channel Manager">
+          <h3>Channel Manager</h3>
+          <p data-overview></p>
           <label>Search channels <input type="search" data-channel-search></label>
+          <label>Sort <select data-channel-sort><option value="number">Channel number</option><option value="name">Name</option><option value="group">Group</option></select></label>
+          <label>Show <select data-channel-state><option value="all">All channels</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
           <div>
             <button is="emby-button" type="button" class="raised" data-create>Create channel</button>
-            <button is="emby-button" type="button" class="raised" data-autotune>Autotune</button>
+            <button is="emby-button" type="button" class="raised" data-autotune>Preview Autotune</button>
             <button is="emby-button" type="button" class="raised" data-bulk-enable>Enable selected</button>
             <button is="emby-button" type="button" class="raised" data-bulk-disable>Disable selected</button>
           </div>
           <div data-channels class="itemsContainer"></div>
+          <div>
+            <button is="emby-button" type="button" data-channel-prev>Previous page</button>
+            <span data-channel-page aria-live="polite"></span>
+            <button is="emby-button" type="button" data-channel-next>Next page</button>
+          </div>
+        </section>
+        <section data-autotune-plan hidden>
+          <h3>Autotune preview</h3>
+          <p data-autotune-summary></p>
+          <details><summary>Channel decisions</summary><ul data-autotune-decisions></ul></details>
+          <button is="emby-button" type="button" class="raised" data-autotune-apply>Create proposed channels</button>
         </section>
         <section data-editor hidden>
           <h3 data-editor-title>Channel settings</h3>
@@ -24,16 +38,20 @@
             <p><label><input name="Enabled" type="checkbox"> Enabled</label>
             <label><input name="ShowInGuide" type="checkbox"> Show in guide</label></p>
             <fieldset>
-              <legend>Sources</legend>
+              <legend>Media sources</legend>
               <label>Libraries, collections and playlists <select name="Sources" multiple size="6"></select></label>
               <p><label>Search playable items <input type="search" data-item-search maxlength="128"></label>
               <button type="button" is="emby-button" data-find-items>Search items</button></p>
               <div data-items></div>
               <p data-selected-items></p>
-              <label>Logo item ID <input name="LogoItemId" maxlength="36"></label>
             </fieldset>
             <fieldset>
-              <legend>Rules</legend>
+              <legend>Channel artwork</legend>
+              <label>Logo source item ID <input name="LogoItemId" maxlength="36"></label>
+              <p>Manage the source image in Jellyfin and enable authorized programme details to display it in Live TV.</p>
+            </fieldset>
+            <fieldset>
+              <legend>Channel rules</legend>
               <p><label>Playback order <select name="Order"></select></label>
               <label>Minimum minutes between repeats <input name="MinimumRepeatMinutes" type="number" min="0" max="10080"></label>
               <label>Pad to minute interval <input name="PadToMinutes" type="number" min="1" max="1440"></label></p>
@@ -47,13 +65,16 @@
               <label>Latest release year <input name="MaximumYear" type="number" min="1800" max="3000"></label>
               <label>Repeat programmes <select name="Repeat"><option value="">Use default</option>
                 <option value="true">Enable</option><option value="false">Disable</option></select></label></p>
+              <p><label>Genre to boost <input name="GenreWeightKeyword" maxlength="100"></label>
+              <label>Genre airtime multiplier <input name="GenreWeightMultiplier" type="number" min="1" max="3"></label></p>
               <details>
-                <summary>Advanced sources and rules</summary>
+                <summary>Scheduling, commercials and fillers</summary>
                 <p><label>Source filters (JSON)<br><textarea name="SourceFilters" rows="6" cols="58"></textarea></label></p>
                 <p><label>Channel rules and fillers (JSON)<br><textarea name="Rules" rows="6" cols="58"></textarea></label></p>
                 <p><label>Schedule blocks (JSON)<br><textarea name="Blocks" rows="6" cols="58"></textarea></label></p>
               </details>
             </fieldset>
+            <button is="emby-button" type="button" data-preview-changes>Preview unsaved schedule</button>
             <button is="emby-button" type="submit" class="raised button-submit">Save channel</button>
             <button is="emby-button" type="button" data-cancel>Cancel</button>
           </form>
@@ -63,14 +84,19 @@
           <ol data-programmes></ol>
         </section>
         <details>
-          <summary>Autotune and Live TV settings</summary>
+          <summary>Configuration</summary>
           <form data-settings>
+            <fieldset>
+            <legend>Autotune</legend>
             <p><label>Minimum items <input name="MinimumItems" type="number" min="1"></label>
             <label>Minimum content minutes <input name="MinimumMinutes" type="number" min="0"></label>
             <label>Maximum automatic channels <input name="MaximumChannels" type="number" min="1" max="500"></label></p>
             <p><label>Starting number <input name="StartingNumber" type="number" min="1" max="999999"></label>
             <label>Number step <input name="NumberStep" type="number" min="1" max="1000"></label>
             <label><input name="RefreshAutomaticChannels" type="checkbox"> Add new automatic channels during refresh</label></p>
+            </fieldset>
+            <fieldset>
+            <legend>Scheduling and programme guide</legend>
             <p><label>Guide days <input name="GuideDays" type="number" min="1" max="31"></label>
             <label>Protected minutes <input name="ProtectedMinutes" type="number" min="0" max="1440"></label>
             <label>Time zone <input name="TimeZoneId" maxlength="128"></label></p>
@@ -79,11 +105,28 @@
             <p>Shared channels are available only when their content is accessible to every enabled Jellyfin account.</p>
             <p><label><input name="PublishProgrammeMetadata" type="checkbox"> Display authorized programme details in the Jellyfin guide</label></p>
             <p><label><input name="EnableAuthenticatedExports" type="checkbox"> Allow administrator-authenticated IPTV exports</label></p>
+            </fieldset>
+            <fieldset>
+            <legend>Streaming and hardware acceleration</legend>
+            <p><label><input name="AllowNativeRecordings" type="checkbox"> Enable administrator-owned native recordings</label></p>
+            <p>Recordings require an administrator-only Jellyfin recording location under the PseudoTV data root.</p>
             <p><label>Hardware acceleration <select name="HardwareAcceleration"></select></label>
             <label>Width <input name="Width" type="number" min="320" max="3840" step="2"></label>
             <label>Height <input name="Height" type="number" min="180" max="2160" step="2"></label>
             <label>Frame rate <input name="FramesPerSecond" type="number" min="20" max="60"></label>
             <label>Maximum streams <input name="MaximumStreams" type="number" min="1" max="16"></label></p>
+            </fieldset>
+            <fieldset data-hls-settings hidden>
+              <legend>Storage and cache</legend>
+              <p><label><input name="HlsEnabled" type="checkbox"> Enable bounded HLS</label>
+              <label>Playlist segments <input name="PlaylistSegments" type="number" min="5" max="30"></label>
+              <label>Segment retention (seconds) <input name="RetentionSeconds" type="number" min="10" max="120"></label></p>
+              <p><label>Idle timeout (seconds) <input name="IdleTimeoutSeconds" type="number" min="10" max="120"></label>
+              <label>Cleanup interval (seconds) <input name="CleanupIntervalSeconds" type="number" min="1" max="30"></label></p>
+              <p><label>Channel cache limit (MiB) <input name="MaximumChannelMiB" type="number" min="8" max="4096"></label>
+              <label>Total cache limit (MiB) <input name="MaximumTotalMiB" type="number" min="8" max="16384"></label>
+              <label>Minimum free space (MiB) <input name="MinimumFreeMiB" type="number" min="64" max="131072"></label></p>
+            </fieldset>
             <details>
               <summary>Advanced settings</summary>
               <p><label>Autotune settings (JSON)<br><textarea name="AutoTune" rows="6" cols="58"></textarea></label></p>
