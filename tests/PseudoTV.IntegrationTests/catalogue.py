@@ -145,8 +145,14 @@ with ThreadingHTTPServer(("127.0.0.1", package_port), functools.partial(Handler,
         if "Watermark" in upgraded["Channels"][0]:
             upgraded["Channels"][0]["Watermark"]["Enabled"] = True
         if tuple(map(int, versions[-1].split("."))) >= (0, 2, 0, 5):
-            upgraded["Channels"][0]["Subtitles"] = {"Mode": "Preferred", "Language": "en"}
-            upgraded["Channels"][0]["GraphicWatermark"] = {"Enabled": True, "UseChannelArtwork": True}
+            upgraded["Channels"][0]["Subtitles"] = {
+                "Mode": "Preferred", "Language": "en", "PreferHearingImpaired": False,
+            }
+            upgraded["Channels"][0]["GraphicWatermark"] = {
+                "Enabled": True, "UseChannelArtwork": True, "Position": "TopRight",
+                "OpacityPercent": 75, "SizePercent": 18, "HorizontalMarginPercent": 3,
+                "VerticalMarginPercent": 3, "SuppressFillers": False,
+            }
         saved = api("PseudoTV/Configuration", "PUT", upgraded)
         assert saved["Revision"] > state["Revision"]
         assert normalized(saved["Channels"][0]) == normalized(upgraded["Channels"][0])

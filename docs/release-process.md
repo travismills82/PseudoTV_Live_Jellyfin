@@ -8,7 +8,7 @@ CycloneDX SBOM. Draft creation is opt-in. Catalogue and stable publication
 require owner approval. See [automation and qualification evidence](automation.md).
 
 Before asking for approval, verify the reproducible build, automated tests,
-security, actual catalogue installation, upgrade from 0.2.0.2, removal
+security, actual catalogue installation, upgrade from 0.2.0.4, removal
 and rollback, bounded HLS storage, applicable upstream parity, tuned
 playback accuracy and sync, benchmark results and completed documentation.
 Run automated stock Jellyfin Web integration and qualify the exact
