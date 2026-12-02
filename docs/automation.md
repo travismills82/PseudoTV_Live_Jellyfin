@@ -7,16 +7,22 @@ candidate manifest, a CycloneDX 1.6 inventory and generated release notes. The
 checkout and package identity are recorded at the exact source commit.
 
 Manual release dispatch runs the same validation with draft creation off by
-default. An explicitly requested draft needs a write-scoped job. The candidate
-manifest remains an artifact until the release and catalogue receive approval.
+default. An explicitly requested draft needs a write-scoped job. A feature branch
+push that changes the release workflow exercises the read-only package job. The
+draft job only runs on manual dispatch. The candidate manifest remains an
+artifact until the release and catalogue receive approval.
 
 | Check | State | Evidence |
 | --- | --- | --- |
 | GitHub-hosted build and unit tests on `develop` | PASS | [CI rerun](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46951075841/attempts/2) at `fd04c5a` completed and uploaded coverage. This workflow revision did not package a ZIP. |
 | Locked dependency audit on `develop` | PASS | [Audit run](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46951075765) at `fd04c5a` completed. A local NuGet include-transitive vulnerability scan reported zero advisories at that revision. |
-| Manual build dispatch | BLOCKED | The authenticated `gh workflow run build.yml --ref develop` returned HTTP 404. GitHub requires the workflow file on the default branch for manual dispatch. The artifact-only branch-push trigger exercises the shared job during development. See [GitHub Actions trigger rules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch). |
-| Manual release dispatch or draft | BLOCKED | `release.yml` has the same default branch requirement. The automated branch-push build exercises its reusable package job. |
-| Enhanced hosted native integration and exact hosted/local ZIP comparison | NOT TESTED | Pending a hosted run of the workflow changes. The integration fixture runs software playout, native guide and metadata checks, and synthetic streaming in an isolated localhost Jellyfin instance. |
+| Hosted build on qualification branch | PASS | [Branch push](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46955826091) at `5122d639cc050c2078cb465a6dc1582bd0dc7a74` uploaded verified ZIP, SHA-256, MD5, candidate manifest, release notes and CycloneDX inventory. |
+| Manual build dispatch | PASS | [Manual build](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46956147804) built the exact qualification commit and uploaded a byte-identical ZIP to the branch-push build. The workflow API initially returned HTTP 404 before the branch-push run registered the workflow. |
+| Hosted native integration | PASS | [Native integration job](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46955825882/job/143729703666) compiled the qualification checkpoint and ran software playout across H.264, HEVC and a slate, native plugin loading, guide and metadata access, migration, concurrent playback and cleanup in a loopback fixture. |
+| Locked dependency audit on qualification branch | PASS | [Audit run](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/46955825833) completed at `5122d639`. |
+| Release workflow package-only run | NOT TESTED | The new feature-branch push trigger first exercises the read-only release path when its workflow file is pushed. |
+| Manual draft release | NOT TESTED | Draft creation requires an explicit version and a manual dispatch with `create-draft` enabled. |
+| Exact hosted and local ZIP comparison | FAIL | Both builds used `5122d639` and SDK 10.0.403. Hosted ZIP SHA-256 was `1ca3b61747a6010a0302f9cea7b85c71da3dea1004f6c5aafcbb55a52f35d59b`. Local ZIP SHA-256 was `9ca4d733d0e3662c86fb7caf623573aa8e30c95e947300e3726c829a0d1f9db8`. All four text files matched. Each DLL differed by 72 bytes across the PE build stamp, module version identifier, debug directory stamp, portable PDB identifier and PDB checksum. All other DLL bytes matched. The source of the differing debug metadata is under investigation. |
 | Workflow syntax | PASS | Pinned actionlint 1.7.12 accepted the workflow definitions. |
 | SBOM format and scope | PASS | [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) schema validation passed for 25 components and 26 dependency nodes from the baseline 12.4 build. |
 

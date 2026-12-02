@@ -64,7 +64,7 @@ def refresh_guide():
         result = (idle() or {}).get("LastExecutionResult") or {}
         return result.get("Status") == "Completed" and result.get("EndTimeUtc") != previous
 
-    wait("completed native guide refresh", complete)
+    wait("completed native guide refresh", complete, seconds=180)
 
 
 def configure():

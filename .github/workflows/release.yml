@@ -1,5 +1,8 @@
 name: Prepare draft release
 on:
+  push:
+    branches: ['feature/release-*']
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       source:
@@ -26,10 +29,10 @@ jobs:
       contents: read
     uses: ./.github/workflows/build.yml
     with:
-      source: ${{ inputs.source }}
-      version: ${{ inputs.version }}
+      source: ${{ inputs.source || github.sha }}
+      version: ${{ inputs.version || '' }}
   draft:
-    if: inputs.create-draft
+    if: github.event_name == 'workflow_dispatch' && inputs.create-draft
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 5
