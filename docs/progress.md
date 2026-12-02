@@ -71,3 +71,25 @@ plugin and configuration. Port 18496 retains the exact 0.2.0.2 HLS test instance
 | Performance | PASS for the 20-scenario scheduler matrix and 250,000-item core stress fixture, with the server's 500-channel validation limit kept in place. See [measurements](performance-report.md). |
 | Hosted Actions | PASS for hosted CI, development package, manual build, dependency audit and package-only release validation of the named tooling commits. Refer to [automation](automation.md) for exact builds and reproducibility. |
 | Full release qualification | BLOCKED pending exhaustive security and DVR verification, instrumented Android playback, the current candidate catalogue and rollback tests, and remaining parity work. |
+
+## 0.2.0.3 Android checkpoint
+
+The qualification branch now includes native Series Marathon and Recent
+First settings, current-policy DVR guards, and an instrumented Android
+timing matrix. The exact 0.2.0.3 package and its hosted artefacts match.
+
+- PASS for 30 host-native MPEG-TS tuning attempts and targeted
+  programme transitions, plus 30 physical Android HLS tunes.
+- PASS for native DVR authorization, stock Web, hosted package
+  validation, catalogue upgrade from 0.2.0.2 and rollback.
+- PASS for scheduling benchmarks and bounded HLS cleanup.
+- PASS for physical Android logos, programme details, landscape, app resume
+  and automatic reconnection after an isolated 18-second transport loss.
+- FAIL for playback of an authorized protected MPEG-TS recording in the
+  stock Android player. Static recorded bytes and protected access passed
+  isolated server tests.
+- The owner deferred 24-hour runs. Physical Jellyfin Android remains
+  required, and other clients are NOT TESTED — OUTSIDE REQUIRED
+  QUALIFICATION SCOPE.
+
+See [the exact 0.2.0.3 qualification record](qualification-0.2.0.3.md).

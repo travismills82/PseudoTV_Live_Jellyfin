@@ -17,7 +17,8 @@ The owner has deferred 24-hour runs for the current qualification.
 
 - [Development setup](docs/development.md)
 - [Progress](docs/progress.md)
-- [Qualification and test evidence](docs/qualification-0.2.md)
+- [Qualification and test evidence](docs/qualification-0.2.0.3.md)
+- [Instrumented playback and Android method](docs/playback-accuracy.md)
 - [Endurance runs](docs/endurance.md)
 - [Upstream feature parity](docs/feature-parity.md)
 - [Licence and attribution](NOTICE)
@@ -34,4 +35,5 @@ Native programme guide with generated channel artwork.
 
 [Programme artwork](docs/screenshots/native-artwork-programme.png) ·
 [Live HLS playback](docs/screenshots/jellyfin-web-playback.png) ·
-[Physical Jellyfin Android](docs/screenshots/jellyfin-android-0.2-channels.png)
+[Physical Jellyfin Android channels](docs/screenshots/jellyfin-android-0.2.0.3-channels.png) ·
+[Android programme details](docs/screenshots/jellyfin-android-0.2.0.3-programme.png)

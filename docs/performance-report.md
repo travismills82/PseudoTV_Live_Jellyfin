@@ -106,3 +106,21 @@ native MPEG-TS, the largest video and audio DTS gaps were 66.7 ms and
 65.3 ms. The stock Web test reached two seconds of playback 10.99 seconds
 after Play and continued past 25 seconds. Client buffering is included in
 the Web measurement.
+
+## Exact 0.2.0.3 comparison
+
+The complete 20-case matrix and the optional stress case ran after the
+Series Marathon and Recent First changes. The 100,000-item, 500-channel
+case measured **366.4 ms** initial generation and **104.6 ms** for the
+two-hour extension. The 0.2.0.2 comparison was 872.2 ms and 152.9 ms.
+The older recorded baseline was 4,328.7 ms and 2,127.3 ms. All 21 cases
+retained the same programme counts and XMLTV byte lengths across the
+0.2.0.2 and 0.2.0.3 runs. At 250,000 items and 1,000 test channels,
+the corresponding measurements were 1,725.9 ms and 844.7 ms. The
+test profiles leave the server's 500-channel validation limit unchanged.
+
+The exact-build device and host samples have distinct timings.
+The median host MPEG-TS switch to decoded video was 658.6 ms. Android
+HLS median Play-to-visible-video was 7.10 seconds, including the first
+playlist window and playback buffering. See [the detailed timing
+distribution](playback-accuracy.md).

@@ -36,3 +36,11 @@ backup. Remove only the plugin-owned tuner/listings entries if required.
 Restore unrelated tuners and providers from the recorded preflight values,
 then start Jellyfin and verify health, plugin inventory and the existing
 libraries. Preserve media, backups and plugin state until validation.
+
+The isolated 0.2.0.2 to 0.2.0.3 rollback restores the prior
+`pseudotv/lineup.json` and `pseudotv/lineup.backup.json` while the
+server is stopped, then reinstalls the verified former ZIP from the
+staged catalogue. The rollback fixture verifies the complete prior
+configuration and rejects survival of an edit made after upgrade. Restore
+the pre-upgrade files before running an older binary against a newer lineup
+schema. See [exact qualification evidence](qualification-0.2.0.3.md).

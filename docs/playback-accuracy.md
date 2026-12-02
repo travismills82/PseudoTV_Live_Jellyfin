@@ -153,3 +153,71 @@ native track selection. Live source captions are outside this transport's
 supported behavior.
 
 [Official scrcpy recording and audio documentation](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/audio.md)
+
+## Exact 0.2.0.3 host run
+
+The native MPEG-TS probe passed 30 tunes at source positions 0.533–21.600
+seconds and three targeted movie, episode and bumper transitions. The
+installed package digest was
+`da7385d81b9aa16d200c3555f428311bf0fd815e384ee44db4dfb5e52e69edf9`.
+
+| Host-native measurement | Median ms | p95 ms | Maximum ms |
+|---|---:|---:|---:|
+| Absolute programme position error | 56.5 | 96.0 | 179.6 |
+| Transport request to first byte | 145.3 | 352.5 | 371.7 |
+| Transport request to first decoded video | 562.2 | 687.3 | 761.1 |
+| Transport request to first decoded audio | 562.8 | 687.9 | 761.7 |
+| Switch request to first decoded video | 658.6 | 944.1 | 1228.4 |
+| Absolute A/V marker skew (110 matched cues) | 32.1 | 64.9 | 66.7 |
+| Video timestamp gap at transition | 66.7 | 100.0 | 100.0 |
+
+The targeted movie-to-episode and movie-to-bumper transitions each
+measured 66.7 ms. Bumper-to-episode measured 100.0 ms. This was an isolated
+host decoding run. The physical Android HLS path has its own measurements.
+
+## Exact 0.2.0.3 physical Android run
+
+All 30 attempts produced valid visible source clocks and audio cues on
+a USB-connected OnePlus 7 Pro running official Jellyfin Android 2.7.3.
+The application tuned channels 871–873 repeatedly, including movie,
+episode and bumper sources. The first displayed source clocks ranged
+from 0.267 to 20.800 seconds.
+
+| Android measurement | Samples | Median ms | p95 ms | Maximum ms |
+|---|---:|---:|---:|---:|
+| Play tap to first valid displayed video | 30 | 7097.3 | 8887.7 | 9134.3 |
+| Play tap to first audible fixture cue | 30 | 7522.4 | 9402.7 | 9851.3 |
+| Absolute source-position error at tune time | 30 | 660.3 | 1955.3 | 2182.6 |
+| Absolute difference from live schedule at first display | 30 | 6483.8 | 6951.7 | 7106.0 |
+| Absolute A/V marker skew | 185 | 63.0 | 110.0 | 123.0 |
+| Gap between marked frames at a transition | 9 | 68.0 | 70.0 | 70.0 |
+| Host-to-screen timing anchor uncertainty | 30 | 571.8 | 715.4 | 885.2 |
+
+One source-position observation exceeded two seconds. The measured host
+MPEG-TS error was substantially smaller. The HLS playlist waits for six
+seconds of complete fragments at startup. The Android screen presents
+content from that buffered window, and the difference from the live
+schedule includes this buffering. The exact device run establishes
+tune-time positioning and shows the distinct live-display delay.
+
+Raw evidence is under
+`.artifacts/android-qualification/exact-0.2.0.3/`. The recorder files
+contain generated media only and stay outside the Git repository.
+
+### Android session recovery and authorization
+
+A separate run held the official app in playback for 123.94 seconds.
+The playhead advanced across 25 samples from two marked programmes.
+Landscape fullscreen displayed. The application resumed in 1.89 seconds
+after backgrounding. Removing the test-only USB reverse for 18 seconds
+interrupted transport. Restoring it resumed advancing playback in
+6.87 seconds without manual retuning.
+
+A temporary standard account with restricted libraries used stock Android
+Quick Connect to sign in. Its Recordings view had no accessible entries.
+The test removed Live TV permission while an HLS channel played. The
+fixture returned to zero producer processes and readers in 1.37 seconds.
+The last advance seen on the phone was 6.45 seconds after the permission
+change, consistent with the client playing previously received data. A
+subsequent tune attempt from the cached channel grid produced no picture
+and opened no producer.

@@ -57,7 +57,7 @@ def configure():
     assert items[1]["Kind"] == "Movie" and items[2]["Kind"] == "Episode"
     config = api("PseudoTV/Configuration")
     existing = [entry for entry in config["Channels"] if entry["Number"] in CHANNELS]
-    assert all(entry["Id"] == str(UUID(int=entry["Number"])) for entry in existing), "An accuracy channel number is already in use"
+    assert all(UUID(entry["Id"]) == UUID(int=entry["Number"]) for entry in existing), "An accuracy channel number is already in use"
     config["Channels"] = [entry for entry in config["Channels"] if entry not in existing]
     for number, (name, clips, with_filler) in CHANNELS.items():
         rules = {"Order": "Sequential"}
