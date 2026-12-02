@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0.5 development
+
+- Add opt-in live text captions with channel or viewer language selection and scheduled cue timing.
+- Add uploaded graphic station watermarks, placement preview and optional suppression during fillers.
+- Extend Kodi migration with indexed path mappings, conflict preview, explicit replacement and revision-bound rollback.
+- Keep 24-hour qualification deferred and retain the stopped runs.
+
 ## 0.2.0.4 development
 
 - Added a configurable per-channel number watermark, disabled by default.
