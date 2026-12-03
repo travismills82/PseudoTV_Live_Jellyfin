@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "guid": "d6e690ae-2c3b-44fb-b983-ef57483bfee0",
+    "name": "PseudoTV Live for Jellyfin",
+    "description": "A native Jellyfin tuner and programme guide for scheduled library media.",
+    "overview": "Turn your Jellyfin library into a personal television lineup",
+    "owner": "travismills82",
+    "category": "Live TV",
+    "versions": [
+      {
+        "version": "0.2.0.15",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.15/PseudoTV.Live.Jellyfin-0.2.0.15.zip",
+        "checksum": "87f5112ef7e5944fd582a4d8bef877e8",
+        "timestamp": "2026-12-03T02:19:13+00:00",
+        "changelog": "Initial public production preview for Jellyfin 12.4.0. Adds native Live TV, verified network and streaming-service stations, Autotune, optional presentation controls, and Kodi migration. This version keeps provider metadata caches owner-only and reports software fallback across programme transitions."
+      }
+    ],
+    "imageUrl": "https://raw.githubusercontent.com/travismills82/PseudoTV_Live_Jellyfin/main/assets/pseudotv-catalogue.png"
+  }
+]
