@@ -13,6 +13,7 @@
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/GeneratedChannelLogo.cs" Link="GeneratedChannelLogo.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/StationDigits.cs" Link="StationDigits.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/TvMazeNetworkProvider.cs" Link="Library/TvMazeNetworkProvider.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/MetadataCacheFiles.cs" Link="Library/MetadataCacheFiles.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationModels.cs" Link="Library/AffiliationModels.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationResolver.cs" Link="Library/AffiliationResolver.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/WikidataDistributorProvider.cs" Link="Library/WikidataDistributorProvider.cs" />

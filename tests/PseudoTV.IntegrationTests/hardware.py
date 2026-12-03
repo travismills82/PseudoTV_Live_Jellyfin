@@ -28,11 +28,20 @@ try:
         path = f"Videos/{channel}/stream.ts?" + urlencode({"static": "true", "liveStreamId": live})
         try:
             with request(path) as response:
-                timeout = time.monotonic() + 24
+                # The longest fixture programme is 20 seconds. Follow fallback into the next segment.
+                hold = 22 if mode == "Nvenc" else 0
+                expected_since = None
+                timeout = time.monotonic() + 47
                 while time.monotonic() < timeout:
                     data = response.read(188 * 128)
                     assert len(data) == 188 * 128 and data[::188] == b"G" * 128
-                    if status()["HardwareAcceleration"] == expected:
+                    observed = status()["HardwareAcceleration"]
+                    now = time.monotonic()
+                    if expected_since is None and observed == expected:
+                        expected_since = now
+                    if expected_since is not None:
+                        assert observed == expected, f"Runtime acceleration changed from {expected} to {observed}"
+                    if expected_since is not None and now - expected_since >= hold:
                         print(f"PASS Native {mode} selection delivered MPEG-TS with runtime status {expected}.", flush=True)
                         break
                 else:

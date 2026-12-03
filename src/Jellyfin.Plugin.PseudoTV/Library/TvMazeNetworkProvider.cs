@@ -375,10 +375,9 @@ internal sealed class TvMazeNetworkProvider : IDisposable
     {
         try
         {
-            var file = new FileInfo(_cachePath);
-            if (file.Exists && file.Length <= MaximumCacheBytes)
+            using var input = MetadataCacheFiles.OpenExisting(_cachePath);
+            if (input is not null && input.Length <= MaximumCacheBytes)
             {
-                using var input = file.OpenRead();
                 if (JsonSerializer.Deserialize<CacheDocument>(input, CacheOptions) is { Version: 1 } document)
                 {
                     var now = _clock.GetUtcNow();
@@ -417,7 +416,7 @@ internal sealed class TvMazeNetworkProvider : IDisposable
             Directory.CreateDirectory(directory);
             while (true)
             {
-                await using var output = new FileStream(pending, FileMode.Create, FileAccess.Write, FileShare.None, 16384, true);
+                await using var output = MetadataCacheFiles.CreatePending(pending);
                 await JsonSerializer.SerializeAsync(output, new CacheDocument(1, entries, retryAfter, lastSearched), CacheOptions,
                     cancellationToken).ConfigureAwait(false);
                 if (output.Length <= MaximumCacheBytes)

@@ -22,6 +22,7 @@ public sealed class TvMazeNetworkProviderTests
     [Fact]
     public async Task ExactIdLookupUsesSeasonAffiliationAndPersistsIt()
     {
+        const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         using var cache = new TestCache();
         var handler = new FixtureHandler(Redirect("/shows/42"), Json(Show), Json(Seasons));
         using var provider = cache.Create(handler);
@@ -48,11 +49,21 @@ public sealed class TvMazeNetworkProviderTests
         Assert.Null(provider.GetCached(ids, 4));
         Assert.Null(provider.GetCached(ids, null));
 
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal(ownerOnly, File.GetUnixFileMode(cache.PathName));
+            File.SetUnixFileMode(cache.PathName, ownerOnly | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+
         var restartedHandler = new FixtureHandler();
         using var restarted = cache.Create(restartedHandler);
         Assert.Equal(network, restarted.GetCached(ids, 1));
         Assert.Empty(await restarted.RefreshAsync([ids], CancellationToken.None));
         Assert.Empty(restartedHandler.Requests);
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal(ownerOnly, File.GetUnixFileMode(cache.PathName));
+        }
     }
 
     [Fact]
@@ -251,9 +262,10 @@ public sealed class TvMazeNetworkProviderTests
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "pseudotv-tvmaze-tests",
             Guid.NewGuid().ToString("N"));
         internal TestClock Clock { get; } = new();
+        internal string PathName => Path.Combine(_directory, "cache.json");
 
         internal TvMazeNetworkProvider Create(FixtureHandler handler) =>
-            new(Path.Combine(_directory, "cache.json"), Clock, handler, TimeSpan.Zero);
+            new(PathName, Clock, handler, TimeSpan.Zero);
 
         public void Dispose()
         {

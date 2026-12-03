@@ -255,10 +255,9 @@ internal sealed class WikidataDistributorProvider : IDisposable
     {
         try
         {
-            var file = new FileInfo(_cachePath);
-            if (file.Exists && file.Length <= MaximumCacheBytes)
+            using var input = MetadataCacheFiles.OpenExisting(_cachePath);
+            if (input is not null && input.Length <= MaximumCacheBytes)
             {
-                using var input = file.OpenRead();
                 if (JsonSerializer.Deserialize<CacheDocument>(input, JsonOptions) is { Version: 1, Entries: not null } stored)
                 {
                     var now = _clock.GetUtcNow();
@@ -295,7 +294,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
             Directory.CreateDirectory(directory);
             while (true)
             {
-                await using var output = new FileStream(pending, FileMode.Create, FileAccess.Write, FileShare.None, 16384, true);
+                await using var output = MetadataCacheFiles.CreatePending(pending);
                 await JsonSerializer.SerializeAsync(output, new CacheDocument(1, entries, nextRequest, lastSearched), JsonOptions,
                     cancellationToken).ConfigureAwait(false);
                 if (output.Length <= MaximumCacheBytes)

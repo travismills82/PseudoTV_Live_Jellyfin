@@ -255,7 +255,9 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
             if (result.Passed)
             {
-                Volatile.Write(ref _runtimeAcceleration, acceleration.ToString());
+                var fallback = acceleration == HardwareAcceleration.Software
+                    && profile.HardwareAcceleration != HardwareAcceleration.Software;
+                Volatile.Write(ref _runtimeAcceleration, fallback ? "Software fallback" : acceleration.ToString());
             }
 
             var complete = AlignedElapsed(result.LastPcr, transportOffset, frame, duration);

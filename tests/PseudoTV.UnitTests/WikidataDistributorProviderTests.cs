@@ -13,7 +13,16 @@ public sealed class WikidataDistributorProviderTests
     [Fact]
     public async Task RequiresExactSingleWorkAndExplicitStreamingClass()
     {
+        const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         using var fixture = new Fixture();
+        if (OperatingSystem.IsLinux())
+        {
+            // An interrupted older write can leave a readable staging file behind.
+            Directory.CreateDirectory(Path.GetDirectoryName(fixture.PathName)!);
+            await File.WriteAllTextAsync(fixture.PathName + ".pending", "stale");
+            File.SetUnixFileMode(fixture.PathName + ".pending", ownerOnly | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+
         var handler = new Handler(Results(
             Row(First, "Q42", "Q25", "Streaming outlet", streaming: true),
             Row(First, "Q42", "Q19", "Physical releases"),
@@ -40,11 +49,22 @@ public sealed class WikidataDistributorProviderTests
         Assert.Contains("wdt:P750", query, StringComparison.Ordinal);
         Assert.Contains("wdt:P31 wd:Q59152282", query, StringComparison.Ordinal);
 
+        Assert.False(File.Exists(fixture.PathName + ".pending"));
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal(ownerOnly, File.GetUnixFileMode(fixture.PathName));
+            File.SetUnixFileMode(fixture.PathName, ownerOnly | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+
         var restartedHandler = new Handler();
         using var restarted = fixture.Create(restartedHandler);
         Assert.Equal(found, restarted.GetCached(first));
         Assert.Empty(await restarted.RefreshAsync([first, second], CancellationToken.None));
         Assert.Empty(restartedHandler.Requests);
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal(ownerOnly, File.GetUnixFileMode(fixture.PathName));
+        }
     }
 
     [Fact]
@@ -212,9 +232,10 @@ public sealed class WikidataDistributorProviderTests
     {
         private readonly string _path = Path.Combine(Path.GetTempPath(), "pseudotv-wikidata-tests", Guid.NewGuid().ToString("N"));
         internal TestClock Clock { get; } = new();
+        internal string PathName => Path.Combine(_path, "cache.json");
 
         internal WikidataDistributorProvider Create(Handler handler) =>
-            new(Path.Combine(_path, "cache.json"), Clock, handler, TimeSpan.Zero);
+            new(PathName, Clock, handler, TimeSpan.Zero);
 
         public void Dispose()
         {
