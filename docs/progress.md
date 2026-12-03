@@ -136,3 +136,17 @@ and graphics in live programmes and protected DVR, resumed after
 backgrounding and network loss, and rejected revoked viewing. Check
 the [exact qualification report](qualification-0.2.0.6.md) for the
 remaining device or parity limits. The 24-hour gate is DEFERRED.
+
+## 0.2.0.12 development and production checkpoint
+
+The production deployment started from the verified 0.2.0.6 ZIP, then
+qualified a metadata authorization repair, updated Autotune defaults,
+and improved the stock Web dashboard. Channel branding now uses
+named badges for broad stations and source artwork for dedicated
+sources. The production lineup reached 153 channels through staged
+guide refreshes, with 150 automatic and three manual stations.
+
+See the [production qualification report](production-qualification.md)
+for exact package hashes, platform evidence, performance and rollback.
+Production DVR remains blocked by the dedicated recording-library access
+requirement. The long-duration gate remains DEFERRED.
