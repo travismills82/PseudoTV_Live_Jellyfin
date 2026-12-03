@@ -55,3 +55,15 @@ TV configuration. It checks health and authenticated lineup read-back
 before accepting the upgrade. The initial full backup remains available
 through all stages. For a byte-identical local reproduction of a hosted
 build, set `CI=true` before compiling to use the same build-path mapping.
+
+## Network candidate deployment
+
+The 0.2.0.14 production development checkpoint was installed from the exact
+verified ZIP after an authenticated viewer and recording check. The
+private backup holds the old plugin package and lineup files, the exact
+candidate archive, native Live TV configuration and an ownership and
+checksum receipt. The supervised upgrade performed a single Jellyfin
+service restart and checked the original channel inventory before enabling
+the new network profile. See [production qualification](production-qualification.md)
+and [production rollback](production-rollback.md) for the verification and
+recovery scopes.

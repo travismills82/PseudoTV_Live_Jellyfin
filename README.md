@@ -18,6 +18,7 @@ The owner has deferred 24-hour runs for the current qualification.
 - [Development setup](docs/development.md)
 - [Progress](docs/progress.md)
 - [Network classification](docs/network-classification.md)
+- [0.2.0.14 qualification](docs/qualification-0.2.0.14.md)
 - [Network channel generation](docs/network-channel-generation.md)
 - [Metadata enrichment](docs/metadata-enrichment.md)
 - [Metadata provider configuration](docs/metadata-provider-configuration.md)

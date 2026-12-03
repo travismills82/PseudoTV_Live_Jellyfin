@@ -82,3 +82,29 @@ The development build remains available for production evaluation.
 The longer instrumented HLS check on the preceding 0.2.0.10 production
 build and the secure screen-wake check on 0.2.0.6 are recorded separately. No stable catalogue
 publication was part of this checkpoint.
+
+## 0.2.0.14 production network qualification
+
+Production uses the exact [0.2.0.14 qualification package](qualification-0.2.0.14.md)
+on Jellyfin 12.4.0. The backed-up local installation used the existing
+versioned native plugin directory and one controlled service restart. The
+preflight verified zero active viewers, recordings and PseudoTV workers.
+Backup and post-start checks preserved the 153 original channels, the
+three manual music channels, native Live TV settings, unrelated plugins
+and the set of Jellyfin libraries.
+
+| Verification | Scope and result |
+| --- | --- |
+| Production service and metadata providers | PASS. Healthy service, exact plugin loaded, TVmaze and Wikidata scheduled enrichment completed against actual eligible library identifiers. |
+| Automatic growth | PASS. 228 channels at the initial checkpoint, 225 automatic and three manual. 65 new typed network/studio stations. Cap 500, starting number 1, automatic additions on. |
+| Native guide and artwork | PASS for sampled production network and streaming-movie listings, contiguous programme times, descriptions and authorized native artwork. Known station artwork requests without authentication were denied. |
+| Physical Android | PASS. Jellyfin Android 2.7.3 reported advancing native playback for the generated TBS and Netflix Movies channels. Both runs used Intel VA-API. |
+| Worker cleanup | PASS. Zero native plugin streaming workers, readers, reservations and HLS playlists after disconnect. |
+| Existing permissions and storage limits | PASS for the unchanged production shared-library/broadcast policy and HLS settings. Exact candidate also passed isolated revocation, retention and DVR authorization. |
+| Production DVR and long-duration endurance | DEFERRED by the owner. |
+| Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
+
+The production plugin data directory is limited to the Jellyfin service
+owner and group. The next development version also makes individual
+provider cache files private on creation and reopening. Existing media
+was accessed through Jellyfin APIs and supervised streaming.

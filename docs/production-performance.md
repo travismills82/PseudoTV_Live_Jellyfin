@@ -53,3 +53,23 @@ plugin state after the branding update occupied 182,345,151 bytes.
 On 0.2.0.12, local MPEG-TS decoded first video in 3.64 seconds
 on All Television and 1.58 seconds on Music Mix. Both samples
 decoded audio and cleaned up their workers after disconnect.
+
+## Network candidate 0.2.0.14 on the production server
+
+| Measurement | Observed |
+| --- | --- |
+| Channels at the measured idle checkpoint | 228 |
+| Whole Jellyfin service CPU, 10-second idle sample | 0.08% of one CPU core |
+| Whole Jellyfin service memory at the end of that sample | 1,205.5 MiB |
+| PseudoTV idle streaming workers, HLS playlists and readers | 0 |
+| Native guide refresh during the expanded rollout | 3 min 11 s, then 4 min 26 s |
+| Time to first Android playback report, two production tunes | 2.20 s for TBS and 1.14 s for Netflix Movies |
+| Media position reported by Android | Advanced by 4.0 s in both observations |
+| Observed FFmpeg hardware encoder | Intel VA-API H.264 on both channels |
+| PseudoTV state at the 178-channel checkpoint | 142,779 programme slots, 106,814,237 bytes, no gaps, overlaps or nonpositive durations |
+
+Android timing is measured from the on-device tap to a matching server-side
+playback report. This measurement does not identify the actual instant of
+the first decoded display frame or first audio sample. Jellyfin's native
+guide update writes its own data after plugin schedule publication. Guide
+write time dominates the duration of this staged production rollout.

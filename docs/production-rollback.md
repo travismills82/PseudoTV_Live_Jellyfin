@@ -53,3 +53,20 @@ The private logo-correction snapshot records which automatic fields
 changed, alongside copies of both verified archives. The isolated
 catalogue rollback restored the pre-upgrade lineup from 0.2.0.12 to
 0.2.0.10, with Jellyfin health verified after restart.
+
+## Roll back network candidate 0.2.0.14
+
+Use the private, deployment-specific upgrade helper with its `rollback`
+action. It verifies the pre-upgrade snapshot and exact retained 0.2.0.12
+package, shuts down the service after a session preflight, preserves
+0.2.0.14's data in quarantine, restores the pre-upgrade PseudoTV lineup
+files and restarts Jellyfin. Jellyfin service health, unrelated libraries
+and plugins, and the 153 original channel identities are checked before
+completion. The newest configuration and guide changes are retained in
+the private rollback quarantine. A stale or absent temporary administrator
+session requires fresh authenticated preflight.
+
+The scoped filesystem procedure was tested with an interruption between
+lineup replacements and a subsequent retry. The isolated Jellyfin
+catalogue independently passed install, upgrade, removal and rollback
+to 0.2.0.12.

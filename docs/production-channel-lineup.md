@@ -68,3 +68,33 @@ The standing production lineup is 150 automatic and three manual music
 channels. The configured 150-channel maximum is a cap. It does not measure
 the number of qualifying network lineups. The requested next production cap
 is 500 automatic channels with existing station numbers and IDs kept.
+
+## 0.2.0.14 network rollout
+
+The installed 0.2.0.14 package preserved all 153 existing channel IDs,
+numbers, enabled states, source settings and manual music channels. Three
+bounded additions took the lineup through 178, 203 and 228 channels.
+There were 225 automatic and three manual channels at the 228-channel
+checkpoint. The separate automatic maximum is 500, numbering starts at 1,
+and future additions run during normal refresh.
+
+The 75 new stations included 65 with verified relationships. These
+comprised nine original networks, two international networks, 53
+production studios and one streaming-movie channel. The remaining ten
+additions came from existing Autotune categories. Existing genre channels
+and manual settings were preserved. Current-availability channels and
+historical syndication channels are disabled.
+
+TVmaze and Wikidata enrichment are enabled using the existing shared
+library policy. The two first production provider tasks took 87 and
+70 seconds. The production classification index keeps lookup evidence
+and representative titles private. Streaming-TV and premium movie-network
+stations need enough verified content in their own roles. Read the
+[provider limitations](metadata-enrichment.md) and
+[network settings](network-channel-generation.md) for how coverage grows.
+
+The authorized native guide returned contiguous future entries with
+descriptions for the sampled ABC Network, TBS and Netflix Movies
+channels. On Android, two new stations successfully played through the
+native application. There were zero PseudoTV FFmpeg workers, readers,
+reservations or playlists after playback closed.

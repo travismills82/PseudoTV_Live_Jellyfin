@@ -209,3 +209,20 @@ RSS, 20–23 threads and 554–565 open descriptors in five-second
 samples. All active streaming workers, reservations and cache data
 cleared. These figures describe the requested short probe. The 24-hour
 gate remains **DEFERRED**.
+
+## Network classification candidate 0.2.0.14
+
+The 20-scenario synthetic fixture matrix ran on the production host in
+development isolation. At 100,000 items and 500 plain-library channels,
+initial scheduling took 363.8 ms, the two-hour extension took 103.4 ms,
+and XMLTV serialization took 241.8 ms for 151,785 slots. The earlier
+measured 0.2.0.6 comparison was 346 ms and 86 ms. Nearby isolated Jellyfin
+tests were active during this run.
+
+A separate 100,000-item configuration generated 300 typed network/studio
+stations and filled the remaining 200 slots with plain-library stations.
+Autotune took 384.2 ms, initial scheduling 1,473.1 ms, extension 501.1 ms
+and XMLTV serialization 957.0 ms for 151,633 slots. The fixture retained
+approximately 40.0 MiB of managed memory above baseline. These timings
+measure core scheduling and serialization, independently of provider calls,
+Jellyfin guide ingestion and production storage.

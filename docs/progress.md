@@ -173,3 +173,12 @@ preview extend the existing architecture. Review provider limitations in
 lineup in the [production channel record](production-channel-lineup.md).
 Other physical clients remain outside the required scope. DVR and
 long-duration endurance remain deferred at the owner's direction.
+
+0.2.0.14 was qualified and installed in production. The
+[exact version report](qualification-0.2.0.14.md) and
+[production qualification](production-qualification.md) specify the
+tested binary, hosted reproducibility, provider evidence and open
+coverage. Owner-approved production use and public stable publication
+are separate gates. The development branch also contains the subsequent
+0.2.0.15 provider-cache privacy and fallback-diagnostics repair, which
+passed targeted isolated checks.
