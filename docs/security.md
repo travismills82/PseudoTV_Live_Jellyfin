@@ -9,7 +9,9 @@ Jellyfin account. HTTP playback retains the identity of the viewer who
 opened the stream.
 
 Jellyfin stores neutral guide items. Rich fields are projected at request
-time after source and audience checks. Native images use synthetic Live TV
+time after source and audience checks. Folder allowlists qualify for rich
+metadata only when they cover every configured broadcast library. Rating,
+tag and blocked-folder rules retain the neutral-guide default. Native images use synthetic Live TV
 IDs and tags scoped to the viewer's Jellyfin session. Browser images use a
 same-origin, short-lived authorization cookie. See [artwork](artwork.md)
 for authorization, fallback and the boundary with unrelated Jellyfin

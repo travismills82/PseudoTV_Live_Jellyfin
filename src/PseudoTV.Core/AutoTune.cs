@@ -6,8 +6,8 @@ public sealed record AutoTuneOptions
 {
     public int MinimumItems { get; init; } = 3;
     public int MinimumMinutes { get; init; } = 60;
-    public int MaximumChannels { get; init; } = 75;
-    public int StartingNumber { get; init; } = 100;
+    public int MaximumChannels { get; init; } = 150;
+    public int StartingNumber { get; init; } = 1;
     public int NumberStep { get; init; } = 1;
     public int RecentDays { get; init; } = 30;
     public Guid[] IncludedLibraries { get; init; } = [];

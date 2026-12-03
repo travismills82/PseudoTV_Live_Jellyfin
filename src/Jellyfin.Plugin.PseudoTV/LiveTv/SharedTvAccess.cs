@@ -38,7 +38,26 @@ public sealed class SharedTvAccess(
     }
 
     internal bool MayPublishMetadata(NativeTvOptions options, IReadOnlyList<User> audience)
-        => options.PublishProgrammeMetadata && audience.All(user => !user.HasContentRestrictions());
+        => options.PublishProgrammeMetadata && audience.Count > 0 && options.SharedLibraryIds.Length > 0
+            && audience.All(user => !user.HasContentRestrictions() || HasMatchingFolderAllowlist(user, options.SharedLibraryIds));
+
+    private static bool HasMatchingFolderAllowlist(User user, Guid[] sharedLibraries)
+    {
+        // Each programme and its artwork still require a current shared-item check.
+        // A folder allowlist may qualify only when it covers the entire broadcast source set.
+        if (user.HasPermission(PermissionKind.EnableAllFolders)
+            || user.MaxParentalRatingScore.HasValue
+            || user.GetPreference(PreferenceKind.BlockedMediaFolders).Length > 0
+            || user.GetPreference(PreferenceKind.BlockedTags).Length > 0
+            || user.GetPreference(PreferenceKind.AllowedTags).Length > 0
+            || user.GetPreference(PreferenceKind.BlockUnratedItems).Length > 0)
+        {
+            return false;
+        }
+
+        var allowedFolders = user.GetPreferenceValues<Guid>(PreferenceKind.EnabledFolders);
+        return sharedLibraries.All(allowedFolders.Contains);
+    }
 
     internal bool TryAuthorizeRequest(out Guid viewerId)
     {

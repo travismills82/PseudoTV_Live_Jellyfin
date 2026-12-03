@@ -9,6 +9,17 @@ public sealed class AutoTuneAndMigrationTests
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void AutotuneDefaultsStartAtOneAndPermitUpTo150Channels()
+    {
+        var options = new AutoTuneOptions();
+        var media = new[] { Media(1, "First", 70), Media(2, "Second", 80), Media(3, "Third", 90) };
+        var channels = AutoTune.Generate(media, options, [], Now);
+
+        Assert.Equal(150, options.MaximumChannels);
+        Assert.Equal(1, channels[0].Number);
+    }
+
+    [Fact]
     public void AutoTunePreservesRenamedChannelsAndUsesOnlyEligibleLibraryItems()
     {
         var media = new[]

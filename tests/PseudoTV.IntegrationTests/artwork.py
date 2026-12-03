@@ -237,6 +237,20 @@ def main():
         saved_image = route(station)
         policy = api("Users/" + viewer_id)["Policy"]
         policy["EnableAllFolders"] = False
+        policy["EnabledFolders"] = [fixture["ItemId"]]
+        api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
+        limited_station, limited_grant = channel(viewer)
+        assert limited_station["Name"] == station["Name"], "A viewer with the shared source on their allowlist should see the station name"
+        assert dimensions(get_image(route(limited_station), cookie=limited_grant)) == (49, 35)
+        programmes, _ = native("LiveTv/Programs?" + urlencode({"channelIds": CHANNEL["native"], "limit": 5}), viewer)
+        assert programmes["Items"] and all(row["Name"].startswith("PseudoTV Fixture") for row in programmes["Items"])
+
+        policy["BlockedTags"] = ["Qualification restricted"]
+        api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
+        get_image(saved_image, cookie=limited_grant, expected=404)
+        assert next(c for c in api("LiveTv/Channels", token=viewer)["Items"] if c["Id"] == CHANNEL["native"])["Name"] == "PseudoTV 11"
+        policy["BlockedTags"] = []
+
         policy["EnabledFolders"] = []
         api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
         get_image(saved_image, cookie=grant, expected=404)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.7 development
+
+- Restore native guide details and artwork when an account’s folder allowlist covers all configured broadcast libraries. Programme and image requests still check current access to each source.
+- Start Autotune at channel 1 and set the default maximum to 150 automatic channels.
+
 ## 0.2.0.6 development
 
 - Keep live captions visible above station graphics and reclaim abandoned subtitle render files on restart.
