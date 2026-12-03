@@ -24,19 +24,29 @@ public sealed record LibrarySnapshot(
     bool Truncated)
 {
     public static LibrarySnapshot Empty { get; } = new([], [], DateTimeOffset.MinValue, false);
+    public long Revision { get; init; }
+    public bool FullScan { get; init; }
+    public int ItemsInspected { get; init; }
+    public int GroupsInspected { get; init; }
 }
 
 public sealed class LibraryIndex : IDisposable
 {
     private const int ItemLimit = 150_000;
+    private const int GroupLimit = 10_000;
+    private const int MaximumPendingChanges = 4096;
+    private const int MaximumScopedItems = 25_000;
     private static readonly BaseItemKind[] MediaTypes =
         [BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.MusicVideo, BaseItemKind.Audio, BaseItemKind.Video];
     private static readonly ImageType[] LogoTypes = [ImageType.Logo, ImageType.Primary, ImageType.Thumb];
     private static readonly BaseItemKind[] GroupTypes = [BaseItemKind.BoxSet, BaseItemKind.Playlist];
     private readonly ILibraryManager _library;
     private readonly object _changes = new();
-    private readonly HashSet<Guid> _dirty = [];
+    private readonly Dictionary<Guid, ChangeKind> _dirty = [];
     private bool _scanRequired = true;
+    private LibraryRoot[] _roots = [];
+    private Dictionary<Guid, IndexedGroup> _groups = [];
+    private Dictionary<Guid, Membership> _memberships = [];
     private LibrarySnapshot _snapshot = LibrarySnapshot.Empty;
 
     public LibraryIndex(ILibraryManager library)
@@ -49,10 +59,21 @@ public sealed class LibraryIndex : IDisposable
 
     public LibrarySnapshot Snapshot => Volatile.Read(ref _snapshot);
 
+    public bool HasPendingChanges
+    {
+        get
+        {
+            lock (_changes)
+            {
+                return _scanRequired || _dirty.Count > 0;
+            }
+        }
+    }
+
     // Refresh is serialized by the lineup coordinator.
     public LibrarySnapshot Refresh(bool force, CancellationToken cancellationToken)
     {
-        Guid[] dirty;
+        KeyValuePair<Guid, ChangeKind>[] dirty;
         bool fullScan;
         lock (_changes)
         {
@@ -62,22 +83,39 @@ public sealed class LibraryIndex : IDisposable
             _scanRequired = false;
         }
 
-        if (!fullScan && dirty.Length == 0)
-        {
-            return Snapshot;
-        }
-
         try
         {
-            var refreshed = fullScan ? Rebuild(cancellationToken) : Update(dirty, cancellationToken);
-            Volatile.Write(ref _snapshot, refreshed);
-            return refreshed;
+            cancellationToken.ThrowIfCancellationRequested();
+            var roots = ReadRoots();
+            fullScan |= !SameRoots(roots, compareNames: false);
+            if (!fullScan && dirty.Length == 0 && SameRoots(roots, compareNames: true))
+            {
+                return Snapshot;
+            }
+
+            return fullScan ? Rebuild(roots, cancellationToken) : Update(roots, dirty, cancellationToken);
         }
         catch
         {
             lock (_changes)
             {
-                _scanRequired = true;
+                if (fullScan || _scanRequired)
+                {
+                    RequireScan();
+                }
+                else
+                {
+                    foreach (var (id, kind) in dirty)
+                    {
+                        if (_dirty.Count == MaximumPendingChanges && !_dirty.ContainsKey(id))
+                        {
+                            RequireScan();
+                            break;
+                        }
+
+                        _dirty.TryAdd(id, kind);
+                    }
+                }
             }
 
             throw;
@@ -222,120 +260,349 @@ public sealed class LibraryIndex : IDisposable
 
     private void Invalidate(object? sender, ItemChangeEventArgs change)
     {
-        if (change.Item is not { } item || item is LiveTvChannel or LiveTvProgram)
+        if (change.Item is not { SourceType: SourceType.Library } item || item is LiveTvChannel or LiveTvProgram || item.Id == Guid.Empty)
+        {
+            return;
+        }
+
+        var kind = item switch
+        {
+            BoxSet or Playlist => ChangeKind.Group,
+            CollectionFolder or UserRootFolder or AggregateFolder => ChangeKind.Root,
+            Folder => ChangeKind.Folder,
+            Video or Audio => ChangeKind.Item,
+            _ => ChangeKind.None
+        };
+        if (kind == ChangeKind.None || kind == ChangeKind.Folder && change.UpdateReason is ItemUpdateType.None or ItemUpdateType.ImageUpdate)
         {
             return;
         }
 
         lock (_changes)
         {
-            if (item is Folder || _dirty.Count >= 4096)
+            if (!_scanRequired && _dirty.Count == MaximumPendingChanges && !_dirty.ContainsKey(item.Id))
             {
-                _scanRequired = true;
-                _dirty.Clear();
+                RequireScan();
             }
-            else
+            else if (!_scanRequired)
             {
-                _dirty.Add(item.Id);
+                _dirty[item.Id] = kind;
             }
         }
     }
 
-    private LibrarySnapshot Rebuild(CancellationToken cancellationToken)
+    private void RequireScan()
     {
-        var sources = _library.GetVirtualFolders()
-            .Where(folder => Guid.TryParse(folder.ItemId, out _))
-            .Select(folder => new LibrarySource(Guid.Parse(folder.ItemId), folder.Name, "Library"))
-            .OrderBy(source => source.Id)
-            .ToList();
+        _scanRequired = true;
+        _dirty.Clear();
+    }
+
+    private LibraryRoot[] ReadRoots() => _library.GetVirtualFolders()
+        .Where(folder => Guid.TryParse(folder.ItemId, out _))
+        .Select(folder => new LibraryRoot(new LibrarySource(Guid.Parse(folder.ItemId), folder.Name, "Library"),
+            folder.Locations.Order(StringComparer.Ordinal).ToArray()))
+        .OrderBy(root => root.Source.Id)
+        .ToArray();
+
+    private bool SameRoots(LibraryRoot[] roots, bool compareNames) =>
+        roots.Length == _roots.Length && roots.Zip(_roots).All(pair => pair.First.Source.Id == pair.Second.Source.Id
+            && (!compareNames || pair.First.Source.Name == pair.Second.Source.Name)
+            && pair.First.Locations.AsSpan().SequenceEqual(pair.Second.Locations));
+
+    private LibrarySnapshot Rebuild(LibraryRoot[] roots, CancellationToken cancellationToken)
+    {
         var items = new Dictionary<Guid, MediaItem>();
         var parents = new Dictionary<Guid, Guid[]>();
         var truncated = false;
-        foreach (var source in sources)
+        var inspected = 0;
+        foreach (var root in roots)
         {
-            foreach (var item in _library.GetItemList(Query(MediaTypes, source.Id, ItemLimit + 1)))
+            cancellationToken.ThrowIfCancellationRequested();
+            var rows = _library.GetItemList(Query(MediaTypes, root.Source.Id, ItemLimit + 1));
+            truncated |= rows.Count > ItemLimit;
+            foreach (var item in rows)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                inspected++;
+                if (items.ContainsKey(item.Id) || Map(item, root.Source.Id, parents) is not { } media)
+                {
+                    continue;
+                }
+
                 if (items.Count == ItemLimit)
                 {
                     truncated = true;
                     break;
                 }
 
-                if (!items.ContainsKey(item.Id) && Map(item, source.Id, parents) is { } media)
-                {
-                    items.Add(media.Id, media);
-                }
+                items.Add(media.Id, media);
             }
         }
 
-        foreach (var group in _library.GetItemList(Query(GroupTypes, Guid.Empty, 10_000)).OfType<Folder>())
+        var rowsByGroup = _library.GetItemList(Query(GroupTypes, Guid.Empty, GroupLimit + 1)).OfType<Folder>().ToArray();
+        var groups = new Dictionary<Guid, IndexedGroup>();
+        foreach (var group in rowsByGroup.Take(GroupLimit))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var collection = group is BoxSet;
-            sources.Add(new LibrarySource(group.Id, group.Name, collection ? "Collection" : "Playlist"));
-            foreach (var entry in group.GetLinkedChildren())
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var members = entry is Folder
-                    ? _library.GetItemList(Query(MediaTypes, entry.Id, ItemLimit))
-                    : [entry];
-                foreach (var member in members)
-                {
-                    if (items.TryGetValue(member.Id, out var media))
-                    {
-                        items[member.Id] = collection
-                            ? media with { CollectionIds = AddId(media.CollectionIds, group.Id) }
-                            : media with { PlaylistIds = AddId(media.PlaylistIds, group.Id) };
-                    }
-                }
-            }
+            groups[group.Id] = ReadGroup(group, cancellationToken);
         }
 
-        return new LibrarySnapshot(items.Values.OrderBy(item => item.Id).ToArray(),
-            sources.OrderBy(source => source.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
-            DateTimeOffset.UtcNow, truncated);
+        return Publish(roots, items, groups, truncated || rowsByGroup.Length > GroupLimit, true, inspected, groups.Count,
+            cancellationToken);
     }
 
-    private LibrarySnapshot Update(Guid[] dirty, CancellationToken cancellationToken)
+    private LibrarySnapshot Update(LibraryRoot[] roots, KeyValuePair<Guid, ChangeKind>[] dirty, CancellationToken cancellationToken)
     {
         var old = Snapshot;
         if (old.Truncated)
         {
-            return Rebuild(cancellationToken);
+            return Rebuild(roots, cancellationToken);
+        }
+
+        var folders = dirty.Where(change => change.Value == ChangeKind.Folder).Select(change => change.Key).ToHashSet();
+        var changedGroups = dirty.Where(change => change.Value == ChangeKind.Group).Select(change => change.Key).ToHashSet();
+        var affected = dirty.Where(change => change.Value == ChangeKind.Item).Select(change => change.Key).ToHashSet();
+        var replacements = new Dictionary<Guid, BaseItem>();
+        if (folders.Count > 0)
+        {
+            foreach (var media in old.Items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (media.AncestorIds.Any(folders.Contains))
+                {
+                    affected.Add(media.Id);
+                }
+            }
+
+            if (affected.Count > MaximumScopedItems)
+            {
+                return Rebuild(roots, cancellationToken);
+            }
+
+            foreach (var id in folders)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_library.GetItemById(id) is not Folder folder || folder.GetParents().Any(parent => folders.Contains(parent.Id)))
+                {
+                    continue;
+                }
+
+                var descendants = _library.GetItemList(Query(MediaTypes, id, MaximumScopedItems + 1));
+                if (descendants.Count > MaximumScopedItems)
+                {
+                    return Rebuild(roots, cancellationToken);
+                }
+
+                foreach (var item in descendants)
+                {
+                    affected.Add(item.Id);
+                    replacements[item.Id] = item;
+                }
+
+                if (affected.Count > MaximumScopedItems)
+                {
+                    return Rebuild(roots, cancellationToken);
+                }
+            }
         }
 
         var items = old.Items.ToDictionary(item => item.Id);
         var parents = new Dictionary<Guid, Guid[]>();
-        foreach (var id in dirty)
+        var libraryIds = roots.Select(root => root.Source.Id).ToHashSet();
+        var libraryByParent = new Dictionary<Guid, Guid>();
+        var changedAncestors = new HashSet<Guid>(folders);
+        foreach (var id in affected)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_library.GetItemById(id) is not { } item)
+            if (items.TryGetValue(id, out var previous))
+            {
+                changedAncestors.UnionWith(previous.AncestorIds);
+            }
+
+            var item = replacements.GetValueOrDefault(id) ?? _library.GetItemById(id);
+            if (item is null || FindLibrary(item) is not { } libraryId || Map(item, libraryId, parents) is not { } media)
             {
                 items.Remove(id);
                 continue;
             }
 
-            var libraryId = _library.GetCollectionFolders(item).Select(folder => folder.Id).Order().FirstOrDefault();
-            if (libraryId == Guid.Empty || Map(item, libraryId, parents) is not { } updated)
-            {
-                items.Remove(id);
-                continue;
-            }
-
-            if (!items.TryGetValue(id, out var previous))
-            {
-                return Rebuild(cancellationToken);
-            }
-
-            items[id] = updated with { CollectionIds = previous.CollectionIds, PlaylistIds = previous.PlaylistIds };
+            changedAncestors.UnionWith(media.AncestorIds);
+            items[id] = media;
         }
 
-        return old with
+        if (items.Count > ItemLimit)
         {
-            Items = items.Values.OrderBy(item => item.Id).ToArray(),
-            RefreshedAt = DateTimeOffset.UtcNow
+            return Rebuild(roots, cancellationToken);
+        }
+
+        if (affected.Count > 0 || folders.Count > 0 || changedGroups.Count > 0)
+        {
+            foreach (var (id, group) in _groups)
+            {
+                if (group.NeedsLinkRecheck || group.FolderLinks.Overlaps(changedAncestors))
+                {
+                    changedGroups.Add(id);
+                }
+            }
+        }
+
+        var groups = changedGroups.Count == 0 ? _groups : new Dictionary<Guid, IndexedGroup>(_groups);
+        foreach (var id in changedGroups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_library.GetItemById(id) is Folder group && group is BoxSet or Playlist)
+            {
+                groups[id] = ReadGroup(group, cancellationToken);
+            }
+            else
+            {
+                groups.Remove(id);
+            }
+        }
+
+        return groups.Count > GroupLimit
+            ? Rebuild(roots, cancellationToken)
+            : Publish(roots, items, groups, false, false, affected.Count, changedGroups.Count, cancellationToken);
+
+        Guid? FindLibrary(BaseItem item)
+        {
+            var parentId = item.GetParent() is null or AggregateFolder ? item.Id : item.ParentId;
+            if (!libraryByParent.TryGetValue(parentId, out var libraryId))
+            {
+                libraryId = _library.GetCollectionFolders(item).Select(folder => folder.Id)
+                    .Where(libraryIds.Contains).Order().FirstOrDefault();
+                libraryByParent[parentId] = libraryId;
+            }
+
+            return libraryId == Guid.Empty ? null : libraryId;
+        }
+    }
+
+    private IndexedGroup ReadGroup(Folder group, CancellationToken cancellationToken)
+    {
+        var linked = group.GetLinkedChildren();
+        var members = new HashSet<Guid>();
+        var folders = new HashSet<Guid>();
+        var needsLinkRecheck = linked.Count != group.LinkedChildren.Length;
+        foreach (var entry in linked)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry is not Folder)
+            {
+                members.Add(entry.Id);
+                continue;
+            }
+
+            folders.Add(entry.Id);
+            // These virtual folders can expand through Jellyfin links instead of physical ancestry.
+            needsLinkRecheck |= entry is BoxSet or Playlist or CollectionFolder or UserView;
+            foreach (var member in _library.GetItemList(Query(MediaTypes, entry.Id, ItemLimit)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                members.Add(member.Id);
+            }
+        }
+
+        return new IndexedGroup(new LibrarySource(group.Id, group.Name, group is BoxSet ? "Collection" : "Playlist"),
+            members, folders, needsLinkRecheck);
+    }
+
+    private LibrarySnapshot Publish(LibraryRoot[] roots, Dictionary<Guid, MediaItem> items, Dictionary<Guid, IndexedGroup> groups,
+        bool truncated, bool fullScan, int inspected, int groupsInspected, CancellationToken cancellationToken)
+    {
+        var old = Snapshot;
+        var memberships = ReferenceEquals(groups, _groups) ? _memberships : GetMemberships(groups, cancellationToken);
+        var indexed = new MediaItem[items.Count];
+        var position = 0;
+        var previousPosition = 0;
+        foreach (var (id, item) in items.OrderBy(pair => pair.Key))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var membership = memberships.GetValueOrDefault(id);
+            var collections = membership?.Collections ?? [];
+            var playlists = membership?.Playlists ?? [];
+            var media = ReferenceEquals(item.CollectionIds, collections) && ReferenceEquals(item.PlaylistIds, playlists)
+                ? item : item with { CollectionIds = collections, PlaylistIds = playlists };
+            while (previousPosition < old.Items.Length && old.Items[previousPosition].Id.CompareTo(id) < 0)
+            {
+                previousPosition++;
+            }
+
+            indexed[position++] = previousPosition < old.Items.Length && old.Items[previousPosition].Id == id
+                ? PreserveReference(old.Items[previousPosition], media) : media;
+        }
+
+        var sources = roots.Select(root => root.Source).Concat(groups.Values.Select(group => group.Source))
+            .OrderBy(source => source.Name, StringComparer.OrdinalIgnoreCase).ThenBy(source => source.Id).ToArray();
+        var itemsChanged = indexed.Length != old.Items.Length ||
+            indexed.Zip(old.Items).Any(pair => !ReferenceEquals(pair.First, pair.Second));
+        var sourcesChanged = !sources.AsSpan().SequenceEqual(old.Sources);
+        var revision = itemsChanged || sourcesChanged || truncated != old.Truncated ? old.Revision + 1 : old.Revision;
+        var snapshot = new LibrarySnapshot(itemsChanged ? indexed : old.Items, sourcesChanged ? sources : old.Sources,
+            DateTimeOffset.UtcNow, truncated)
+        {
+            Revision = revision,
+            FullScan = fullScan,
+            ItemsInspected = inspected,
+            GroupsInspected = groupsInspected
         };
+        cancellationToken.ThrowIfCancellationRequested();
+        _roots = roots;
+        _groups = groups;
+        _memberships = memberships;
+        Volatile.Write(ref _snapshot, snapshot);
+        return snapshot;
+    }
+
+    private static Dictionary<Guid, Membership> GetMemberships(
+        Dictionary<Guid, IndexedGroup> groups, CancellationToken cancellationToken)
+    {
+        var byItem = new Dictionary<Guid, (List<Guid>? Collections, List<Guid>? Playlists)>();
+        foreach (var group in groups.Values.OrderBy(group => group.Source.Id))
+        {
+            var collection = group.Source.Kind == "Collection";
+            foreach (var id in group.Members)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var member = byItem.GetValueOrDefault(id);
+                if (collection)
+                {
+                    (member.Collections ??= []).Add(group.Source.Id);
+                }
+                else
+                {
+                    (member.Playlists ??= []).Add(group.Source.Id);
+                }
+
+                byItem[id] = member;
+            }
+        }
+
+        return byItem.ToDictionary(pair => pair.Key,
+            pair => new Membership(pair.Value.Collections?.ToArray() ?? [], pair.Value.Playlists?.ToArray() ?? []));
+    }
+
+    private static MediaItem PreserveReference(MediaItem previous, MediaItem current)
+    {
+        if (ReferenceEquals(previous, current))
+        {
+            return previous;
+        }
+
+        var value = current with
+        {
+            Genres = Reuse(previous.Genres, current.Genres),
+            Tags = Reuse(previous.Tags, current.Tags),
+            Studios = Reuse(previous.Studios, current.Studios),
+            Networks = Reuse(previous.Networks, current.Networks),
+            Languages = Reuse(previous.Languages, current.Languages),
+            AncestorIds = Reuse(previous.AncestorIds, current.AncestorIds),
+            CollectionIds = Reuse(previous.CollectionIds, current.CollectionIds),
+            PlaylistIds = Reuse(previous.PlaylistIds, current.PlaylistIds)
+        };
+        return previous == value ? previous : value;
+
+        static T[] Reuse<T>(T[] previous, T[] candidate) => previous.AsSpan().SequenceEqual(candidate) ? previous : candidate;
     }
 
     private static InternalItemsQuery Query(BaseItemKind[] types, Guid parentId, int limit) => new()
@@ -400,14 +667,17 @@ public sealed class LibraryIndex : IDisposable
             PremiereDate = item.PremiereDate is { } premiere ? new DateTimeOffset(premiere.ToUniversalTime()) : null,
             DateAdded = new DateTimeOffset(item.DateCreated.ToUniversalTime()),
             ArtworkItemId = item.HasImage(MediaBrowser.Model.Entities.ImageType.Primary) ? item.Id : null,
-            Genres = item.Genres.Length > 0 ? item.Genres : series?.Genres ?? [],
-            Tags = item.Tags,
-            Studios = item.Studios,
-            Networks = series?.Studios ?? [],
+            Genres = (item.Genres.Length > 0 ? item.Genres : series?.Genres ?? []).ToArray(),
+            Tags = item.Tags.ToArray(),
+            Studios = item.Studios.ToArray(),
+            Networks = series?.Studios.ToArray() ?? [],
             Languages = string.IsNullOrWhiteSpace(originalLanguage) ? [] : [originalLanguage],
             AncestorIds = ancestors
         };
     }
 
-    private static Guid[] AddId(Guid[] ids, Guid id) => ids.Contains(id) ? ids : [.. ids, id];
+    private enum ChangeKind { None, Item, Folder, Group, Root }
+    private sealed record LibraryRoot(LibrarySource Source, string[] Locations);
+    private sealed record IndexedGroup(LibrarySource Source, HashSet<Guid> Members, HashSet<Guid> FolderLinks, bool NeedsLinkRecheck);
+    private sealed record Membership(Guid[] Collections, Guid[] Playlists);
 }

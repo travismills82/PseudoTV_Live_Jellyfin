@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Jellyfin.Plugin.PseudoTV.Configuration;
 using Jellyfin.Plugin.PseudoTV.Library;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
@@ -12,6 +14,7 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lazy<LineupState> _initial = new(store.Read);
     private LineupState? _published;
+    private LibrarySnapshot? _scheduledLibrary;
 
     public LineupState State => Volatile.Read(ref _published) ?? _initial.Value;
 
@@ -68,12 +71,35 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
             {
                 configuration = update(previous.Configuration, snapshot);
             }
-            else if (configuration.RefreshAutomaticChannels)
+            else if (configuration.RefreshAutomaticChannels && !snapshot.Truncated)
             {
-                var generated = GenerateAutomatic(configuration, snapshot, now);
-                if (generated.Channels.Length != configuration.Channels.Length)
+                configuration = GenerateAutomatic(configuration, snapshot, now, configuration.AutomaticAdditionsPerRefresh);
+            }
+
+            var fingerprint = previous.ScheduledLibraryFingerprint;
+            if (!snapshot.Truncated && (!ReferenceEquals(_scheduledLibrary, snapshot) || fingerprint is null))
+            {
+                fingerprint = await Fingerprint(snapshot.Items, cancellationToken).ConfigureAwait(false);
+            }
+
+            var libraryChanged = !string.Equals(previous.ScheduledLibraryFingerprint, fingerprint, StringComparison.Ordinal);
+            if (ReferenceEquals(configuration, previous.Configuration) && !forceLibrary && !regenerate && !libraryChanged
+                && previous.LastScheduleRefresh is DateTimeOffset last && now >= last && now - last < TimeSpan.FromMinutes(1))
+            {
+                return previous;
+            }
+
+            IReadOnlyList<MediaItem>? changedItems = null;
+            if (!regenerate && libraryChanged && configuration.RefreshFutureProgrammingOnLibraryChange)
+            {
+                if (_scheduledLibrary is null)
                 {
-                    configuration = generated;
+                    // Changes while the server was stopped are known by fingerprint only.
+                    regenerate = true;
+                }
+                else
+                {
+                    changedItems = Changes(_scheduledLibrary.Items, snapshot.Items);
                 }
             }
 
@@ -87,16 +113,22 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
             }
 
             var schedules = Scheduler.ExtendAll(configuration.Channels.Where(channel => channel.Enabled), configuration.Defaults,
-                snapshot.Items, previous.Schedules, configuration.Schedule, now, regenerate, cancellationToken);
+                snapshot.Items, previous.Schedules, configuration.Schedule, now, regenerate, cancellationToken, changedItems);
 
             var next = previous with
             {
                 Configuration = configuration,
                 Schedules = schedules,
                 LastScheduleRefresh = now,
+                ScheduledLibraryFingerprint = fingerprint,
                 KodiRollback = kodiRollback
             };
             await store.Save(next, cancellationToken).ConfigureAwait(false);
+            if (!snapshot.Truncated)
+            {
+                _scheduledLibrary = snapshot;
+            }
+
             Volatile.Write(ref _published, next);
             return next;
         }
@@ -106,34 +138,93 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
         }
     }
 
-    public static LineupConfiguration GenerateAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot, DateTimeOffset now)
+    public static LineupConfiguration GenerateAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot,
+        DateTimeOffset now, int? maximumAdditions = null)
     {
-        var options = GetAutomaticOptions(configuration, snapshot);
-        return options.MaximumChannels < 1 ? configuration :
-            configuration with { Channels = AutoTune.Generate(snapshot.Items, options, configuration.Channels, now) };
+        var options = GetAutomaticOptions(configuration, snapshot, maximumAdditions);
+        if (options.MaximumChannels < 1)
+        {
+            return configuration;
+        }
+
+        var channels = AutoTune.Generate(snapshot.Items, options, configuration.Channels, now, configuration.Defaults);
+        return channels.Length == configuration.Channels.Length ? configuration : configuration with { Channels = channels };
     }
 
     public static AutoTuneProposal PreviewAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot, DateTimeOffset now)
     {
         var options = GetAutomaticOptions(configuration, snapshot);
         return options.MaximumChannels < 1
-            ? new AutoTuneProposal(configuration.Channels, [new("Lineup", "Skip", Reason: "The channel limit has been reached.")], false)
-            : AutoTune.Preview(snapshot.Items, options, configuration.Channels, now);
+            ? new AutoTuneProposal(configuration.Channels, [new("Lineup", "Skip", Reason:
+                configuration.Broadcast.Enabled && options.IncludedLibraries.Length == 0
+                    ? "None of the selected Autotune libraries are shared for Live TV."
+                    : "The channel limit has been reached.")], false)
+            : AutoTune.Preview(snapshot.Items, options, configuration.Channels, now, configuration.Defaults);
     }
 
-    private static AutoTuneOptions GetAutomaticOptions(LineupConfiguration configuration, LibrarySnapshot snapshot)
+    private static AutoTuneOptions GetAutomaticOptions(LineupConfiguration configuration, LibrarySnapshot snapshot,
+        int? maximumAdditions = null)
     {
         if (snapshot.Truncated)
         {
             throw new ArgumentException("The media index reached its item limit. Narrow the source libraries before autotuning.");
         }
 
+        var automatic = configuration.Channels.Count(channel => channel.AutoKey is not null);
+        var maximum = Math.Min(configuration.AutoTune.MaximumChannels,
+            ConfigurationValidation.MaximumChannels - (configuration.Channels.Length - automatic));
+        if (maximumAdditions is int limit)
+        {
+            maximum = Math.Min(maximum, automatic + limit);
+        }
+
+        var included = configuration.AutoTune.IncludedLibraries;
+        if (configuration.Broadcast.Enabled)
+        {
+            var shared = configuration.Broadcast.SharedLibraryIds;
+            included = included.Length == 0 ? shared : included.Intersect(shared).ToArray();
+            if (included.Length == 0)
+            {
+                maximum = 0;
+            }
+        }
+
         return configuration.AutoTune with
         {
             SourceNames = snapshot.Sources.ToDictionary(source => source.Id, source => source.Name),
-            MaximumChannels = Math.Min(configuration.AutoTune.MaximumChannels,
-                ConfigurationValidation.MaximumChannels - configuration.Channels.Count(channel => channel.AutoKey is null))
+            IncludedLibraries = included,
+            MaximumChannels = maximum
         };
+    }
+
+    private static async Task<string> Fingerprint(MediaItem[] items, CancellationToken cancellationToken)
+    {
+        using var hash = SHA256.Create();
+        using var stream = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write, leaveOpen: true);
+        await JsonSerializer.SerializeAsync(stream, items, cancellationToken: cancellationToken).ConfigureAwait(false);
+        stream.FlushFinalBlock();
+        return Convert.ToHexString(hash.Hash!);
+    }
+
+    private static IReadOnlyList<MediaItem> Changes(MediaItem[] before, MediaItem[] after)
+    {
+        var previous = before.ToDictionary(item => item.Id);
+        var changes = new List<MediaItem>();
+        foreach (var item in after)
+        {
+            if (!previous.Remove(item.Id, out var prior))
+            {
+                changes.Add(item);
+            }
+            else if (!ReferenceEquals(prior, item))
+            {
+                changes.Add(prior);
+                changes.Add(item);
+            }
+        }
+
+        changes.AddRange(previous.Values);
+        return changes;
     }
 
     public void Dispose() => _gate.Dispose();

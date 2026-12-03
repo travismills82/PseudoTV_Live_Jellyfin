@@ -5,9 +5,20 @@ count, starting channel number and number step. Use the advanced settings
 to select included and excluded library IDs, media kinds, excluded genres,
 naming prefix and suffix, and automatic artwork selection.
 
-New configurations start at channel 1 and allow up to 150 automatic channels by default.
-Scheduled refreshes also add eligible automatic channels by default. Disable
-**Add new automatic channels during refresh** to keep the current lineup size.
+New configurations start at channel 1 and allow up to 250 automatic channels by
+default. Saved limits and existing channel numbers remain in place when upgrading.
+Scheduled refreshes normally add up to 25 eligible channels at a time. Adjust
+**Maximum additions per refresh**, or disable **Add new automatic channels
+during refresh** to hold the lineup size. Manual channels count separately.
+
+Choose which channel categories, media types and libraries can contribute to
+Autotune. Include and exclude lists refine the eligible libraries. When native
+broadcast is enabled, Autotune selects new channels only from the configured
+shared libraries. Clearing all channel categories stops new recommendations.
+**Skip equivalent automatic lineups** compares common automatic categories
+with existing stations that have the same eligible media and playback order.
+Recent, seasonal and dedicated source channels keep their own programming
+rules even when their current media pools overlap.
 
 Autotune groups actual library metadata into available movie, television,
 music and collection categories, plus mixed movie and television stations
@@ -16,6 +27,27 @@ in each type. It skips groups under the configured thresholds. A stable key deri
 occupied numbers. Repeated Autotune preserves already-created definitions,
 including their numbers, names and enabled state. The optional scheduled
 refresh adds newly qualifying categories to the existing lineup.
+
+## Library changes and future programming
+
+After Jellyfin indexes new or updated items, PseudoTV tracks the affected
+media, groups and folders. A normal lineup refresh processes those changes.
+Initial startup, library topology changes and unusually large event batches
+can require a complete index. The diagnostic panel shows which mode ran and
+how many items or groups it inspected.
+
+With **Update future programming when library content changes** enabled,
+affected stations can use new content after the protected window. PseudoTV
+preserves the current programme and linked clips in its programming run.
+Other stations extend their existing schedules. Turn that option off to keep
+published future programming and apply library changes through ordinary
+schedule extension.
+
+The Jellyfin scheduled task **Update PseudoTV lineup** runs every two hours by
+default. Use Jellyfin's scheduled-task controls to change its cadence or run it
+on demand. **Refresh the Jellyfin guide when the lineup updates** queues the
+stock native guide refresh after a successful schedule write. Streams still
+start on demand.
 
 Use Preview Autotune to review proposed stations, preserved stations and
 skipped categories with their reasons before using Apply. The revision check

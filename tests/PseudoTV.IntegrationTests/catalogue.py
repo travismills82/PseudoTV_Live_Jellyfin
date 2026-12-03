@@ -64,12 +64,21 @@ def restart():
 # Jellyfin loads the new watermark setting as disabled for pre-0.2.0.4
 # channel records. The old server cannot represent that same default.
 default_watermark = {"Enabled": False, "Position": "TopRight", "OpacityPercent": 70, "SizePercent": 10}
+new_defaults = {
+    "AutomaticAdditionsPerRefresh": 25,
+    "RefreshFutureProgrammingOnLibraryChange": True,
+    "PublishGuideOnLineupRefresh": True,
+    "SkipDuplicateLineups": True,
+    "IncludedCategories": ["Overview", "RecentlyAdded", "Genres", "Mixed", "Networks", "Studios",
+                           "Seasonal", "Decades", "Series", "Collections", "Playlists"],
+}
 
 
 def normalized(value):
     if isinstance(value, dict):
         return {key: normalized(item) for key, item in value.items()
-                if item is not None and (key != "Watermark" or item != default_watermark)}
+                if item is not None and (key != "Watermark" or item != default_watermark)
+                and (key not in new_defaults or item != new_defaults[key])}
     if isinstance(value, list):
         return [normalized(item) for item in value]
     return value

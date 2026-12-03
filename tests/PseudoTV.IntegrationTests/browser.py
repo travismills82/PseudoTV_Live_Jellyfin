@@ -30,10 +30,17 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Sign In", exact=True).click()
     page.wait_for_url("**/home*", timeout=15_000)
 
+    source_requests = []
+    page.on("request", lambda request: source_requests.append(request.url)
+            if "/PseudoTV/Sources" in request.url else None)
     page.goto(site + "#/configurationpage?name=PseudoTV")
     dashboard = page.locator("#pseudoTvConfiguration")
     expect(dashboard.locator("[data-workspace]")).to_be_visible(timeout=15_000)
     expect(dashboard.get_by_text("11 · Synthetic Linear", exact=True)).to_be_visible()
+    assert not source_requests, "Opening the channel list should not fetch or scan media sources"
+    dashboard.locator("[data-channel-origin]").select_option("manual")
+    expect(dashboard.locator("[data-channels] .pseudotv-channel")).to_have_count(1)
+    dashboard.locator("[data-channel-origin]").select_option("all")
     first_row = dashboard.locator("[data-channels] .pseudotv-channel").first
     expect(first_row.locator(".pseudotv-actions").get_by_role("button", name="Edit")).to_be_visible()
     neutral_buttons = dashboard.locator("nav button, [data-channels] .pseudotv-actions button")
@@ -52,6 +59,13 @@ with sync_playwright() as playwright:
     dashboard.get_by_role("button", name="Settings", exact=True).click()
     settings_panel = dashboard.locator("[data-settings-panel]")
     expect(settings_panel.locator("fieldset").first).to_be_visible()
+    assert source_requests, "Opening settings should load source selectors on demand"
+    expect(settings_panel.locator('[name="AutomaticAdditionsPerRefresh"]')).to_have_value("25")
+    expect(settings_panel.locator('[name="RefreshFutureProgrammingOnLibraryChange"]')).to_be_checked()
+    expect(settings_panel.locator('[name="PublishGuideOnLineupRefresh"]')).to_be_checked()
+    assert "Genres" in settings_panel.locator('[name="IncludedCategories"]').evaluate(
+        "field => [...field.selectedOptions].map(option => option.value)"
+    )
     desktop = settings_panel.locator(".pseudotv-fields").first.evaluate(
         "row => Array.from(row.querySelectorAll('input'), input => input.getBoundingClientRect().x)"
     )

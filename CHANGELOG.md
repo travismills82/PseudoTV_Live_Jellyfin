@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0.13 development
+
+- Default to channel 1 and a 250-channel Autotune maximum. Add supported category, library and media-type controls, equivalent-lineup filtering and a separate automatic growth limit per refresh.
+- Consume incremental Jellyfin media, folder and group changes. Update affected future schedules after the protected window and queue the native guide after successful lineup refresh.
+- Let the channel list open before source selection loads. Add an automatic/manual list filter and cache generated station badges with a size limit.
+
 ## 0.2.0.12 development
 
 - Give broad channels named station badges. Dedicated series, collection and playlist channels can use their source artwork.

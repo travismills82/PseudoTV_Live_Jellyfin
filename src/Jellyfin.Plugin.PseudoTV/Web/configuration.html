@@ -1,4 +1,4 @@
-<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.Dashboard.js">
+<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.Lineup.js">
   <style>
     #pseudoTvConfiguration .pseudotv-shell {
       --pseudotv-line: color-mix(in srgb, currentColor 24%, transparent);
@@ -31,7 +31,7 @@
       align-items: end;
     }
     #pseudoTvConfiguration .pseudotv-search {
-      grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr));
+      grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr));
     }
     #pseudoTvConfiguration label:has(> input, > select, > textarea),
     #pseudoTvConfiguration .pseudotv-field {
@@ -155,6 +155,7 @@
             <label>Search channels <input type="search" data-channel-search></label>
             <label>Sort <select data-channel-sort><option value="number">Channel number</option><option value="name">Name</option><option value="group">Group</option></select></label>
             <label>Show <select data-channel-state><option value="all">All channels</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
+            <label>Created by <select data-channel-origin><option value="all">Any source</option><option value="automatic">Autotune</option><option value="manual">Manual setup</option></select></label>
           </div>
           <div class="pseudotv-actions">
             <button is="emby-button" type="button" class="raised button-submit" data-create>Create channel</button>
@@ -283,7 +284,7 @@
         </section>
         <details class="pseudotv-panel" data-settings-panel>
           <summary>Configuration</summary>
-          <form data-settings>
+          <form data-settings hidden>
             <fieldset>
             <legend>Autotune</legend>
             <p class="pseudotv-fields"><label>Minimum items <input name="MinimumItems" type="number" min="1"></label>
@@ -291,14 +292,24 @@
             <label>Maximum automatic channels <input name="MaximumChannels" type="number" min="1" max="500"></label></p>
             <p class="pseudotv-fields"><label>Starting number <input name="StartingNumber" type="number" min="1" max="999999"></label>
             <label>Number step <input name="NumberStep" type="number" min="1" max="1000"></label>
-            <label><input name="RefreshAutomaticChannels" type="checkbox"> Add new automatic channels during refresh</label></p>
-            <p>The limit applies to automatic channels. Manually created channels are counted separately.</p>
+            <label>Maximum additions per refresh <input name="AutomaticAdditionsPerRefresh" type="number" min="1" max="500"></label></p>
+            <p><label><input name="RefreshAutomaticChannels" type="checkbox"> Add new automatic channels during refresh</label></p>
+            <p><label><input name="SkipDuplicateLineups" type="checkbox"> Skip equivalent automatic lineups</label></p>
+            <p class="pseudotv-fields"><label>Channel categories <select name="IncludedCategories" multiple size="6"></select></label>
+            <label>Media types <select name="IncludedKinds" multiple size="6"></select></label></p>
+            <p class="pseudotv-fields"><label>Include libraries <select name="IncludedLibraries" multiple size="5"></select></label>
+            <label>Exclude libraries <select name="ExcludedLibraries" multiple size="5"></select></label></p>
+            <p><label>Exclude genres <input name="ExcludedGenres" placeholder="Separated by commas"></label></p>
+            <p>The overall limit excludes manual channels. The per-refresh limit applies to background and lineup refreshes. Use Preview Autotune to review a larger batch. Leaving media types or included libraries empty allows all eligible values.</p>
             </fieldset>
             <fieldset>
             <legend>Scheduling and programme guide</legend>
             <p class="pseudotv-fields"><label>Guide days <input name="GuideDays" type="number" min="1" max="31"></label>
             <label>Protected minutes <input name="ProtectedMinutes" type="number" min="0" max="1440"></label>
             <label>Time zone <input name="TimeZoneId" maxlength="128"></label></p>
+            <p><label><input name="RefreshFutureProgrammingOnLibraryChange" type="checkbox"> Update future programming when library content changes</label></p>
+            <p><label><input name="PublishGuideOnLineupRefresh" type="checkbox"> Refresh the Jellyfin guide when the lineup updates</label></p>
+            <p>Currently airing programmes and the protected window retain their scheduled slots.</p>
             <p class="pseudotv-fields"><label><input name="BroadcastEnabled" type="checkbox"> Enable native Live TV</label>
             <label>Shared libraries <select name="SharedLibraryIds" multiple size="6"></select></label></p>
             <p>Shared channels are available only when their content is accessible to every enabled Jellyfin account.</p>

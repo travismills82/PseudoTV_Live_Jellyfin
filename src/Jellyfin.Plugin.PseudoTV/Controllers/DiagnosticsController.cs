@@ -27,6 +27,7 @@ public sealed class DiagnosticsController(
     {
         var state = lineup.State;
         var channels = state.Configuration.Channels;
+        var snapshot = library.Snapshot;
         return Ok(new
         {
             PluginVersion = typeof(Plugin).Assembly.GetName().Version?.ToString(),
@@ -35,10 +36,15 @@ public sealed class DiagnosticsController(
             EnabledChannels = channels.Count(channel => channel.Enabled),
             ScheduledChannels = state.Schedules.Count,
             BroadcastEnabled = state.Configuration.Broadcast.Enabled,
-            LibraryItemCount = library.Snapshot.Items.Length,
-            LastLibraryRefresh = library.Snapshot.RefreshedAt == DateTimeOffset.MinValue
+            LibraryItemCount = snapshot.Items.Length,
+            LibraryIndexRevision = snapshot.Revision,
+            LibraryFullScan = snapshot.FullScan,
+            LibraryItemsInspected = snapshot.ItemsInspected,
+            LibraryGroupsInspected = snapshot.GroupsInspected,
+            LibraryChangesPending = library.HasPendingChanges,
+            LastLibraryRefresh = snapshot.RefreshedAt == DateTimeOffset.MinValue
                 ? (DateTimeOffset?)null
-                : library.Snapshot.RefreshedAt,
+                : snapshot.RefreshedAt,
             state.LastScheduleRefresh,
             StorageBytes = store.StorageBytes,
             Streaming = streams.GetDiagnostics(),

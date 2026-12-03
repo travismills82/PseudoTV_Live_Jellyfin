@@ -147,7 +147,7 @@ public sealed class AutoTuneCategoriesTests
             Channel() with { Id = Id(11), Number = last - 2 },
             Channel() with { Id = Id(12), Number = 15, Name = "Customized", Enabled = false, AutoKey = "movie/all" }
         };
-        var options = Options with { MaximumChannels = 2, StartingNumber = last - 4, NumberStep = 2 };
+        var options = Options with { MaximumChannels = 2, StartingNumber = last - 4, NumberStep = 2, SkipDuplicateLineups = false };
         var quota = AutoTune.Preview(library, options, existing, Now);
         var created = Assert.Single(quota.Channels, channel => !existing.Any(item => item.Id == channel.Id));
         Assert.Equal(last, created.Number);
@@ -160,6 +160,104 @@ public sealed class AutoTuneCategoriesTests
         Assert.Equal(quota.Channels.Select(channel => channel.Id), exhausted.Channels.Select(channel => channel.Id));
         Assert.Contains(quota.Decisions, decision => decision.Reason == "The automatic channel limit has been reached.");
         Assert.Contains(exhausted.Decisions, decision => decision.Reason == "No channel numbers are available.");
+    }
+
+    [Fact]
+    public void SelectedMusicGenresPreserveExistingManualAndAutomaticEdits()
+    {
+        var rock = Media(1, "Rock track") with { Kind = MediaKind.Audio, Genres = ["Rock"] };
+        var pop = Media(2, "Pop track") with { Kind = MediaKind.Audio, Genres = ["Pop"] };
+        var soul = Media(3, "Soul track") with { Kind = MediaKind.Audio, Genres = ["Soul"] };
+        var film = Media(4, "Music documentary") with { Genres = ["Rock"] };
+        var options = Options with
+        {
+            MinimumItems = 1, MinimumMinutes = 0,
+            IncludedKinds = [MediaKind.Audio], IncludedCategories = [AutoTuneCategory.Genres]
+        };
+        var manual = Channel() with
+        {
+            Id = Id(111), Number = 7, Name = "Manual rock", LogoItemId = Id(77),
+            Sources = new MediaFilter { Kinds = [MediaKind.Audio], IncludeGenres = ["Rock"] }
+        };
+        var automatic = AutoTune.Generate([rock, pop], options, [manual], Now)
+            .Single(channel => channel.AutoKey == "audio/genre/POP") with
+        {
+            Number = 20, Name = "Custom pop", Enabled = false, LogoItemId = Id(78),
+            Rules = new ChannelRules { Order = PlaybackOrder.Sequential, MinimumRepeatMinutes = 120 }
+        };
+
+        var preview = AutoTune.Preview([rock, pop, soul, film], options, [manual, automatic], Now);
+        Assert.Equal(3, preview.Channels.Length);
+        Assert.Contains(manual, preview.Channels);
+        Assert.Contains(automatic, preview.Channels);
+        Assert.Contains(preview.Decisions, decision => decision is { Disposition: "Keep", Name: "Custom pop", Number: 20 });
+        Assert.Contains(preview.Decisions, decision => decision is
+            { Name: "Rock Music", Disposition: "Skip", Reason: "Another channel has the same media and playback order." });
+        var addition = Assert.Single(preview.Channels, channel => channel.AutoKey == "audio/genre/SOUL");
+        Assert.Equal(1, addition.Number);
+        AssertSchedule(addition, [rock, pop, soul, film], soul);
+        Assert.Equal(new[] { manual, automatic },
+            AutoTune.Generate([rock, pop, soul, film], options with { IncludedCategories = [] }, [manual, automatic], Now));
+    }
+
+    [Fact]
+    public void DuplicateSuppressionLeavesTemporalAndCuratedStationsAndCanBeDisabled()
+    {
+        var collection = Id(72);
+        var first = Media(1, "Opening film") with { Genres = ["Action", "Christmas"], CollectionIds = [collection], DateAdded = Now };
+        var second = Media(2, "Another film") with { Genres = ["Action", "Christmas"], CollectionIds = [collection], DateAdded = Now };
+        var library = new[] { first, second };
+        var options = Options with { SourceNames = new Dictionary<Guid, string> { [collection] = "Festival favourites" } };
+
+        var channels = AutoTune.Generate(library, options, [], Now);
+        Assert.Contains(channels, channel => channel.AutoKey == "movie/all");
+        Assert.Contains(channels, channel => channel.AutoKey == "movie/recent");
+        Assert.Contains(channels, channel => channel.AutoKey == "movie/season/CHRISTMAS");
+        Assert.Contains(channels, channel => channel.Group == "Collections");
+        Assert.DoesNotContain(channels, channel => channel.AutoKey == "movie/genre/ACTION");
+        Assert.Contains(AutoTune.Generate(library, options with { SkipDuplicateLineups = false }, [], Now),
+            channel => channel.AutoKey == "movie/genre/ACTION");
+        Assert.Contains(AutoTune.Generate([first, second, Media(3, "Unrelated release")], options, channels, Now),
+            channel => channel.AutoKey == "movie/genre/ACTION");
+    }
+
+    [Fact]
+    public void PreviewPrioritizesProposedAdditionsWhenSkippedCandidatesOverflow()
+    {
+        var collection = Id(60);
+        var library = new[]
+        {
+            Media(1, "Tagged title") with { CollectionIds = [collection], Genres = Enumerable.Range(0, 600).Select(i => $"Label {i}").ToArray() },
+            Media(2, "Another title") with { CollectionIds = [collection] }
+        };
+        var options = Options with
+        {
+            IncludedCategories = [AutoTuneCategory.Genres, AutoTuneCategory.Collections],
+            SourceNames = new Dictionary<Guid, string> { [collection] = "Selected collection" }
+        };
+
+        var preview = AutoTune.Preview(library, options, [], Now);
+        Assert.True(preview.HasMoreDecisions);
+        Assert.Equal(500, preview.Decisions.Count);
+        Assert.Equal("Create", preview.Decisions[0].Disposition);
+        Assert.Equal("Selected collection", Assert.Single(preview.Channels).Name);
+    }
+
+    [Fact]
+    public void PreviewUsesInheritedMediaRulesForCandidateThresholdsAndRejectsInvalidCategories()
+    {
+        var library = new[] { Media(1, "First") with { Genres = ["Action"] }, Media(2, "Second") };
+        var defaults = new ChannelRules { Filter = new MediaFilter { IncludeGenres = ["Action"] } };
+        var preview = AutoTune.Preview(library, Options, [], Now, defaults);
+
+        Assert.Empty(preview.Channels);
+        Assert.Contains(preview.Decisions, decision => decision is { Name: "All Movies", Disposition: "Skip" });
+        Assert.NotEmpty(ConfigurationValidation.Validate(Options with { IncludedCategories = [(AutoTuneCategory)999] }));
+        Assert.NotEmpty(ConfigurationValidation.Validate(Options with { IncludedCategories = [AutoTuneCategory.Genres, AutoTuneCategory.Genres] }));
+        var overlong = new string('X', ConfigurationValidation.MaximumLabelLength + 1);
+        var channels = AutoTune.Generate(library.Select(item => item with { Genres = [overlong] }).ToArray(), Options, [], Now);
+        Assert.Single(channels);
+        Assert.Empty(ConfigurationValidation.Validate(channels[0]));
     }
 
     private static void AssertSchedule(ChannelDefinition channel, IReadOnlyList<MediaItem> library, params MediaItem[] expected)

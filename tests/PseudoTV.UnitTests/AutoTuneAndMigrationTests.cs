@@ -9,13 +9,13 @@ public sealed class AutoTuneAndMigrationTests
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void AutotuneDefaultsStartAtOneAndPermitUpTo150Channels()
+    public void AutotuneDefaultsStartAtOneAndPermitUpTo250Channels()
     {
         var options = new AutoTuneOptions();
         var media = new[] { Media(1, "First", 70), Media(2, "Second", 80), Media(3, "Third", 90) };
         var channels = AutoTune.Generate(media, options, [], Now);
 
-        Assert.Equal(150, options.MaximumChannels);
+        Assert.Equal(250, options.MaximumChannels);
         Assert.Equal(1, channels[0].Number);
     }
 
@@ -34,7 +34,7 @@ public sealed class AutoTuneAndMigrationTests
         {
             MinimumItems = 2, MinimumMinutes = 130, MaximumChannels = 6, StartingNumber = 100, NumberStep = 5,
             IncludedLibraries = [Id(99)], ExcludedGenres = ["Horror"], IncludedKinds = [MediaKind.Movie],
-            NamePrefix = "Test ", NameSuffix = " TV"
+            NamePrefix = "Test ", NameSuffix = " TV", SkipDuplicateLineups = false
         };
         var generated = AutoTune.Generate(media, options, [manual], Now);
         Assert.Equal(new[] { 100, 105, 110 }, generated.Select(channel => channel.Number));

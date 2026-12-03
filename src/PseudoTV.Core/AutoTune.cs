@@ -2,17 +2,34 @@ using System.Text;
 
 namespace PseudoTV.Core;
 
+public enum AutoTuneCategory
+{
+    Overview,
+    RecentlyAdded,
+    Genres,
+    Mixed,
+    Networks,
+    Studios,
+    Seasonal,
+    Decades,
+    Series,
+    Collections,
+    Playlists
+}
+
 public sealed record AutoTuneOptions
 {
     public int MinimumItems { get; init; } = 3;
     public int MinimumMinutes { get; init; } = 60;
-    public int MaximumChannels { get; init; } = 150;
+    public int MaximumChannels { get; init; } = 250;
     public int StartingNumber { get; init; } = 1;
     public int NumberStep { get; init; } = 1;
     public int RecentDays { get; init; } = 30;
     public Guid[] IncludedLibraries { get; init; } = [];
     public Guid[] ExcludedLibraries { get; init; } = [];
     public MediaKind[] IncludedKinds { get; init; } = [];
+    public AutoTuneCategory[] IncludedCategories { get; init; } = Enum.GetValues<AutoTuneCategory>();
+    public bool SkipDuplicateLineups { get; init; } = true;
     public string[] ExcludedGenres { get; init; } = [];
     public string NamePrefix { get; init; } = string.Empty;
     public string NameSuffix { get; init; } = string.Empty;
@@ -33,20 +50,32 @@ public static class AutoTune
         IReadOnlyList<MediaItem> library,
         AutoTuneOptions options,
         IReadOnlyList<ChannelDefinition> existing,
-        DateTimeOffset now) =>
-        GenerateCore(library, options, existing, now, null).Channels;
+        DateTimeOffset now,
+        ChannelRules? defaults = null) =>
+        GenerateCore(library, options, existing, now, defaults, false).Channels;
 
-    public static AutoTuneProposal Preview(IReadOnlyList<MediaItem> library, AutoTuneOptions options,
-        IReadOnlyList<ChannelDefinition> existing, DateTimeOffset now) =>
-        GenerateCore(library, options, existing, now, []);
+    public static AutoTuneProposal Preview(
+        IReadOnlyList<MediaItem> library,
+        AutoTuneOptions options,
+        IReadOnlyList<ChannelDefinition> existing,
+        DateTimeOffset now,
+        ChannelRules? defaults = null) =>
+        GenerateCore(library, options, existing, now, defaults, true);
 
     private static AutoTuneProposal GenerateCore(IReadOnlyList<MediaItem> library, AutoTuneOptions options,
-        IReadOnlyList<ChannelDefinition> existing, DateTimeOffset now, List<AutoTuneDecision>? preview)
+        IReadOnlyList<ChannelDefinition> existing, DateTimeOffset now, ChannelRules? defaults, bool preview)
     {
         var errors = ConfigurationValidation.Validate(options);
         if (errors.Count > 0)
         {
             throw new ArgumentException(string.Join(" ", errors), nameof(options));
+        }
+
+        var eligibleSlots = Math.Min(options.MaximumChannels - existing.Count(channel => channel.AutoKey is not null),
+            ConfigurationValidation.MaximumChannels - existing.Count);
+        if (!preview && (eligibleSlots <= 0 || options.IncludedCategories.Length == 0))
+        {
+            return new(existing.OrderBy(channel => channel.Number).ToArray(), [], false);
         }
 
         var selection = new MediaFilter
@@ -56,17 +85,21 @@ public static class AutoTune
             Kinds = options.IncludedKinds,
             ExcludeGenres = options.ExcludedGenres
         };
-        var eligible = selection.Select(library, now).DistinctBy(item => item.Id).OrderBy(item => item.Id).ToArray();
+        var selected = selection.Select(library, now);
+        var eligible = (defaults?.Filter?.Select(selected, now) ?? selected)
+            .DistinctBy(item => item.Id).OrderBy(item => item.Id).ToArray();
         var result = new List<ChannelDefinition>(existing);
         var knownIds = existing.Select(channel => channel.Id).ToHashSet();
         var knownKeys = existing.Select(channel => channel.AutoKey).OfType<string>().ToHashSet(Names);
         var occupiedNumbers = existing.Select(channel => channel.Number).ToHashSet();
-        var eligibleSlots = options.MaximumChannels - existing.Count(channel => channel.AutoKey is not null);
         var nextNumber = options.StartingNumber;
-        var truncated = false;
+        var additions = new List<AutoTuneDecision>();
+        var skipped = new List<AutoTuneDecision>();
+        var skippedMore = false;
+        ProgrammingPools? pools = null;
         foreach (var candidate in Candidates(eligible, options, now))
         {
-            if ((eligibleSlots <= 0 || nextNumber > ConfigurationValidation.MaximumChannelNumber) && preview is null)
+            if ((eligibleSlots <= 0 || nextNumber > ConfigurationValidation.MaximumChannelNumber) && !preview)
             {
                 break;
             }
@@ -74,30 +107,20 @@ public static class AutoTune
             var id = StableIdentity.ForChannel(candidate.Key);
             if (knownKeys.Contains(candidate.Key) || knownIds.Contains(id))
             {
-                if (preview is not null)
-                {
-                    Report(new(candidate.Name, "Keep", Reason: "An existing channel is preserved."));
-                }
                 continue;
             }
 
             if (candidate.Items.Length < options.MinimumItems ||
                 candidate.Items.Sum(item => item.Duration.TotalMinutes) < options.MinimumMinutes)
             {
-                if (preview is not null)
-                {
-                    Report(new(candidate.Name, "Skip", Reason: "The source does not meet the media thresholds."));
-                }
+                ReportSkipped(candidate.Name, "The source does not meet the media thresholds.");
                 continue;
             }
 
             if (eligibleSlots <= 0)
             {
-                if (preview is not null)
-                {
-                    Report(new(candidate.Name, "Skip", Reason: "The automatic channel limit has been reached."));
-                }
-                if (truncated)
+                ReportSkipped(candidate.Name, "The automatic channel limit has been reached.");
+                if (skippedMore)
                 {
                     break;
                 }
@@ -112,16 +135,23 @@ public static class AutoTune
 
             if (nextNumber > ConfigurationValidation.MaximumChannelNumber)
             {
-                if (preview is not null)
-                {
-                    Report(new(candidate.Name, "Skip", Reason: "No channel numbers are available."));
-                }
-                if (truncated)
+                ReportSkipped(candidate.Name, "No channel numbers are available.");
+                if (skippedMore)
                 {
                     break;
                 }
 
                 continue;
+            }
+
+            if (options.SkipDuplicateLineups && IsComparableSource(candidate.Key))
+            {
+                pools ??= new ProgrammingPools(library, existing, defaults, now, options.MinimumItems);
+                if (!pools.TryAdd(candidate.Items, candidate.Order))
+                {
+                    ReportSkipped(candidate.Name, "Another channel has the same media and playback order.");
+                    continue;
+                }
             }
 
             var name = options.NamePrefix + candidate.Name + options.NameSuffix;
@@ -144,9 +174,9 @@ public static class AutoTune
                 },
                 Rules = new ChannelRules { Order = candidate.Order }
             });
-            if (preview is not null)
+            if (preview)
             {
-                Report(new(result[^1].Name, "Create", nextNumber));
+                additions.Add(new(result[^1].Name, "Create", nextNumber));
             }
             occupiedNumbers.Add(nextNumber);
             knownIds.Add(id);
@@ -154,56 +184,79 @@ public static class AutoTune
             eligibleSlots--;
         }
 
-        return new(result.OrderBy(channel => channel.Number).ToArray(), preview ?? [], truncated);
-
-        void Report(AutoTuneDecision decision)
+        var channels = result.OrderBy(channel => channel.Number).ToArray();
+        if (!preview)
         {
-            if (preview is null)
-            {
-                return;
-            }
+            return new(channels, [], false);
+        }
 
-            if (preview.Count < MaximumPreviewDecisions)
+        var decisions = additions
+            .Concat(existing.OrderBy(channel => channel.Number)
+                .Select(channel => new AutoTuneDecision(channel.Name, "Keep", channel.Number, "An existing channel is preserved.")))
+            .Concat(skipped).Take(MaximumPreviewDecisions).ToArray();
+        return new(channels, decisions, skippedMore || additions.Count + existing.Count + skipped.Count > decisions.Length);
+
+        void ReportSkipped(string name, string reason)
+        {
+            if (preview && skipped.Count < MaximumPreviewDecisions)
             {
-                preview.Add(decision);
+                skipped.Add(new(name, "Skip", Reason: reason));
             }
-            else
+            else if (preview)
             {
-                truncated = true;
+                skippedMore = true;
             }
         }
     }
 
     private static IEnumerable<Candidate> Candidates(MediaItem[] library, AutoTuneOptions options, DateTimeOffset now)
     {
+        var categories = options.IncludedCategories.ToHashSet();
         var movies = library.Where(item => item.Kind == MediaKind.Movie).ToArray();
         var television = library.Where(item => item.Kind == MediaKind.Episode).ToArray();
-        yield return All("movie/all", "All Movies", "Movies", MediaKind.Movie, movies);
-        yield return All("tv/all", "All Television", "Television", MediaKind.Episode, television);
-        yield return All("music-video/all", "Music Videos", "Music", MediaKind.MusicVideo,
-            library.Where(item => item.Kind == MediaKind.MusicVideo).ToArray());
-        yield return All("audio/all", "Music", "Music", MediaKind.Audio,
-            library.Where(item => item.Kind == MediaKind.Audio).ToArray());
-        yield return All("video/all", "Videos", "Videos", MediaKind.Video,
-            library.Where(item => item.Kind == MediaKind.Video).ToArray());
-        yield return Classic("movie/classic", "Classic Movies", "Movies", MediaKind.Movie, movies);
-        yield return Classic("tv/classic", "Classic Television", "Television", MediaKind.Episode, television);
-        yield return Recent("movie/recent", "Recently Added Movies", "Movies", MediaKind.Movie, movies, options.RecentDays, now);
-        yield return Recent("tv/recent", "Recently Added Television", "Television", MediaKind.Episode, television, options.RecentDays, now);
-
-        foreach (var candidate in MetadataGroups(movies, item => item.Genres, "movie/genre", "Movies", MediaKind.Movie,
-                     value => GenreName(value, "Movies"), (filter, value) => filter with { IncludeGenres = [value] }))
+        if (categories.Contains(AutoTuneCategory.Overview))
         {
-            yield return candidate;
+            yield return All("movie/all", "All Movies", "Movies", MediaKind.Movie, movies);
+            yield return All("tv/all", "All Television", "Television", MediaKind.Episode, television);
+            yield return All("music-video/all", "Music Videos", "Music", MediaKind.MusicVideo,
+                library.Where(item => item.Kind == MediaKind.MusicVideo).ToArray());
+            yield return All("audio/all", "Music", "Music", MediaKind.Audio,
+                library.Where(item => item.Kind == MediaKind.Audio).ToArray());
+            yield return All("video/all", "Videos", "Videos", MediaKind.Video,
+                library.Where(item => item.Kind == MediaKind.Video).ToArray());
+            yield return Classic("movie/classic", "Classic Movies", "Movies", MediaKind.Movie, movies);
+            yield return Classic("tv/classic", "Classic Television", "Television", MediaKind.Episode, television);
         }
 
-        foreach (var candidate in MetadataGroups(television, item => item.Genres, "tv/genre", "Television", MediaKind.Episode,
-                     value => GenreName(value, "Television"), (filter, value) => filter with { IncludeGenres = [value] }))
+        if (categories.Contains(AutoTuneCategory.RecentlyAdded))
         {
-            yield return candidate;
+            yield return Recent("movie/recent", "Recently Added Movies", "Movies", MediaKind.Movie, movies, options.RecentDays, now);
+            yield return Recent("tv/recent", "Recently Added Television", "Television", MediaKind.Episode, television, options.RecentDays, now);
         }
 
-        if (movies.Length > 0 && television.Length > 0)
+        if (categories.Contains(AutoTuneCategory.Genres))
+        {
+            foreach (var candidate in MetadataGroups(movies, item => item.Genres, "movie/genre", "Movies", MediaKind.Movie,
+                         value => GenreName(value, "Movies"), (filter, value) => filter with { IncludeGenres = [value] }))
+            {
+                yield return candidate;
+            }
+
+            foreach (var candidate in MetadataGroups(television, item => item.Genres, "tv/genre", "Television", MediaKind.Episode,
+                         value => GenreName(value, "Television"), (filter, value) => filter with { IncludeGenres = [value] }))
+            {
+                yield return candidate;
+            }
+
+            var audio = library.Where(item => item.Kind == MediaKind.Audio).ToArray();
+            foreach (var candidate in MetadataGroups(audio, item => item.Genres, "audio/genre", "Music", MediaKind.Audio,
+                         value => value + " Music", (filter, value) => filter with { IncludeGenres = [value] }))
+            {
+                yield return candidate;
+            }
+        }
+
+        if (categories.Contains(AutoTuneCategory.Mixed) && movies.Length > 0 && television.Length > 0)
         {
             MediaKind[] mixedKinds = [MediaKind.Movie, MediaKind.Episode];
             var mixedItems = movies.Concat(television).ToArray();
@@ -211,7 +264,7 @@ public static class AutoTune
                 new MediaFilter { Kinds = mixedKinds }, mixedItems, PlaybackOrder.Shuffle);
 
             foreach (var bucket in mixedItems.SelectMany(item => item.Genres.Distinct(Names)
-                         .Where(ValidName).Select(genre => (Genre: genre, Item: item)))
+                         .Where(ValidMetadataValue).Select(genre => (Genre: genre, Item: item)))
                          .GroupBy(pair => pair.Genre, Names).OrderBy(bucket => bucket.Key, Names))
             {
                 var channelItems = bucket.Select(pair => pair.Item).ToArray();
@@ -226,60 +279,81 @@ public static class AutoTune
             }
         }
 
-        foreach (var candidate in MetadataGroups(television, item => item.Networks, "tv/network", "Networks", MediaKind.Episode,
-                     value => value, (filter, value) => filter with { Networks = [value] }))
+        if (categories.Contains(AutoTuneCategory.Networks))
         {
-            yield return candidate;
+            foreach (var candidate in MetadataGroups(television, item => item.Networks, "tv/network", "Networks", MediaKind.Episode,
+                         value => value, (filter, value) => filter with { Networks = [value] }))
+            {
+                yield return candidate;
+            }
         }
 
-        foreach (var candidate in MetadataGroups(movies, item => item.Studios, "movie/studio", "Studios", MediaKind.Movie,
-                     value => value, (filter, value) => filter with { Studios = [value] }))
+        if (categories.Contains(AutoTuneCategory.Studios))
         {
-            yield return candidate;
+            foreach (var candidate in MetadataGroups(movies, item => item.Studios, "movie/studio", "Studios", MediaKind.Movie,
+                         value => value, (filter, value) => filter with { Studios = [value] }))
+            {
+                yield return candidate;
+            }
         }
 
-        foreach (var genre in new[] { "Christmas", "Holiday", "Halloween", "Seasonal", "Thanksgiving", "Easter" })
+        if (categories.Contains(AutoTuneCategory.Seasonal))
         {
-            var name = genre == "Seasonal" ? "Seasonal Movies" : genre + " Programming";
-            yield return new Candidate("movie/season/" + Key(genre), name, "Seasonal",
-                new MediaFilter { Kinds = [MediaKind.Movie], IncludeGenres = [genre] },
-                movies.Where(item => item.Genres.Contains(genre, Names)).ToArray(), PlaybackOrder.Shuffle);
-            yield return new Candidate("movie/season-tag/" + Key(genre), name + " (Tagged)", "Seasonal",
-                new MediaFilter { Kinds = [MediaKind.Movie], Tags = [genre] },
-                movies.Where(item => item.Tags.Contains(genre, Names)).ToArray(), PlaybackOrder.Shuffle);
+            foreach (var genre in new[] { "Christmas", "Holiday", "Halloween", "Seasonal", "Thanksgiving", "Easter" })
+            {
+                var name = genre == "Seasonal" ? "Seasonal Movies" : genre + " Programming";
+                yield return new Candidate("movie/season/" + Key(genre), name, "Seasonal",
+                    new MediaFilter { Kinds = [MediaKind.Movie], IncludeGenres = [genre] },
+                    movies.Where(item => item.Genres.Contains(genre, Names)).ToArray(), PlaybackOrder.Shuffle);
+                yield return new Candidate("movie/season-tag/" + Key(genre), name + " (Tagged)", "Seasonal",
+                    new MediaFilter { Kinds = [MediaKind.Movie], Tags = [genre] },
+                    movies.Where(item => item.Tags.Contains(genre, Names)).ToArray(), PlaybackOrder.Shuffle);
+            }
         }
 
-        foreach (var decade in movies.Where(item => item.Year is >= 1800 and <= 2200)
-                     .GroupBy(item => item.Year!.Value / 10 * 10).OrderBy(group => group.Key))
+        if (categories.Contains(AutoTuneCategory.Decades))
         {
-            yield return new Candidate("movie/decade/" + decade.Key.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                FormattableString.Invariant($"{decade.Key}s Movies"), "Decades",
-                new MediaFilter { Kinds = [MediaKind.Movie], MinimumYear = decade.Key, MaximumYear = decade.Key + 9 },
-                decade.ToArray(), PlaybackOrder.Shuffle);
+            foreach (var decade in movies.Where(item => item.Year is >= 1800 and <= 2200)
+                         .GroupBy(item => item.Year!.Value / 10 * 10).OrderBy(group => group.Key))
+            {
+                yield return new Candidate("movie/decade/" + decade.Key.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    FormattableString.Invariant($"{decade.Key}s Movies"), "Decades",
+                    new MediaFilter { Kinds = [MediaKind.Movie], MinimumYear = decade.Key, MaximumYear = decade.Key + 9 },
+                    decade.ToArray(), PlaybackOrder.Shuffle);
+            }
         }
 
-        foreach (var series in television.Where(item => item.SeriesId.HasValue)
-                     .GroupBy(item => item.SeriesId!.Value)
-                     .Select(group => (Id: group.Key, Name: group.Select(item => item.SeriesTitle)
-                         .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)), Items: group.ToArray()))
-                     .Where(group => group.Name is not null)
-                     .OrderBy(group => group.Name, Names).ThenBy(group => group.Id))
+        if (categories.Contains(AutoTuneCategory.Series))
         {
-            yield return new Candidate("tv/series/" + series.Id.ToString("N"), series.Name!, "Series",
-                new MediaFilter { Kinds = [MediaKind.Episode], SeriesIds = [series.Id] },
-                series.Items, PlaybackOrder.EpisodeOrder);
+            foreach (var series in television.Where(item => item.SeriesId.HasValue)
+                         .GroupBy(item => item.SeriesId!.Value)
+                         .Select(group => (Id: group.Key, Name: group.Select(item => item.SeriesTitle)
+                             .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)), Items: group.ToArray()))
+                         .Where(group => group.Name is not null)
+                         .OrderBy(group => group.Name, Names).ThenBy(group => group.Id))
+            {
+                yield return new Candidate("tv/series/" + series.Id.ToString("N"), series.Name!, "Series",
+                    new MediaFilter { Kinds = [MediaKind.Episode], SeriesIds = [series.Id] },
+                    series.Items, PlaybackOrder.EpisodeOrder);
+            }
         }
 
-        foreach (var candidate in SourceGroups(library, item => item.CollectionIds, options.SourceNames, "collection", "Collections",
-                     id => new MediaFilter { CollectionIds = [id] }))
+        if (categories.Contains(AutoTuneCategory.Collections))
         {
-            yield return candidate;
+            foreach (var candidate in SourceGroups(library, item => item.CollectionIds, options.SourceNames, "collection", "Collections",
+                         id => new MediaFilter { CollectionIds = [id] }))
+            {
+                yield return candidate;
+            }
         }
 
-        foreach (var candidate in SourceGroups(library, item => item.PlaylistIds, options.SourceNames, "playlist", "Playlists",
-                     id => new MediaFilter { PlaylistIds = [id] }))
+        if (categories.Contains(AutoTuneCategory.Playlists))
         {
-            yield return candidate;
+            foreach (var candidate in SourceGroups(library, item => item.PlaylistIds, options.SourceNames, "playlist", "Playlists",
+                         id => new MediaFilter { PlaylistIds = [id] }))
+            {
+                yield return candidate;
+            }
         }
     }
 
@@ -300,7 +374,7 @@ public static class AutoTune
         MediaItem[] items, Func<MediaItem, string[]> values, string category, string group, MediaKind kind,
         Func<string, string> name, Func<MediaFilter, string, MediaFilter> filter)
     {
-        return items.SelectMany(item => values(item).Distinct(Names).Where(ValidName)
+        return items.SelectMany(item => values(item).Distinct(Names).Where(ValidMetadataValue)
                 .Select(value => (Value: value, Item: item)))
             .GroupBy(pair => pair.Value, Names)
             .OrderBy(bucket => bucket.Key, Names)
@@ -324,6 +398,8 @@ public static class AutoTune
 
     private static bool ValidName(string value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
 
+    private static bool ValidMetadataValue(string value) => ValidName(value) && value.Length <= ConfigurationValidation.MaximumLabelLength;
+
     private static Guid? SourceLogo(MediaFilter filter)
     {
         var identities = filter.SeriesIds.Concat(filter.CollectionIds).Concat(filter.PlaylistIds).Take(2).ToArray();
@@ -340,6 +416,79 @@ public static class AutoTune
     };
 
     private static string Key(string value) => value.Trim().Normalize(NormalizationForm.FormC).ToUpperInvariant();
+
+    // Calendar windows and dedicated sources can deliberately agree today while retaining distinct programming criteria.
+    private static bool IsComparableSource(string key) =>
+        key.EndsWith("/all", StringComparison.Ordinal) ||
+        key.StartsWith("movie/genre/", StringComparison.Ordinal) ||
+        key.StartsWith("tv/genre/", StringComparison.Ordinal) ||
+        key.StartsWith("audio/genre/", StringComparison.Ordinal) ||
+        key.StartsWith("mixed/genre/", StringComparison.Ordinal) ||
+        key.StartsWith("tv/network/", StringComparison.Ordinal) ||
+        key.StartsWith("movie/studio/", StringComparison.Ordinal);
+
+    private sealed class ProgrammingPools
+    {
+        private readonly Dictionary<(PlaybackOrder Order, int Count, int Hash), List<MediaItem[]>> _candidates = [];
+
+        public ProgrammingPools(IReadOnlyList<MediaItem> library, IReadOnlyList<ChannelDefinition> existing,
+            ChannelRules? defaults, DateTimeOffset now, int minimumItems)
+        {
+            var index = new SchedulingLibrary(library);
+            var unmodified = new ChannelRules();
+            foreach (var channel in existing)
+            {
+                var source = channel.Sources;
+                if (!channel.Enabled || channel.Blocks.Length != 0 || channel.Rules with { Order = null } != unmodified ||
+                    (channel.AutoKey is { } key && !IsComparableSource(key)) ||
+                    source.CollectionIds.Length > 0 || source.PlaylistIds.Length > 0 || source.SeriesIds.Length > 0 ||
+                    source.SeasonIds.Length > 0 || source.AddedWithinDays.HasValue ||
+                    source.MinimumYear.HasValue || source.MaximumYear.HasValue)
+                {
+                    continue;
+                }
+
+                var order = channel.Rules.Order ?? defaults?.Order ?? PlaybackOrder.Shuffle;
+                if (order is not (PlaybackOrder.Shuffle or PlaybackOrder.InterleavedSeries))
+                {
+                    continue;
+                }
+
+                var selected = index.Select(source, now);
+                var items = (defaults?.Filter?.Select(selected, now) ?? selected).DistinctBy(item => item.Id).ToArray();
+                if (items.Length >= minimumItems)
+                {
+                    TryAdd(items, order);
+                }
+            }
+        }
+
+        public bool TryAdd(MediaItem[] items, PlaybackOrder order)
+        {
+            var hash = 0;
+            foreach (var item in items)
+            {
+                hash = unchecked(hash + item.Id.GetHashCode());
+            }
+
+            var key = (order, items.Length, hash);
+            if (!_candidates.TryGetValue(key, out var candidates))
+            {
+                _candidates.Add(key, [items]);
+                return true;
+            }
+
+            // The order-independent hash only narrows the search. Check exact IDs before excluding a candidate.
+            var ids = items.Select(item => item.Id).ToHashSet();
+            if (candidates.Any(candidate => candidate.All(item => ids.Contains(item.Id))))
+            {
+                return false;
+            }
+
+            candidates.Add(items);
+            return true;
+        }
+    }
 
     private sealed record Candidate(string Key, string Name, string Group, MediaFilter Filter, MediaItem[] Items, PlaybackOrder Order);
 }

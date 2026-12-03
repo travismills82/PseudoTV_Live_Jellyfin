@@ -124,7 +124,7 @@ def configure():
     assert api("System/Info/Public", token=None)["Version"] == "12.4.0"
     assert any(UUID(p["Id"]) == UUID("d6e690ae-2c3b-44fb-b983-ef57483bfee0") for p in api("Plugins"))
     assert b"pseudoTvConfiguration" in api("web/ConfigurationPage?name=PseudoTV")
-    controller = api("web/ConfigurationPage?name=PseudoTV.Dashboard.js")
+    controller = api("web/ConfigurationPage?name=PseudoTV.Lineup.js")
     assert b"export default" in controller
     assert api("web/ConfigurationPage?name=PseudoTV.js") == controller
     api("PseudoTV/Configuration", token=None, status=401)
@@ -158,7 +158,7 @@ def configure():
     config = api("PseudoTV/Configuration")
     if config["Revision"] == 0:
         assert config["RefreshAutomaticChannels"] is True
-        assert config["AutoTune"]["StartingNumber"] == 1 and config["AutoTune"]["MaximumChannels"] == 150
+        assert config["AutoTune"]["StartingNumber"] == 1 and config["AutoTune"]["MaximumChannels"] == 250
     channel_id = "dce460b7-d5f0-49f3-bab3-ac2483aadb01"
     config["Channels"] = [{
         "Id": channel_id, "Name": "Synthetic Linear", "Number": 11, "Group": "Test",
@@ -167,7 +167,7 @@ def configure():
     config["Schedule"].update({"GuideDays": 1, "ProtectedMinutes": 0, "HistoryHours": 0})
     if "PSEUDOTV_FIXTURE_MAX_ENTRIES" in os.environ:
         config["Schedule"]["MaximumEntriesPerChannel"] = int(os.environ["PSEUDOTV_FIXTURE_MAX_ENTRIES"])
-    config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 1,
+    config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 1, "SkipDuplicateLineups": False,
                                "IncludedLibraries": [library["Id"]]})
     config["Broadcast"].update({
         "Enabled": True, "SharedLibraryIds": [library["Id"]], "PublishProgrammeMetadata": False,

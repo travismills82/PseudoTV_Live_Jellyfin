@@ -17,6 +17,9 @@ public sealed record LineupState
     public DateTimeOffset? LastScheduleRefresh { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ScheduledLibraryFingerprint { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public KodiMigrationRollback? KodiRollback { get; init; }
 }
 
@@ -85,13 +88,16 @@ public sealed class LineupStore(IApplicationPaths paths, ILogger<LineupStore> lo
             cancellationToken.ThrowIfCancellationRequested();
             if (_primaryValid)
             {
-                using (var input = File.OpenRead(Primary))
-                using (var output = new FileStream(backupPending, FileMode.CreateNew, FileAccess.Write))
+                await using (var input = new FileStream(Primary, FileMode.Open, FileAccess.Read, FileShare.Read,
+                                 65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                await using (var output = new FileStream(backupPending, FileMode.CreateNew, FileAccess.Write,
+                                 FileShare.None, 65536, FileOptions.Asynchronous))
                 {
-                    input.CopyTo(output);
+                    await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
                     output.Flush(flushToDisk: true);
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(backupPending, Backup, overwrite: true);
             }
 

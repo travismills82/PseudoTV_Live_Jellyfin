@@ -11,16 +11,20 @@ public static class Scheduler
 
     public static Dictionary<Guid, ChannelSchedule> ExtendAll(IEnumerable<ChannelDefinition> channels, ChannelRules defaults,
         IReadOnlyList<MediaItem> library, IReadOnlyDictionary<Guid, ChannelSchedule>? previous, ScheduleSettings settings,
-        DateTimeOffset now, bool regenerate = false, CancellationToken cancellationToken = default)
+        DateTimeOffset now, bool regenerate = false, CancellationToken cancellationToken = default,
+        IReadOnlyList<MediaItem>? changedItems = null)
     {
         var index = new SchedulingLibrary(library);
+        var changedIds = changedItems?.Select(item => item.Id).ToHashSet();
         var schedules = new Dictionary<Guid, ChannelSchedule>();
         var programmeCount = 0;
         foreach (var channel in channels)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var schedule = Extend(channel, defaults, index, previous?.GetValueOrDefault(channel.Id),
-                settings, now, regenerate, cancellationToken);
+            var prior = previous?.GetValueOrDefault(channel.Id);
+            var rebuild = regenerate || changedItems is { Count: > 0 } && prior is not null
+                && IncludesChangedMedia(channel, defaults, prior, changedItems, changedIds!, now);
+            var schedule = Extend(channel, defaults, index, prior, settings, now, rebuild, cancellationToken);
             programmeCount += schedule.Programmes.Length;
             if (programmeCount > ConfigurationValidation.MaximumLineupEntries)
             {
@@ -31,6 +35,27 @@ public static class Scheduler
         }
 
         return schedules;
+    }
+
+    private static bool IncludesChangedMedia(ChannelDefinition channel, ChannelRules defaults, ChannelSchedule prior,
+        IReadOnlyList<MediaItem> changes, HashSet<Guid> changedIds, DateTimeOffset now)
+    {
+        // A removed or reclassified item can still appear in previously projected programming.
+        if (prior.Programmes.Any(entry => entry.End > now && entry.MediaId is Guid id && changedIds.Contains(id)))
+        {
+            return true;
+        }
+
+        var rules = channel.Rules.Inherit(defaults);
+        return Matches(channel.Sources, rules)
+            || channel.Blocks.Any(block => Matches(block.Sources ?? channel.Sources, block.Rules.Inherit(rules)));
+
+        bool Matches(MediaFilter sources, ChannelRules scope)
+        {
+            var selected = sources.Select(changes, now);
+            return (scope.Filter?.Select(selected, now) ?? selected).Any()
+                || scope.Fillers?.Pools.Any(pool => pool.Sources.Select(changes, now).Any()) == true;
+        }
     }
 
     private static ChannelSchedule Extend(ChannelDefinition channel, ChannelRules defaults, SchedulingLibrary library,

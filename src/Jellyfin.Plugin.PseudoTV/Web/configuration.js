@@ -4,6 +4,9 @@ const graphicPositions = [...watermarkPositions, 'Center'];
 const liveSubtitleModes = ['Off', 'Default', 'ForcedOnly', 'Preferred', 'ViewerPreference'];
 const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
+const tuneCategories = ['Overview', 'RecentlyAdded', 'Genres', 'Mixed', 'Networks', 'Studios', 'Seasonal', 'Decades',
+    'Series', 'Collections', 'Playlists'];
+const tuneKinds = ['Movie', 'Episode', 'MusicVideo', 'Audio', 'Video'];
 const channelPageSize = 25;
 const hlsFields = ['PlaylistSegments', 'RetentionSeconds', 'IdleTimeoutSeconds', 'CleanupIntervalSeconds',
     'MaximumChannelMiB', 'MaximumTotalMiB', 'MinimumFreeMiB'];
@@ -70,10 +73,12 @@ export default function (view) {
     const status = query('[data-status]');
     const form = query('[data-channel-form]');
     const settings = query('[data-settings]');
+    const settingsPanel = query('[data-settings-panel]');
     const chosen = new Set();
     let config;
     let sourceChoices = [];
     let graphicChoices = [];
+    let choicesLoaded = false;
     let editing;
     let pickedItems = new Set();
     let migration;
@@ -146,9 +151,11 @@ export default function (view) {
     function renderChannels() {
         const nameFilter = query('[data-channel-search]').value.trim().toLocaleLowerCase();
         const enabled = query('[data-channel-state]').value;
+        const origin = query('[data-channel-origin]').value;
         const sort = query('[data-channel-sort]').value;
         const channels = config.Channels.filter(channel =>
             (enabled === 'all' || channel.Enabled === (enabled === 'enabled')) &&
+            (origin === 'all' || Boolean(channel.AutoKey) === (origin === 'automatic')) &&
             (channel.Number + ' ' + channel.Name + ' ' + (channel.Group ?? '')).toLocaleLowerCase().includes(nameFilter));
         channels.sort((left, right) =>
             (sort === 'name' ? left.Name.localeCompare(right.Name) :
@@ -178,7 +185,7 @@ export default function (view) {
             label.append(select, name);
             const actions = element('div');
             actions.className = 'pseudotv-actions';
-            actions.append(button('Edit', () => edit(channel)), button('Duplicate', () => edit({
+            actions.append(button('Edit', () => openEditor(channel)), button('Duplicate', () => openEditor({
                 ...channel, Id: channelId(), Number: nextNumber(), Name: (channel.Name + ' copy').slice(0, 128), AutoKey: undefined
             })), button('Preview', () => run(() => preview(channel.Id))), button('Delete', () => {
                 if (busy) return;
@@ -189,6 +196,13 @@ export default function (view) {
             row.append(label, actions);
             list.append(row);
         }
+    }
+
+    function openEditor(channel) {
+        run(async () => {
+            await loadChoices();
+            edit(channel);
+        });
     }
 
     function nextNumber() {
@@ -255,14 +269,25 @@ export default function (view) {
         const fields = settings.elements;
         for (const name of tuneFields) fields[name].value = config.AutoTune[name];
         for (const name of ['GuideDays', 'ProtectedMinutes', 'TimeZoneId']) fields[name].value = config.Schedule[name];
+        fields.AutomaticAdditionsPerRefresh.value = config.AutomaticAdditionsPerRefresh;
         fields.RefreshAutomaticChannels.checked = config.RefreshAutomaticChannels;
+        fields.RefreshFutureProgrammingOnLibraryChange.checked = config.RefreshFutureProgrammingOnLibraryChange;
+        fields.PublishGuideOnLineupRefresh.checked = config.PublishGuideOnLineupRefresh;
+        fields.SkipDuplicateLineups.checked = config.AutoTune.SkipDuplicateLineups;
+        options(fields.IncludedCategories, tuneCategories.map(category => [category, category === 'RecentlyAdded' ? 'Recently added' : category]),
+            config.AutoTune.IncludedCategories.map(category => enumValue(category, tuneCategories)));
+        options(fields.IncludedKinds, tuneKinds.map((kind, index) => [kind, ['Movies', 'TV episodes', 'Music videos', 'Music', 'Other videos'][index]]),
+            config.AutoTune.IncludedKinds.map(kind => enumValue(kind, tuneKinds)));
+        fields.ExcludedGenres.value = config.AutoTune.ExcludedGenres.join(', ');
         fields.BroadcastEnabled.checked = config.Broadcast.Enabled;
         fields.PublishProgrammeMetadata.checked = config.Broadcast.PublishProgrammeMetadata;
         fields.EnableAuthenticatedExports.checked = config.Broadcast.EnableAuthenticatedExports;
         fields.AllowNativeRecordings.checked = config.Broadcast.AllowNativeRecordings;
         setGraphicOptions(fields.DefaultGraphic, config.Broadcast.DefaultGraphicWatermarkId, [['', 'No default graphic']]);
-        options(fields.SharedLibraryIds, sourceChoices
-            .filter(source => source.Kind === 'Library').map(source => [source.Id, source.Name]), config.Broadcast.SharedLibraryIds);
+        const libraries = sourceChoices.filter(source => source.Kind === 'Library').map(source => [source.Id, source.Name]);
+        options(fields.SharedLibraryIds, libraries, config.Broadcast.SharedLibraryIds);
+        options(fields.IncludedLibraries, libraries, config.AutoTune.IncludedLibraries);
+        options(fields.ExcludedLibraries, libraries, config.AutoTune.ExcludedLibraries);
         options(fields.HardwareAcceleration, accelerators.map(mode => [mode, mode]), [enumValue(config.Broadcast.HardwareAcceleration, accelerators)]);
         for (const name of profileFields) fields[name].value = config.Broadcast[name];
         const hls = config.Broadcast.Hls;
@@ -274,19 +299,30 @@ export default function (view) {
         for (const name of ['AutoTune', 'Defaults', 'Broadcast']) fields[name].value = json(config[name]);
     }
 
-    async function load() {
-        const [loaded, index] = await Promise.all([api('Configuration'), api('Sources'), loadGraphics()]);
-        config = loaded;
+    async function loadChoices() {
+        if (choicesLoaded) return;
+        const [index] = await Promise.all([api('Sources'), loadGraphics()]);
         sourceChoices = index.Sources;
-        renderChannels();
+        choicesLoaded = true;
+    }
+
+    async function showSettings() {
+        await loadChoices();
         renderSettings();
+        settings.hidden = false;
+    }
+
+    async function load() {
+        config = await api('Configuration');
+        renderChannels();
         query('[data-workspace]').hidden = false;
+        if (settingsPanel.open) await showSettings();
     }
 
     async function save(next) {
         config = await api('Configuration', 'PUT', next);
         renderChannels();
-        renderSettings();
+        if (choicesLoaded && settingsPanel.open) renderSettings();
     }
 
     async function preview(id) {
@@ -310,6 +346,9 @@ export default function (view) {
         });
     }
     view.addEventListener('viewshow', () => run(load));
+    settingsPanel.addEventListener('toggle', () => {
+        if (settingsPanel.open && config && settings.hidden) run(showSettings);
+    });
     function resetChannelPage() {
         channelPage = 0;
         renderChannels();
@@ -317,9 +356,10 @@ export default function (view) {
     query('[data-channel-search]').addEventListener('input', resetChannelPage);
     query('[data-channel-sort]').addEventListener('change', resetChannelPage);
     query('[data-channel-state]').addEventListener('change', resetChannelPage);
+    query('[data-channel-origin]').addEventListener('change', resetChannelPage);
     bind('[data-channel-prev]', () => { channelPage = Math.max(0, channelPage - 1); renderChannels(); });
     bind('[data-channel-next]', () => { channelPage++; renderChannels(); });
-    bind('[data-create]', () => edit({ Id: channelId(), Number: nextNumber(), Name: '', Enabled: true, ShowInGuide: true }));
+    bind('[data-create]', () => openEditor({ Id: channelId(), Number: nextNumber(), Name: '', Enabled: true, ShowInGuide: true }));
     bind('[data-cancel]', () => { query('[data-editor]').hidden = true; });
     bind('[data-autotune]', () => run(async () => {
         tunePreview = await api('Autotune/Preview?revision=' + config.Revision);
@@ -531,6 +571,13 @@ export default function (view) {
                 const value = Number(fields[name].value);
                 if (value !== config.AutoTune[name]) autoTune[name] = value;
             }
+            for (const name of ['IncludedCategories', 'IncludedKinds', 'IncludedLibraries', 'ExcludedLibraries', 'ExcludedGenres']) {
+                const value = name === 'ExcludedGenres' ? csv(fields[name]) : selection(fields[name]);
+                if (JSON.stringify(value) !== JSON.stringify(config.AutoTune[name])) autoTune[name] = value;
+            }
+            if (fields.SkipDuplicateLineups.checked !== config.AutoTune.SkipDuplicateLineups) {
+                autoTune.SkipDuplicateLineups = fields.SkipDuplicateLineups.checked;
+            }
             for (const name of profileFields) {
                 const value = Number(fields[name].value);
                 if (value !== config.Broadcast[name]) broadcast[name] = value;
@@ -553,7 +600,10 @@ export default function (view) {
             broadcast.SharedLibraryIds = selection(fields.SharedLibraryIds);
             broadcast.HardwareAcceleration = fields.HardwareAcceleration.value;
             await save({ ...config, Broadcast: broadcast, Schedule: schedule, AutoTune: autoTune,
-                Defaults: JSON.parse(fields.Defaults.value), RefreshAutomaticChannels: fields.RefreshAutomaticChannels.checked });
+                Defaults: JSON.parse(fields.Defaults.value), RefreshAutomaticChannels: fields.RefreshAutomaticChannels.checked,
+                AutomaticAdditionsPerRefresh: Number(fields.AutomaticAdditionsPerRefresh.value),
+                RefreshFutureProgrammingOnLibraryChange: fields.RefreshFutureProgrammingOnLibraryChange.checked,
+                PublishGuideOnLineupRefresh: fields.PublishGuideOnLineupRefresh.checked });
         }, 'Settings saved.');
     });
 
@@ -641,7 +691,12 @@ export default function (view) {
         renderSettings();
     }));
     bind('[data-diagnostics]', () => run(async () => { query('[data-report]').textContent = json(await api('Diagnostics')); }));
-    bind('[data-scan]', () => run(async () => { await api('Refresh?scanLibrary=true', 'POST'); await load(); }, 'Library refreshed.'));
+    bind('[data-scan]', () => run(async () => {
+        await api('Refresh?scanLibrary=true', 'POST');
+        choicesLoaded = false;
+        settings.hidden = true;
+        await load();
+    }, 'Library refreshed.'));
     bind('[data-regenerate]', () => run(async () => { await api('Refresh?regenerate=true', 'POST'); await load(); }, 'Schedules regenerated.'));
     bind('[data-guide]', () => run(() => api('RefreshGuide', 'POST'), 'Jellyfin guide refresh queued.'));
 }

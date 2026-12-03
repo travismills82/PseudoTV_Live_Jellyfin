@@ -11,6 +11,9 @@ public sealed record LineupConfiguration
     public ScheduleSettings Schedule { get; init; } = new();
     public AutoTuneOptions AutoTune { get; init; } = new();
     public bool RefreshAutomaticChannels { get; init; } = true;
+    public int AutomaticAdditionsPerRefresh { get; init; } = 25;
+    public bool RefreshFutureProgrammingOnLibraryChange { get; init; } = true;
+    public bool PublishGuideOnLineupRefresh { get; init; } = true;
     public NativeTvOptions Broadcast { get; init; } = new();
 
     public void Validate()
@@ -25,6 +28,11 @@ public sealed record LineupConfiguration
             || Channels.Select(channel => channel.Number).Distinct().Count() != Channels.Length)
         {
             throw new ArgumentException("Channel IDs and numbers must be unique.");
+        }
+
+        if (AutomaticAdditionsPerRefresh is < 1 or > ConfigurationValidation.MaximumChannels)
+        {
+            throw new ArgumentException("Automatic additions per refresh must be between 1 and 500.");
         }
 
         Broadcast.Validate();

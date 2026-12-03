@@ -78,7 +78,7 @@ public sealed class LineupController(
     public Task<ActionResult<LineupConfiguration>> Autotune(long revision, CancellationToken cancellationToken) =>
         Apply(revision, (configuration, snapshot) =>
             LineupCoordinator.GenerateAutomatic(configuration, snapshot, clock.GetUtcNow()),
-            false, false, cancellationToken);
+            false, false, cancellationToken, publishGuide: true);
 
     [HttpGet("Autotune/Preview")]
     public async Task<ActionResult> PreviewAutotune(long revision, CancellationToken cancellationToken)
@@ -137,7 +137,7 @@ public sealed class LineupController(
 
     [HttpPost("Refresh")]
     public Task<ActionResult<LineupConfiguration>> Refresh(bool scanLibrary, bool regenerate, CancellationToken cancellationToken) =>
-        Apply(null, null, scanLibrary, regenerate, cancellationToken);
+        Apply(null, null, scanLibrary, regenerate, cancellationToken, publishGuide: true);
 
     [HttpPost("Migration/Preview")]
     [RequestSizeLimit(2 * KodiMigration.MaximumInputBytes)]
@@ -251,13 +251,11 @@ public sealed class LineupController(
     [HttpPost("RefreshGuide")]
     public ActionResult RefreshGuide()
     {
-        var task = tasks.ScheduledTasks.FirstOrDefault(worker => worker.ScheduledTask.Key == "RefreshGuide");
-        if (task is null)
+        if (!NativeGuideRefresh.Queue(tasks))
         {
             return Problem("Jellyfin's guide refresh task is unavailable.", statusCode: 503);
         }
 
-        tasks.QueueScheduledTask(task.ScheduledTask, new TaskOptions());
         return Accepted();
     }
 
@@ -287,15 +285,21 @@ public sealed class LineupController(
         bool regenerate,
         CancellationToken cancellationToken,
         Guid? kodiMigrationOwner = null,
-        bool rollbackKodiMigration = false)
+        bool rollbackKodiMigration = false,
+        bool publishGuide = false)
     {
         try
         {
+            var before = lineup.State;
             var state = await lineup.Refresh(revision, update, forceLibrary, regenerate, cancellationToken,
                 kodiMigrationOwner, rollbackKodiMigration).ConfigureAwait(false);
             if (state.Configuration.Broadcast.Enabled)
             {
                 await registration.EnsureRegisteredAsync(cancellationToken).ConfigureAwait(false);
+                if (publishGuide && state.Configuration.PublishGuideOnLineupRefresh && !ReferenceEquals(before, state))
+                {
+                    NativeGuideRefresh.Queue(tasks);
+                }
             }
 
             return state.Configuration;

@@ -28,6 +28,48 @@ public sealed class ScheduleTests
         AssertContinuous(schedule);
     }
 
+    [Fact]
+    public void LibraryChangesRebuildMatchingFutureWhilePreservingCurrentProgrammes()
+    {
+        var movie = Media(1, "First movie", 30);
+        var newMovie = Media(2, "New movie", 20);
+        var episode = Media(3, "Episode", 25) with { Kind = MediaKind.Episode };
+        var movies = Channel() with { Sources = new MediaFilter { Kinds = [MediaKind.Movie] } };
+        var television = Channel() with
+        {
+            Id = Id(501), Number = 11, Sources = new MediaFilter { Kinds = [MediaKind.Episode] }
+        };
+        var settings = Settings with { ProtectedMinutes = 60 };
+        var previous = Scheduler.ExtendAll([movies, television], DefaultRules, [movie, episode], null, settings, Start);
+        var now = Start.AddMinutes(5);
+        var next = Scheduler.ExtendAll([movies, television], DefaultRules, [movie, episode, newMovie], previous,
+            settings, now, changedItems: [newMovie]);
+
+        Assert.Equal(previous[movies.Id].At(now), next[movies.Id].At(now));
+        Assert.Contains(next[movies.Id].Programmes, slot => slot.MediaId == newMovie.Id && slot.Start >= now.AddMinutes(60));
+        Assert.Equal(previous[television.Id].Programmes.Select(Signature),
+            next[television.Id].Programmes.Take(previous[television.Id].Programmes.Length).Select(Signature));
+        AssertContinuous(next[movies.Id]);
+    }
+
+    [Fact]
+    public void ChangedMediaAlreadyInGuideRebuildsEvenWhenCurrentFiltersRejectIt()
+    {
+        var recent = Media(1, "Formerly recent") with { DateAdded = Start.AddDays(-1) };
+        var replacement = Media(2, "Replacement") with { DateAdded = Start };
+        var channel = Channel() with { Sources = new MediaFilter { AddedWithinDays = 1 } };
+        var settings = Settings with { ProtectedMinutes = 30 };
+        var previous = Scheduler.ExtendAll([channel], DefaultRules, [recent], null, settings, Start);
+        var now = Start.AddMinutes(1);
+        var next = Scheduler.ExtendAll([channel], DefaultRules, [replacement], previous, settings, now,
+            changedItems: [recent]);
+
+        Assert.Equal(previous[channel.Id].At(now), next[channel.Id].At(now));
+        Assert.DoesNotContain(next[channel.Id].Programmes,
+            slot => slot.MediaId == recent.Id && slot.Start >= now.AddMinutes(30));
+        Assert.Contains(next[channel.Id].Programmes, slot => slot.MediaId == replacement.Id);
+    }
+
     [Theory]
     [InlineData(PlaybackOrder.Shuffle)]
     [InlineData(PlaybackOrder.Random)]

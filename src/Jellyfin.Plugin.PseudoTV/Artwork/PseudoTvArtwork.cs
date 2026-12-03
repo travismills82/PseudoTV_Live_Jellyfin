@@ -11,18 +11,21 @@ using MediaBrowser.Model.Drawing;
 using MediaBrowser.Model.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Artwork;
 
 /// <summary>Resolves artwork through live lineup permissions without persisting library art on guide items.</summary>
 public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast broadcast, ILibraryManager library, IImageProcessor images)
+    : IDisposable
 {
     private const string ProgrammePrefix = "pseudotv-slot-";
     private const int MaximumImageBytes = 16 * 1024 * 1024;
     private const int MaximumSourceDimension = 5000;
     private const int MaximumPlaylistArtworkMembers = 128;
     private readonly SemaphoreSlim _imageProcessors = new(2);
+    private readonly MemoryCache _stationLogos = new(new MemoryCacheOptions { SizeLimit = 1024 * 1024 });
 
     internal bool IsNativeItem(BaseItem item) => item switch
     {
@@ -132,7 +135,13 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
     {
         if (asset is { Number: int number })
         {
-            return new FileContentResult(GeneratedChannelLogo.Draw(number, asset.Colored, asset.Label), "image/png");
+            var png = _stationLogos.GetOrCreate(asset.Stamp, entry =>
+            {
+                var rendered = GeneratedChannelLogo.Draw(number, asset.Colored, asset.Label);
+                entry.Size = rendered.Length;
+                return rendered;
+            });
+            return new FileContentResult(png!, "image/png");
         }
 
         if (!await _imageProcessors.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false))
@@ -232,4 +241,6 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
     }
 
     internal sealed record Asset(BaseItem? Item, ItemImageInfo? Image, int? Number, bool Colored, string Stamp, string? Label = null);
+
+    public void Dispose() => _stationLogos.Dispose();
 }

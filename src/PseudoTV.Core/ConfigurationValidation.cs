@@ -177,6 +177,12 @@ public static class ConfigurationValidation
         Ids(errors, options.IncludedLibraries, "Included libraries");
         Ids(errors, options.ExcludedLibraries, "Excluded libraries");
         Kinds(errors, options.IncludedKinds, "Included kinds");
+        if (options.IncludedCategories is null || options.IncludedCategories.Length > Enum.GetValues<AutoTuneCategory>().Length ||
+            options.IncludedCategories.Any(category => !Enum.IsDefined(category)) ||
+            options.IncludedCategories.Distinct().Count() != options.IncludedCategories.Length)
+        {
+            errors.Add("Included automatic channel categories must be distinct and valid.");
+        }
         Labels(errors, options.ExcludedGenres, "Excluded genres");
         Label(errors, options.NamePrefix, "Channel name prefix", maximumLength: 48);
         Label(errors, options.NameSuffix, "Channel name suffix", maximumLength: 48);
