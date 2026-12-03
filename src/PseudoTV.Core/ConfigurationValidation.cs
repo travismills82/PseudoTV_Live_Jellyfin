@@ -7,6 +7,7 @@ public static class ConfigurationValidation
     public const int MaximumExportLabelLength = 200;
     public const int MaximumPlaylistStartNumber = 999;
     public const int MaximumChannels = 500;
+    public const int MaximumTotalChannels = 1_000;
     public const int MaximumLineupEntries = 750_000;
     internal const int MaximumRepeatMinutes = 10_080;
 
@@ -191,6 +192,60 @@ public static class ConfigurationValidation
             errors.Add("Automatic channel name settings cannot be null.");
         }
 
+        Range(errors, options.AvailabilityMaximumAgeDays, 1, 365, "Availability evidence age");
+        if (!MediaAffiliations.IsCountryCode(options.AvailabilityCountryCode) || !MediaAffiliations.IsCountryCode(options.HomeCountryCode))
+        {
+            errors.Add("Affiliation countries must use two-letter codes.");
+        }
+
+        if (options.AffiliationThresholds is null || options.AffiliationThresholds.Length > Enum.GetValues<MediaAffiliationKind>().Length ||
+            options.AffiliationThresholds.Any(threshold => threshold is null || !Enum.IsDefined(threshold.Kind)) ||
+            options.AffiliationThresholds.Select(threshold => threshold.Kind).Distinct().Count() != options.AffiliationThresholds.Length)
+        {
+            errors.Add("Affiliation thresholds must have distinct valid relationship types.");
+        }
+        else
+        {
+            foreach (var threshold in options.AffiliationThresholds)
+            {
+                Range(errors, threshold.MinimumItems, 1, 100_000, "Affiliation minimum items");
+                Range(errors, threshold.MinimumMinutes, 0, 10_000_000, "Affiliation minimum minutes");
+            }
+        }
+
+        if (options.AffiliationAliases is null || options.AffiliationAliases.Length > 128 ||
+            options.AffiliationAliases.Any(alias => alias is null || !Enum.IsDefined(alias.Kind) ||
+                !MediaAffiliations.ValidLabel(alias.Name, MaximumLabelLength) ||
+                !MediaAffiliations.ValidLabel(alias.CanonicalName, MaximumLabelLength) ||
+                (alias.EntityId is not null && !MediaAffiliations.ValidLabel(alias.EntityId, MaximumLabelLength))))
+        {
+            errors.Add("Affiliation aliases must contain no more than 128 valid mappings.");
+        }
+        else
+        {
+            var sourceNames = new Dictionary<(MediaAffiliationKind, string), (MediaAffiliationKind, string)>();
+            var targets = new Dictionary<(MediaAffiliationKind, string), string?>();
+            foreach (var alias in options.AffiliationAliases)
+            {
+                var source = (alias.Kind, MediaAffiliations.Normalize(alias.Name));
+                var target = (alias.Kind, MediaAffiliations.Normalize(alias.CanonicalName));
+                var entity = alias.EntityId is { } id ? MediaAffiliations.Normalize(id) : null;
+                if (!sourceNames.TryAdd(source, target) || (targets.TryGetValue(target, out var previous) && previous != entity))
+                {
+                    errors.Add("Affiliation aliases cannot have duplicate names or conflicting canonical identities.");
+                    break;
+                }
+
+                targets[target] = entity;
+            }
+
+            if (sourceNames.Values.Any(target => sourceNames.TryGetValue(target, out var redirect) && target != redirect))
+            {
+                errors.Add("Affiliation aliases must point directly to a canonical name.");
+            }
+        }
+
+        Affiliations(errors, options.ExcludedAffiliations, "Excluded affiliations");
         return errors;
     }
 
@@ -278,6 +333,12 @@ public static class ConfigurationValidation
         Labels(errors, filter.Tags, scope + " tags");
         Labels(errors, filter.Studios, scope + " studios");
         Labels(errors, filter.Networks, scope + " networks");
+        Affiliations(errors, filter.Affiliations, scope + " affiliations");
+        Affiliations(errors, filter.ExcludedAffiliations, scope + " excluded affiliations", maximumSourceIdentities: 512);
+        if (filter.ExcludedAffiliations is { Length: > 0 } && filter.Affiliations is not { Length: > 0 })
+        {
+            errors.Add(scope + " requires affiliation selectors when relationship exclusions are present.");
+        }
         Labels(errors, filter.Languages, scope + " languages");
         Labels(errors, filter.Ratings, scope + " ratings");
         Range(errors, filter.MinimumYear, 1800, 2200, scope + " minimum year");
@@ -289,6 +350,21 @@ public static class ConfigurationValidation
         if (filter.MinimumYear > filter.MaximumYear || filter.MinimumSeconds > filter.MaximumSeconds)
         {
             errors.Add(scope + " contains a reversed range.");
+        }
+    }
+
+    private static void Affiliations(List<string> errors, MediaAffiliationFilter[]? filters, string scope, int maximumSourceIdentities = 256)
+    {
+        if (filters is null || filters.Length > 128 || filters.Any(filter => filter is null || !Enum.IsDefined(filter.Kind) ||
+            !MediaAffiliations.ValidLabel(filter.Identity, MaximumLabelLength + 5) ||
+            filter.SourceIdentities is null || filter.SourceIdentities.Length > maximumSourceIdentities ||
+            filter.SourceIdentities.Any(identity => !MediaAffiliations.ValidLabel(identity, MaximumLabelLength + 5)) ||
+            (filter.CountryCode is not null && !MediaAffiliations.IsCountryCode(filter.CountryCode)) ||
+            (filter.CountryCode is not null && filter.RequireNoCountry) ||
+            (filter.RequireStreamingOutlet && filter.Kind != MediaAffiliationKind.Distributor) ||
+            (filter.MaximumAgeDays is < 1 or > 365)))
+        {
+            errors.Add(scope + " must contain no more than 128 valid relationship selectors.");
         }
     }
 

@@ -6,11 +6,13 @@ using System.Text;
 namespace Jellyfin.Plugin.PseudoTV.Artwork;
 
 /// <summary>Draws a transparent station badge without a media or font dependency.</summary>
+internal enum StationPalette { Default, Television, Movies, Studio, International }
+
 internal static class GeneratedChannelLogo
 {
     private const int Width = 128;
     private const int Height = 80;
-    private const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-&";
+    private const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-&+";
     private static readonly byte[][] Glyphs =
     [
         [14, 17, 17, 31, 17, 17, 17], // A
@@ -50,15 +52,24 @@ internal static class GeneratedChannelLogo
         [14, 17, 17, 14, 17, 17, 14],
         [14, 17, 17, 15, 1, 2, 12], // 9
         [0, 0, 0, 31, 0, 0, 0], // -
-        [12, 18, 20, 8, 21, 18, 13] // &
+        [12, 18, 20, 8, 21, 18, 13], // &
+        [0, 4, 4, 31, 4, 4, 0] // +
     ];
 
-    internal static byte[] Draw(int number, bool colored, string? label = null)
+    internal static byte[] Draw(int number, bool colored, string? label = null, StationPalette palette = StationPalette.Default)
     {
         var pixels = new byte[Height * ((Width * 4) + 1)];
-        var tint = colored ? (Red: (byte)36, Green: (byte)66, Blue: (byte)130) : (Red: (byte)42, Green: (byte)48, Blue: (byte)60);
-        Paint(8, 8, Width - 16, Height - 16, tint.Red, tint.Green, tint.Blue, 255);
-        Paint(8, Height - 13, Width - 16, 5, 87, 166, 236, 255);
+        var (red, green, blue, accentRed, accentGreen, accentBlue) = palette switch
+        {
+            StationPalette.Television => (17, 54, 68, 69, 206, 195),
+            StationPalette.Movies => (63, 38, 87, 204, 153, 255),
+            StationPalette.Studio => (66, 46, 25, 255, 194, 107),
+            StationPalette.International => (30, 53, 87, 129, 188, 253),
+            _ when colored => (36, 66, 130, 87, 166, 236),
+            _ => (42, 48, 60, 87, 166, 236)
+        };
+        Paint(8, 8, Width - 16, Height - 16, (byte)red, (byte)green, (byte)blue, 255);
+        Paint(8, Height - 13, Width - 16, 5, (byte)accentRed, (byte)accentGreen, (byte)accentBlue, 255);
 
         var lines = LabelLines(label);
         if (lines.Count == 0)

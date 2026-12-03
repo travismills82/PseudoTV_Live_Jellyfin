@@ -1,0 +1,11 @@
+# TVmaze television network metadata
+
+TVmaze enrichment runs only when an administrator enables it and selects an eligible shared PseudoTV library. PseudoTV uses known TVmaze, IMDb or TheTVDB series IDs. Requests disclose these public IDs and ordinary connection information to TVmaze. Your media titles, filenames, media paths, account credentials and Jellyfin server tokens are kept local. [TVmaze API documentation](https://www.tvmaze.com/api)
+
+TVmaze distinguishes broadcast networks from original web channels. A known season gets the outlet recorded for that season. An unknown numbered season, a special without evidence or an explicitly ambiguous season stays unclassified by this source. An unnumbered item can get a series-level affiliation when every reported season and the show agree. This is season-level evidence. TVmaze's rules may use the predominant outlet when individual episodes within a season premiered on different outlets. [TVmaze show policy](https://www.tvmaze.com/faq/13/shows#network) · [TVmaze season policy](https://www.tvmaze.com/faq/14/show-extras#seasons) · [TVmaze episode policy](https://www.tvmaze.com/faq/15/episodes#season-consistency)
+
+The provider identifies original television outlets. Current streaming subscription availability, historical licensing, film releases and country coverage without explicit evidence require another source. Jellyfin library visibility, parental controls and Live TV permissions apply regardless of network metadata.
+
+Lookups run in the background. Each run attempts at most 24 uncached series. PseudoTV sends requests at least 750 milliseconds apart and respects temporary backoff. Positive results expire after 30 days and missing results after one day. The plugin-owned cache holds up to 5,000 series and 12 MiB. Downloads are capped at 512 KiB per response. Previously indexed local metadata remains usable during provider outages.
+
+Network metadata provided by TVmaze is normalized for PseudoTV and retains a source link to the relevant TVmaze show. TVmaze's CC BY-SA 4.0 terms apply to the provider data and adaptations of it. [TVmaze licensing](https://www.tvmaze.com/api#licensing) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

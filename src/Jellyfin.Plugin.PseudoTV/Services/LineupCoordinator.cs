@@ -4,11 +4,13 @@ using Jellyfin.Plugin.PseudoTV.Configuration;
 using Jellyfin.Plugin.PseudoTV.Library;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
 using Jellyfin.Plugin.PseudoTV.Storage;
+using MediaBrowser.Controller.Library;
 using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Services;
 
-public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, TimeProvider clock)
+public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, TimeProvider clock,
+    ILibraryManager jellyfinLibrary, IUserManager users)
     : IPseudoTvLineup, IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -73,7 +75,7 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
             }
             else if (configuration.RefreshAutomaticChannels && !snapshot.Truncated)
             {
-                configuration = GenerateAutomatic(configuration, snapshot, now, configuration.AutomaticAdditionsPerRefresh);
+                configuration = GenerateAutomatic(configuration, snapshot, now, cancellationToken, configuration.AutomaticAdditionsPerRefresh);
             }
 
             var fingerprint = previous.ScheduledLibraryFingerprint;
@@ -113,7 +115,8 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
             }
 
             var schedules = Scheduler.ExtendAll(configuration.Channels.Where(channel => channel.Enabled), configuration.Defaults,
-                snapshot.Items, previous.Schedules, configuration.Schedule, now, regenerate, cancellationToken, changedItems);
+                EligibleAffiliations(configuration, snapshot, cancellationToken), previous.Schedules, configuration.Schedule, now,
+                regenerate, cancellationToken, changedItems);
 
             var next = previous with
             {
@@ -138,20 +141,22 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
         }
     }
 
-    public static LineupConfiguration GenerateAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot,
-        DateTimeOffset now, int? maximumAdditions = null)
+    public LineupConfiguration GenerateAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot,
+        DateTimeOffset now, CancellationToken cancellationToken, int? maximumAdditions = null)
     {
         var options = GetAutomaticOptions(configuration, snapshot, maximumAdditions);
-        if (options.MaximumChannels < 1)
+        if (options.MaximumChannels <= configuration.Channels.Count(channel => channel.AutoKey is not null))
         {
             return configuration;
         }
 
-        var channels = AutoTune.Generate(snapshot.Items, options, configuration.Channels, now, configuration.Defaults);
+        var items = EligibleAffiliations(configuration, snapshot, cancellationToken);
+        var channels = AutoTune.Generate(items, options, configuration.Channels, now, configuration.Defaults);
         return channels.Length == configuration.Channels.Length ? configuration : configuration with { Channels = channels };
     }
 
-    public static AutoTuneProposal PreviewAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot, DateTimeOffset now)
+    public AutoTuneProposal PreviewAutomatic(LineupConfiguration configuration, LibrarySnapshot snapshot, DateTimeOffset now,
+        CancellationToken cancellationToken, IReadOnlyList<MediaItem>? eligibleItems = null)
     {
         var options = GetAutomaticOptions(configuration, snapshot);
         return options.MaximumChannels < 1
@@ -159,7 +164,38 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
                 configuration.Broadcast.Enabled && options.IncludedLibraries.Length == 0
                     ? "None of the selected Autotune libraries are shared for Live TV."
                     : "The channel limit has been reached.")], false)
-            : AutoTune.Preview(snapshot.Items, options, configuration.Channels, now, configuration.Defaults);
+            : AutoTune.Preview(eligibleItems ?? EligibleAffiliations(configuration, snapshot, cancellationToken), options, configuration.Channels,
+                now, configuration.Defaults);
+    }
+
+    internal IReadOnlyList<MediaItem> EligibleAffiliations(LineupConfiguration configuration, LibrarySnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        var options = configuration.Broadcast;
+        if (!options.Enabled)
+        {
+            return snapshot.Items;
+        }
+
+        var audience = SharedTvAccess.GetAudience(users);
+        if (SharedTvAccess.AudienceCoversLibraries(options, audience))
+        {
+            return snapshot.Items;
+        }
+
+        var shared = options.SharedLibraryIds.ToHashSet();
+        var items = new MediaItem[snapshot.Items.Length];
+        for (var i = 0; i < items.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var item = snapshot.Items[i];
+            items[i] = item.Affiliations.Length == 0 || !shared.Contains(item.LibraryId)
+                || SharedTvAccess.FindShared(jellyfinLibrary, item.Id, shared, audience) is not null
+                ? item
+                : item with { Affiliations = [] };
+        }
+
+        return items;
     }
 
     private static AutoTuneOptions GetAutomaticOptions(LineupConfiguration configuration, LibrarySnapshot snapshot,
@@ -172,7 +208,7 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
 
         var automatic = configuration.Channels.Count(channel => channel.AutoKey is not null);
         var maximum = Math.Min(configuration.AutoTune.MaximumChannels,
-            ConfigurationValidation.MaximumChannels - (configuration.Channels.Length - automatic));
+            ConfigurationValidation.MaximumTotalChannels - (configuration.Channels.Length - automatic));
         if (maximumAdditions is int limit)
         {
             maximum = Math.Min(maximum, automatic + limit);

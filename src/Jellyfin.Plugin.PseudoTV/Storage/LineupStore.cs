@@ -147,7 +147,7 @@ public sealed class LineupStore(IApplicationPaths paths, ILogger<LineupStore> lo
                 rollback.Configuration.Validate();
             }
 
-            if (state.Schedules.Count > ConfigurationValidation.MaximumChannels ||
+            if (state.Schedules.Count > ConfigurationValidation.MaximumTotalChannels ||
                 state.Schedules.Any(pair => !IsValidSchedule(pair.Key, pair.Value)) ||
                 state.Schedules.Values.Sum(schedule => schedule.Programmes.Length) > ConfigurationValidation.MaximumLineupEntries)
             {

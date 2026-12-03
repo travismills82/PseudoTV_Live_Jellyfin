@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0.14 (development)
+
+- Index verified original network, streaming release, studio, distributor and movie-network relationships independently. Use them in native Autotune and scheduling.
+- Add optional background TVmaze season and Wikidata movie distributor enrichment, with local aliases and corrections.
+- Add dashboard metadata review, relationship filters and an authorized network lineup preview.
+
+## 0.2.0.13 (development)
+
+- Detect incremental library changes and extend matching channels' future programming.
+- Make automatic growth configurable. Fresh lineups start at channel 1 with a 250-automatic-channel cap and additions during refresh enabled.
+
 ## 0.2.0.13 development
 
 - Default to channel 1 and a 250-channel Autotune maximum. Add supported category, library and media-type controls, equivalent-lineup filtering and a separate automatic growth limit per refresh.

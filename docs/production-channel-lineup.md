@@ -42,3 +42,29 @@ Original channel identities, numbers and protected programme slots
 were carried through the expansion. Existing programme covers stay in
 programme details. Broad stations now show their own names in generated
 guide badges.
+
+## Read-only network metadata audit
+
+| Production observation | Result |
+| --- | ---: |
+| Movies | 1,489 |
+| Series | 367 |
+| Seasons | 1,712 |
+| Episodes | 33,134 |
+| Movies with existing provider IDs | 1,484 |
+| Series with existing provider IDs | 366 |
+| Movies with nonempty Studios | 1,438 |
+| Series with nonempty Studios | 365 |
+| Distinct movie Studios labels | 2,513 |
+| Distinct series Studios labels | 225 |
+| Recognized explicit relationship tags | 0 |
+
+Jellyfin's series Studios values include networks and companies. Those counts
+are raw labels. Confirmed original-network, streaming-service, distributor
+and network-specific lineup counts require role-specific indexing. Potential
+channel counts and representative production titles are reviewed in the
+private preview. The audit supplied no library identifiers to a third party.
+The standing production lineup is 150 automatic and three manual music
+channels. The configured 150-channel maximum is a cap. It does not measure
+the number of qualifying network lineups. The requested next production cap
+is 500 automatic channels with existing station numbers and IDs kept.

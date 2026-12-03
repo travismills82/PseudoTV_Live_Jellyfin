@@ -12,6 +12,10 @@
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Migration/KodiMigration*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/GeneratedChannelLogo.cs" Link="GeneratedChannelLogo.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Artwork/StationDigits.cs" Link="StationDigits.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/TvMazeNetworkProvider.cs" Link="Library/TvMazeNetworkProvider.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationModels.cs" Link="Library/AffiliationModels.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationResolver.cs" Link="Library/AffiliationResolver.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/WikidataDistributorProvider.cs" Link="Library/WikidataDistributorProvider.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/HlsCache*.cs" Link="Streaming/%(Filename)%(Extension)" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/LiveSubtitleCues.cs" Link="Streaming/LiveSubtitleCues.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/LiveSubtitleFiles.cs" Link="Streaming/LiveSubtitleFiles.cs" />

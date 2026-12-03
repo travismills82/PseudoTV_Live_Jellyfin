@@ -1,0 +1,9 @@
+# Metadata enrichment
+
+The supported automatic providers are TVmaze for original TV outlets and Wikidata for movie distributor statements. Both run in a separate Jellyfin scheduled task named **Enrich PseudoTV network and streaming metadata**. Ordinary guide extension and playback use the local index. Providers are optional and controlled independently. The scheduled run gradually fills the cache and wakes lineup processing when classifications change.
+
+External lookups use validated existing TVmaze, TVDB and IMDb series IDs or exact movie IMDb IDs. They send public provider identifiers and standard connection information. PseudoTV keeps local filenames, paths, account credentials and Jellyfin tokens on the server. Playback never needs an external lookup. Transfers run only for selected libraries accessible to the native shared audience.
+
+Provider lookups back off after transient failure, reuse bounded positive and negative caches, and are cancellable. Ambiguous records and titles with missing precise identifiers stay unresolved. Wikidata movie claims are independently scoped to the distributor relationship, including the distributor's declared entity type. Studio or availability alone does not imply distribution. Verify uncertain entries through **Review unresolved** and correct them without editing Jellyfin metadata.
+
+TMDB watch-provider data describes current regional availability and requires JustWatch attribution. TheTVDB and OMDb have their own API access and licensing terms. The plugin can use Jellyfin's existing IDs and explicit local evidence. It presently has no live TMDB, TheTVDB or OMDb provider integration, no title-based matching, and no automatic original movie network or historical rerun provider. [TMDB watch providers](https://developer.themoviedb.org/reference/movie-watch-providers) · [TVmaze API](https://www.tvmaze.com/api) · [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access)

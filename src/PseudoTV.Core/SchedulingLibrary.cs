@@ -8,9 +8,20 @@ internal sealed class SchedulingLibrary(IReadOnlyList<MediaItem> items)
     private readonly Dictionary<(Guid Library, PlaybackOrder Order), MediaItem[]> _orderedSources = [];
     private int _sharedSourceItems;
     private readonly Lazy<ILookup<Guid, MediaItem>> _byLibrary = new(() => items.ToLookup(item => item.LibraryId));
+    private readonly Lazy<ILookup<(MediaAffiliationKind Kind, string Identity), MediaItem>> _byAffiliation =
+        new(() => AffiliationKeys(items).ToLookup(entry => entry.Key, entry => entry.Item));
 
     public IEnumerable<MediaItem> Select(MediaFilter filter, DateTimeOffset now)
     {
+        if (filter.Affiliations.Length > 0)
+        {
+            var index = _byAffiliation.Value;
+            var candidates = filter.Affiliations.SelectMany(affiliation =>
+                affiliation.SourceIdentities.Prepend(affiliation.Identity)
+                    .SelectMany(identity => index[(affiliation.Kind, identity.ToUpperInvariant())]));
+            return filter.Select(candidates.DistinctBy(item => item.Id), now);
+        }
+
         // Required libraries always intersect the source union. Plain library sources can narrow
         // the candidates only when the filter has no other selectors in that union.
         if (filter.RequiredLibraryIds.Length > 0)
@@ -58,5 +69,28 @@ internal sealed class SchedulingLibrary(IReadOnlyList<MediaItem> items)
     {
         var index = _byLibrary.Value;
         return ids.Distinct().SelectMany(id => index[id]);
+    }
+
+    private static IEnumerable<((MediaAffiliationKind Kind, string Identity) Key, MediaItem Item)> AffiliationKeys(
+        IReadOnlyList<MediaItem> items)
+    {
+        foreach (var item in items)
+        {
+            foreach (var affiliation in item.Affiliations)
+            {
+                if (!MediaAffiliations.IsVerified(affiliation) || !MediaAffiliations.FitsMediaKind(item.Kind, affiliation))
+                {
+                    continue;
+                }
+
+                var identity = MediaAffiliations.Identity(affiliation).ToUpperInvariant();
+                var name = MediaAffiliations.NameIdentity(affiliation.Name).ToUpperInvariant();
+                yield return ((affiliation.Kind, identity), item);
+                if (!string.Equals(identity, name, StringComparison.Ordinal))
+                {
+                    yield return ((affiliation.Kind, name), item);
+                }
+            }
+        }
     }
 }

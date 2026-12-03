@@ -1,4 +1,4 @@
-<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.Lineup.js">
+<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.Networks.js">
   <style>
     #pseudoTvConfiguration .pseudotv-shell {
       --pseudotv-line: color-mix(in srgb, currentColor 24%, transparent);
@@ -145,6 +145,7 @@
         <nav class="pseudotv-actions" aria-label="PseudoTV tools">
           <button is="emby-button" type="button" data-jump="[data-channel-panel]">Channels</button>
           <button is="emby-button" type="button" data-jump="[data-settings-panel]">Settings</button>
+          <button is="emby-button" type="button" data-jump="[data-network-panel]">Networks &amp; streaming</button>
           <button is="emby-button" type="button" data-jump="[data-import-panel]">Import / export</button>
           <button is="emby-button" type="button" data-jump="[data-diagnostics-panel]">System status</button>
         </nav>
@@ -282,6 +283,75 @@
           <h3>Upcoming programming</h3>
           <ol data-programmes></ol>
         </section>
+        <details class="pseudotv-panel" data-network-panel>
+          <summary>Network and Streaming Channels</summary>
+          <form data-network-settings hidden>
+            <fieldset>
+              <legend>Metadata enrichment</legend>
+              <p>Local classification uses explicit relationship tags. External lookups send provider IDs for eligible items and run in the background.</p>
+              <label><input name="EnableTvMaze" type="checkbox"> TVmaze for original TV networks and streaming outlets by season</label>
+              <label><input name="EnableWikidata" type="checkbox"> Wikidata for documented movie distributors</label>
+              <p>Sources licensed under <a href="https://www.tvmaze.com/api" target="_blank" rel="noopener noreferrer">TVmaze API terms (CC BY-SA 4.0)</a> and <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener noreferrer">Wikidata (CC0)</a>.</p>
+              <p><label>Network aliases <textarea name="Aliases" rows="4" maxlength="262144"></textarea></label></p>
+              <p>Enter a JSON list of aliases with Kind, Name, CanonicalName and optional EntityId. The relationship Kind keeps similarly named studios and networks separate.</p>
+              <div class="pseudotv-actions"><button class="raised button-submit" is="emby-button" type="submit">Save metadata settings</button></div>
+            </fieldset>
+          </form>
+          <form data-network-generation hidden>
+            <fieldset>
+              <legend>Automatic lineup</legend>
+              <div class="pseudotv-fields" data-network-categories></div>
+              <div class="pseudotv-fields">
+                <label>Maximum automatic channels <input name="MaximumChannels" type="number" min="1" max="500" required></label>
+                <label>Home country <input name="HomeCountryCode" maxlength="2" pattern="[A-Za-z]{2}" required></label>
+                <label>Availability country <input name="AvailabilityCountryCode" maxlength="2" pattern="[A-Za-z]{2}" required></label>
+                <label>Availability freshness (days) <input name="AvailabilityMaximumAgeDays" type="number" min="1" max="180" required></label>
+              </div>
+              <label><input name="RefreshAutomaticChannels" type="checkbox"> Create new automatic channels during refresh</label>
+              <p><label>Minimum content by relationship <textarea name="AffiliationThresholds" rows="3" maxlength="65536"></textarea></label></p>
+              <p>Use a JSON list with Kind, MinimumItems and MinimumMinutes. Unset values use the general Autotune minimums.</p>
+              <p><label>Excluded networks and services <textarea name="ExcludedAffiliations" rows="3" maxlength="65536"></textarea></label></p>
+              <p>Use a JSON list with Kind and Identity. Copy the relationship identity from the classification below. Existing channel numbers, IDs and manual settings are preserved.</p>
+              <div class="pseudotv-actions">
+                <button class="raised button-submit" is="emby-button" type="submit">Save lineup settings</button>
+                <button is="emby-button" type="button" data-network-preview>Preview network channels</button>
+              </div>
+              <p data-network-preview-status role="status"></p>
+              <ul data-network-preview-list></ul>
+            </fieldset>
+          </form>
+          <fieldset>
+            <legend>Classification and corrections</legend>
+            <div class="pseudotv-fields">
+              <label>Search for a movie or an episode <input type="search" data-network-search maxlength="128"></label>
+              <div class="pseudotv-actions">
+                <button is="emby-button" type="button" data-network-find>Search library</button>
+                <button is="emby-button" type="button" data-network-review>Review unresolved</button>
+              </div>
+            </div>
+            <div data-network-results></div>
+            <div class="pseudotv-actions">
+              <button is="emby-button" type="button" data-network-review-previous hidden>Previous</button>
+              <button is="emby-button" type="button" data-network-review-next hidden>Next</button>
+            </div>
+            <div data-network-item hidden>
+              <h3 data-network-item-title></h3>
+              <ul data-network-evidence></ul>
+              <p data-network-assigned></p>
+              <p data-network-conflicts></p>
+            </div>
+            <form data-network-override hidden>
+              <div class="pseudotv-fields">
+                <label>Relationship <select name="Kind"></select></label>
+                <label>Applies to <select name="Scope"><option value="Item">This item</option><option value="Season">Season</option><option value="Series">Series</option></select></label>
+                <label>Action <select name="Mode"><option value="Assign">Assign</option><option value="Suppress">Suppress this relationship</option><option value="RemoveOverride">Remove the correction</option></select></label>
+                <label>Network, service or company <input name="Name" maxlength="128"></label>
+                <label>Country <input name="CountryCode" maxlength="2" pattern="[A-Za-z]{2}"></label>
+              </div>
+              <div class="pseudotv-actions"><button class="raised button-submit" is="emby-button" type="submit">Save correction</button></div>
+            </form>
+          </fieldset>
+        </details>
         <details class="pseudotv-panel" data-settings-panel>
           <summary>Configuration</summary>
           <form data-settings hidden>

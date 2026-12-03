@@ -150,3 +150,26 @@ See the [production qualification report](production-qualification.md)
 for exact package hashes, platform evidence, performance and rollback.
 Production DVR remains blocked by the dedicated recording-library access
 requirement. The long-duration gate remains DEFERRED.
+
+## Incremental Autotune development checkpoint
+
+Version 0.2.0.13 at `b509527f50b8073bdf02ca4aff73f610bad0bfe5` passed
+123 unit tests, isolated incremental additions with preserved manual
+settings, stock guide refresh, native streaming, HLS retention, DVR
+authorization, storage recovery, and stock Jellyfin Web playback.
+[Hosted build and native CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47014606664) passed.
+The exact development ZIP SHA-256 is
+`d3cfab8e6c1c6f9e239a9413a1d0b739633c3b55122d1776d8bb4b7d083fb60a`.
+This is an isolated development checkpoint. Production stayed on 0.2.0.12.
+
+## Network classification qualification
+
+A read-only production audit counted 1,489 movies, 367 series and 33,134
+episodes. Almost every movie and series had a known provider ID. Explicit
+original outlet and distributor tags were absent. The native scheduled
+metadata task, plugin-owned evidence cache, typed Autotune and dashboard
+preview extend the existing architecture. Review provider limitations in
+[network classification](network-classification.md) and the authorized
+lineup in the [production channel record](production-channel-lineup.md).
+Other physical clients remain outside the required scope. DVR and
+long-duration endurance remain deferred at the owner's direction.

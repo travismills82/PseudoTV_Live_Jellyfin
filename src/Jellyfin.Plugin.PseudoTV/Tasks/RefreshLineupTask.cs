@@ -1,10 +1,12 @@
+using Jellyfin.Plugin.PseudoTV.Library;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
 using Jellyfin.Plugin.PseudoTV.Services;
 using MediaBrowser.Model.Tasks;
 
 namespace Jellyfin.Plugin.PseudoTV.Tasks;
 
-public sealed class RefreshLineupTask(LineupCoordinator lineup, PseudoTvNativeRegistration registration, ITaskManager tasks) : IScheduledTask
+public sealed class RefreshLineupTask(LineupCoordinator lineup, PseudoTvNativeRegistration registration, ITaskManager tasks,
+    AffiliationStore affiliations) : IScheduledTask
 {
     public string Name => "Update PseudoTV lineup";
     public string Key => "PseudoTV.RefreshLineup";
@@ -26,6 +28,7 @@ public sealed class RefreshLineupTask(LineupCoordinator lineup, PseudoTvNativeRe
             NativeGuideRefresh.Queue(tasks);
         }
 
+        await affiliations.FlushAuditAsync(cancellationToken).ConfigureAwait(false);
         progress.Report(100);
     }
 }

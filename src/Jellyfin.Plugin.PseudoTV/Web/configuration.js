@@ -5,7 +5,19 @@ const liveSubtitleModes = ['Off', 'Default', 'ForcedOnly', 'Preferred', 'ViewerP
 const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
 const tuneCategories = ['Overview', 'RecentlyAdded', 'Genres', 'Mixed', 'Networks', 'Studios', 'Seasonal', 'Decades',
-    'Series', 'Collections', 'Playlists'];
+    'Series', 'Collections', 'Playlists', 'StreamingTelevision', 'StreamingMovies', 'MovieNetworks',
+    'International', 'Distributors', 'Availability', 'HistoricalNetworks'];
+const networkCategories = {
+    Networks: 'Original television networks', StreamingTelevision: 'Streaming-service TV',
+    StreamingMovies: 'Streaming-service movies', Studios: 'Movie studios', MovieNetworks: 'Premium movie networks',
+    International: 'International networks', Distributors: 'Movie distributors', Availability: 'Current streaming availability',
+    HistoricalNetworks: 'Historical networks and syndication'
+};
+const affiliationRoles = ['OriginalNetwork', 'OriginalStreamingService', 'ProductionStudio', 'Distributor',
+    'OriginalMovieNetwork', 'CurrentAvailability', 'HistoricalNetwork'];
+const availabilityFields = ['HomeCountryCode', 'AvailabilityCountryCode', 'AvailabilityMaximumAgeDays'];
+const networkListFields = ['AffiliationThresholds', 'ExcludedAffiliations'];
+const categoryLabel = category => networkCategories[category] ?? (category === 'RecentlyAdded' ? 'Recently added' : category);
 const tuneKinds = ['Movie', 'Episode', 'MusicVideo', 'Audio', 'Video'];
 const channelPageSize = 25;
 const hlsFields = ['PlaylistSegments', 'RetentionSeconds', 'IdleTimeoutSeconds', 'CleanupIntervalSeconds',
@@ -74,6 +86,10 @@ export default function (view) {
     const form = query('[data-channel-form]');
     const settings = query('[data-settings]');
     const settingsPanel = query('[data-settings-panel]');
+    const networkPanel = query('[data-network-panel]');
+    const networkSettings = query('[data-network-settings]');
+    const networkGeneration = query('[data-network-generation]');
+    const networkOverride = query('[data-network-override]');
     const chosen = new Set();
     let config;
     let sourceChoices = [];
@@ -85,6 +101,9 @@ export default function (view) {
     let tunePreview;
     let channelPage = 0;
     let busy = false;
+    let providerSettings;
+    let classifiedItem;
+    let reviewOffset = 0;
 
     function api(path, method = 'GET', input, text = false) {
         const request = { url: ApiClient.getUrl('PseudoTV/' + path), type: method };
@@ -274,7 +293,7 @@ export default function (view) {
         fields.RefreshFutureProgrammingOnLibraryChange.checked = config.RefreshFutureProgrammingOnLibraryChange;
         fields.PublishGuideOnLineupRefresh.checked = config.PublishGuideOnLineupRefresh;
         fields.SkipDuplicateLineups.checked = config.AutoTune.SkipDuplicateLineups;
-        options(fields.IncludedCategories, tuneCategories.map(category => [category, category === 'RecentlyAdded' ? 'Recently added' : category]),
+        options(fields.IncludedCategories, tuneCategories.map(category => [category, categoryLabel(category)]),
             config.AutoTune.IncludedCategories.map(category => enumValue(category, tuneCategories)));
         options(fields.IncludedKinds, tuneKinds.map((kind, index) => [kind, ['Movies', 'TV episodes', 'Music videos', 'Music', 'Other videos'][index]]),
             config.AutoTune.IncludedKinds.map(kind => enumValue(kind, tuneKinds)));
@@ -317,12 +336,14 @@ export default function (view) {
         renderChannels();
         query('[data-workspace]').hidden = false;
         if (settingsPanel.open) await showSettings();
+        if (networkPanel.open) await showNetworkSettings();
     }
 
     async function save(next) {
         config = await api('Configuration', 'PUT', next);
         renderChannels();
         if (choicesLoaded && settingsPanel.open) renderSettings();
+        if (networkPanel.open) renderNetworkGeneration();
     }
 
     async function preview(id) {
@@ -349,6 +370,172 @@ export default function (view) {
     settingsPanel.addEventListener('toggle', () => {
         if (settingsPanel.open && config && settings.hidden) run(showSettings);
     });
+    function renderNetworkGeneration() {
+        const fields = networkGeneration.elements;
+        const enabled = config.AutoTune.IncludedCategories.map(category => enumValue(category, tuneCategories));
+        const categories = Object.entries(networkCategories).map(([category, name]) => {
+            const label = element('label');
+            const toggle = element('input');
+            toggle.type = 'checkbox';
+            toggle.value = category;
+            toggle.checked = enabled.includes(category);
+            label.append(toggle, document.createTextNode(name));
+            return label;
+        });
+        query('[data-network-categories]').replaceChildren(...categories);
+        for (const name of ['MaximumChannels', ...availabilityFields]) fields[name].value = config.AutoTune[name];
+        for (const name of networkListFields) fields[name].value = json(config.AutoTune[name] ?? []);
+        fields.RefreshAutomaticChannels.checked = config.RefreshAutomaticChannels;
+        networkGeneration.hidden = false;
+    }
+
+    async function showNetworkSettings() {
+        providerSettings = await api('Networks/Settings');
+        for (const name of ['EnableTvMaze', 'EnableWikidata']) {
+            networkSettings.elements[name].checked = providerSettings[name];
+        }
+        networkSettings.elements.Aliases.value = json(providerSettings.Aliases);
+        networkSettings.hidden = false;
+        renderNetworkGeneration();
+    }
+
+    function clearNetworkPreview() {
+        query('[data-network-preview-status]').textContent = '';
+        query('[data-network-preview-list]').replaceChildren();
+    }
+
+    networkPanel.addEventListener('toggle', () => {
+        if (networkPanel.open && config && networkSettings.hidden) run(showNetworkSettings);
+    });
+
+    networkSettings.addEventListener('submit', event => {
+        event.preventDefault();
+        run(async () => {
+            const fields = networkSettings.elements;
+            providerSettings = await api('Networks/Settings', 'PUT', {
+                Revision: providerSettings.Revision, EnableTvMaze: fields.EnableTvMaze.checked,
+                EnableWikidata: fields.EnableWikidata.checked, Aliases: JSON.parse(fields.Aliases.value)
+            });
+            clearNetworkPreview();
+        }, 'Metadata settings saved. Lookups run during a library or lineup refresh.');
+    });
+
+    networkGeneration.addEventListener('submit', event => {
+        event.preventDefault();
+        run(async () => {
+            const fields = networkGeneration.elements;
+            const autoTune = { ...config.AutoTune, MaximumChannels: Number(fields.MaximumChannels.value) };
+            autoTune.HomeCountryCode = fields.HomeCountryCode.value.toUpperCase();
+            autoTune.AvailabilityCountryCode = fields.AvailabilityCountryCode.value.toUpperCase();
+            autoTune.AvailabilityMaximumAgeDays = Number(fields.AvailabilityMaximumAgeDays.value);
+            const retained = config.AutoTune.IncludedCategories.map(category => enumValue(category, tuneCategories))
+                .filter(category => !Object.hasOwn(networkCategories, category));
+            autoTune.IncludedCategories = [...retained, ...Array.from(
+                view.querySelectorAll('[data-network-categories] :checked'), input => input.value)];
+            for (const name of networkListFields) autoTune[name] = JSON.parse(fields[name].value);
+            await save({ ...config, AutoTune: autoTune, RefreshAutomaticChannels: fields.RefreshAutomaticChannels.checked });
+            clearNetworkPreview();
+        }, 'Network channel settings saved.');
+    });
+
+    bind('[data-network-preview]', () => run(async () => {
+        const result = await api('Networks/Preview?revision=' + encodeURIComponent(config.Revision));
+        query('[data-network-preview-status]').textContent = result.Channels.length + ' new network channels qualify. ' +
+            result.ExistingChannels + ' existing channels keep their IDs and numbers.';
+        query('[data-network-preview-list]').replaceChildren(...result.Channels.map(channel => {
+            const row = element('li');
+            row.append(element('strong', channel.Number + ' · ' + channel.Name),
+                element('p', categoryLabel(enumValue(channel.Category, tuneCategories)) + ' · ' + channel.UniqueMovies + ' movies · ' +
+                    channel.UniqueSeries + ' series · ' + channel.Episodes + ' episodes · ' + channel.ProgrammingHours + ' hours'),
+                element('p', channel.RepresentativeTitles.join(', ')));
+            return row;
+        }));
+    }));
+
+    function showNetworkResults(items) {
+        const buttons = items.map(item => {
+            const title = [item.SeriesTitle, item.Title, item.Year].filter(Boolean).join(' · ');
+            return button(title, () => run(() => showClassification(item.Id)));
+        });
+        const display = query('[data-network-results]');
+        display.className = 'pseudotv-actions';
+        display.replaceChildren(...(buttons.length ? buttons : [element('p', 'No matches found.')]));
+        query('[data-network-item]').hidden = true;
+        networkOverride.hidden = true;
+    }
+
+    async function showClassification(id) {
+        classifiedItem = await api('Networks/Items/' + encodeURIComponent(id));
+        const item = classifiedItem;
+        query('[data-network-item-title]').textContent = [item.SeriesTitle, item.Title, item.Year].filter(Boolean).join(' · ');
+        const list = query('[data-network-evidence]');
+        list.replaceChildren(...item.Affiliations.map(({ Evidence: evidence, Identity: identity }) => {
+            const row = element('li', [
+                enumValue(evidence.Kind, affiliationRoles) + ' · ' + evidence.Name, evidence.Service, evidence.CountryCode,
+                enumValue(evidence.Confidence, ['Unverified', 'Inferred', 'Verified']),
+                enumValue(evidence.Granularity, ['Unknown', 'Movie', 'Series', 'Season', 'Episode']), identity
+            ].filter(Boolean).join(' · '));
+            if (/^https:\/\/www\.(tvmaze\.com\/shows\/|wikidata\.org\/wiki\/)/.test(evidence.SourceId ?? '')) {
+                const source = element('a', 'Source');
+                source.href = evidence.SourceId;
+                source.target = '_blank';
+                source.rel = 'noopener noreferrer';
+                row.append(document.createTextNode(' · '), source);
+            }
+            return row;
+        }));
+        if (!item.Affiliations.length) list.append(element('li', 'No verified relationship found.'));
+        query('[data-network-assigned]').textContent = item.AssignedChannels.length
+            ? 'Matches channel rules for ' + item.AssignedChannels.map(channel => channel.Number + ' ' + channel.Name).join(', ')
+            : 'No existing channel rules match this item.';
+        query('[data-network-conflicts]').textContent = item.Conflicts.length + ' conflicting relationships · ' +
+            item.Overrides.length + ' administrator corrections for this item, season or series.';
+        const fields = networkOverride.elements;
+        options(fields.Kind, affiliationRoles.map(kind => [kind, kind.replace(/([a-z])([A-Z])/g, '$1 $2')]), [affiliationRoles[0]]);
+        fields.Scope.value = 'Item';
+        fields.Scope.options[1].disabled = !item.SeasonId;
+        fields.Scope.options[2].disabled = !item.SeriesId;
+        fields.Mode.value = 'Assign';
+        fields.Name.value = '';
+        fields.CountryCode.value = '';
+        query('[data-network-item]').hidden = false;
+        networkOverride.hidden = false;
+    }
+
+    async function showReview(offset) {
+        const review = await api('Networks/Review?offset=' + offset);
+        reviewOffset = offset;
+        showNetworkResults(review.Items);
+        query('[data-network-review-previous]').hidden = offset === 0;
+        query('[data-network-review-next]').hidden = !review.HasMore;
+    }
+
+    bind('[data-network-find]', () => run(async () => {
+        const search = query('[data-network-search]').value.trim();
+        if (search.length < 2) throw new Error('Enter at least two characters to search.');
+        const result = await api('Items?search=' + encodeURIComponent(search));
+        showNetworkResults(result.Items.filter(item => ['Movie', 'Episode'].includes(enumValue(item.Kind, tuneKinds))));
+        query('[data-network-review-previous]').hidden = true;
+        query('[data-network-review-next]').hidden = true;
+    }));
+    bind('[data-network-review]', () => run(() => showReview(0)));
+    bind('[data-network-review-previous]', () => run(() => showReview(Math.max(0, reviewOffset - 50))));
+    bind('[data-network-review-next]', () => run(() => showReview(reviewOffset + 50)));
+
+    networkOverride.addEventListener('submit', event => {
+        event.preventDefault();
+        run(async () => {
+            const fields = networkOverride.elements;
+            providerSettings = await api('Networks/Override', 'PUT', {
+                Revision: providerSettings.Revision, ItemId: classifiedItem.Id, Scope: fields.Scope.value, Kind: fields.Kind.value,
+                Mode: fields.Mode.value, Name: fields.Name.value.trim() || undefined,
+                CountryCode: fields.CountryCode.value.toUpperCase() || undefined
+            });
+            clearNetworkPreview();
+            await showClassification(classifiedItem.Id);
+        }, 'Classification correction saved.');
+    });
+
     function resetChannelPage() {
         channelPage = 0;
         renderChannels();

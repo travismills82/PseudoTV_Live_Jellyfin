@@ -137,7 +137,7 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         {
             var png = _stationLogos.GetOrCreate(asset.Stamp, entry =>
             {
-                var rendered = GeneratedChannelLogo.Draw(number, asset.Colored, asset.Label);
+                var rendered = GeneratedChannelLogo.Draw(number, asset.Colored, asset.Label, asset.Palette);
                 entry.Size = rendered.Length;
                 return rendered;
             });
@@ -191,8 +191,15 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
     internal static Asset Fallback(ChannelDefinition channel)
     {
         var colored = channel.Sources.IncludeGenres.Length > 0;
+        var palette = channel.Sources.Affiliations.Length == 0 ? StationPalette.Default : channel.Group switch
+        {
+            "Streaming movies" or "Original movie networks" or "Distributors" => StationPalette.Movies,
+            "Production studios" => StationPalette.Studio,
+            "International networks" => StationPalette.International,
+            _ => StationPalette.Television
+        };
         return new Asset(null, null, channel.Number, colored,
-            FormattableString.Invariant($"station-v2-{channel.Number}-{colored}-{channel.Name}"), channel.Name);
+            FormattableString.Invariant($"station-v3-{channel.Number}-{colored}-{palette}-{channel.Name}"), channel.Name, palette);
     }
 
     private static Asset? Select(BaseItem? item, params ImageType[] types)
@@ -240,7 +247,8 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         return null;
     }
 
-    internal sealed record Asset(BaseItem? Item, ItemImageInfo? Image, int? Number, bool Colored, string Stamp, string? Label = null);
+    internal sealed record Asset(BaseItem? Item, ItemImageInfo? Image, int? Number, bool Colored, string Stamp,
+        string? Label = null, StationPalette Palette = StationPalette.Default);
 
     public void Dispose() => _stationLogos.Dispose();
 }

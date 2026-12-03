@@ -41,17 +41,26 @@ public sealed class LibraryIndex : IDisposable
     private static readonly ImageType[] LogoTypes = [ImageType.Logo, ImageType.Primary, ImageType.Thumb];
     private static readonly BaseItemKind[] GroupTypes = [BaseItemKind.BoxSet, BaseItemKind.Playlist];
     private readonly ILibraryManager _library;
+    private readonly AffiliationStore _affiliations;
+    private readonly TvMazeNetworkProvider _tvMaze;
+    private readonly WikidataDistributorProvider _wikidata;
     private readonly object _changes = new();
     private readonly Dictionary<Guid, ChangeKind> _dirty = [];
     private bool _scanRequired = true;
     private LibraryRoot[] _roots = [];
     private Dictionary<Guid, IndexedGroup> _groups = [];
     private Dictionary<Guid, Membership> _memberships = [];
+    private Dictionary<Guid, AffiliationConflict[]> _affiliationConflicts = [];
+    private AffiliationSettings? _classifiedWith;
     private LibrarySnapshot _snapshot = LibrarySnapshot.Empty;
 
-    public LibraryIndex(ILibraryManager library)
+    internal LibraryIndex(ILibraryManager library, AffiliationStore affiliations, TvMazeNetworkProvider tvMaze,
+        WikidataDistributorProvider wikidata)
     {
         _library = library;
+        _affiliations = affiliations;
+        _tvMaze = tvMaze;
+        _wikidata = wikidata;
         _library.ItemAdded += Invalidate;
         _library.ItemUpdated += Invalidate;
         _library.ItemRemoved += Invalidate;
@@ -65,7 +74,7 @@ public sealed class LibraryIndex : IDisposable
         {
             lock (_changes)
             {
-                return _scanRequired || _dirty.Count > 0;
+                return _scanRequired || _dirty.Count > 0 || !ReferenceEquals(Volatile.Read(ref _classifiedWith), _affiliations.State);
             }
         }
     }
@@ -87,13 +96,28 @@ public sealed class LibraryIndex : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             var roots = ReadRoots();
-            fullScan |= !SameRoots(roots, compareNames: false);
+            var affiliationSettings = _affiliations.State;
+            fullScan |= !SameRoots(roots, compareNames: false) || _classifiedWith is null;
+            if (!fullScan && _classifiedWith is { } previous && !ReferenceEquals(previous, affiliationSettings))
+            {
+                fullScan = previous.EnableTvMaze != affiliationSettings.EnableTvMaze
+                    || previous.EnableWikidata != affiliationSettings.EnableWikidata
+                    || !previous.Aliases.AsSpan().SequenceEqual(affiliationSettings.Aliases);
+                if (!fullScan)
+                {
+                    IncludeOverrideChanges(previous, affiliationSettings, ref dirty, cancellationToken);
+                    fullScan = dirty.Length > MaximumPendingChanges;
+                }
+            }
+
             if (!fullScan && dirty.Length == 0 && SameRoots(roots, compareNames: true))
             {
+                Volatile.Write(ref _classifiedWith, affiliationSettings);
                 return Snapshot;
             }
 
-            return fullScan ? Rebuild(roots, cancellationToken) : Update(roots, dirty, cancellationToken);
+            var projection = new AffiliationProjection(affiliationSettings, _tvMaze, _wikidata);
+            return fullScan ? Rebuild(roots, projection, cancellationToken) : Update(roots, dirty, projection, cancellationToken);
         }
         catch
         {
@@ -119,6 +143,116 @@ public sealed class LibraryIndex : IDisposable
             }
 
             throw;
+        }
+    }
+
+    private void IncludeOverrideChanges(AffiliationSettings previous, AffiliationSettings current,
+        ref KeyValuePair<Guid, ChangeKind>[] dirty, CancellationToken cancellationToken)
+    {
+        var old = previous.Overrides.ToDictionary(entry => entry.ItemId);
+        var changed = new HashSet<Guid>();
+        foreach (var entry in current.Overrides)
+        {
+            if (!old.Remove(entry.ItemId, out var prior) || !ReferenceEquals(entry, prior))
+            {
+                changed.Add(entry.ItemId);
+            }
+        }
+
+        changed.UnionWith(old.Keys);
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        var affected = dirty.ToDictionary();
+        foreach (var item in Snapshot.Items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (changed.Contains(item.Id) || item.SeriesId is Guid series && changed.Contains(series)
+                || item.SeasonId is Guid season && changed.Contains(season))
+            {
+                affected.TryAdd(item.Id, ChangeKind.Item);
+                if (affected.Count > MaximumPendingChanges)
+                {
+                    break;
+                }
+            }
+        }
+
+        dirty = affected.ToArray();
+    }
+
+    internal async Task<bool> RefreshExternalAffiliationsAsync(LibrarySnapshot snapshot, IReadOnlySet<Guid> sharedLibraries,
+        Func<bool> mayAccessSharedLibraries, CancellationToken cancellationToken)
+    {
+        var settings = _affiliations.State;
+        if ((!settings.EnableTvMaze && !settings.EnableWikidata) || sharedLibraries.Count == 0 || snapshot.Truncated)
+        {
+            return false;
+        }
+
+        var eligible = snapshot.Items.Where(item => sharedLibraries.Contains(item.LibraryId)
+                && item.Kind is MediaKind.Episode or MediaKind.Movie)
+            .OrderByDescending(item => item.DateAdded).ThenBy(item => item.Id).ToArray();
+        IReadOnlyList<TvMazeSeriesIds> changedSeries = [];
+        IReadOnlyList<WikidataMovieId> changedMovies = [];
+        try
+        {
+            if (settings.EnableTvMaze)
+            {
+                var series = eligible.Where(item => item.Kind == MediaKind.Episode && item.SeriesId.HasValue)
+                    .DistinctBy(item => item.SeriesId).Select(item => TvMazeSeriesIds.From(item.SeriesProviderIds))
+                    .OfType<TvMazeSeriesIds>().ToArray();
+                if (series.Length > 0)
+                {
+                    changedSeries = await _tvMaze.RefreshAsync(series, cancellationToken,
+                        () => _affiliations.State.EnableTvMaze && mayAccessSharedLibraries()).ConfigureAwait(false);
+                }
+            }
+
+            if (settings.EnableWikidata && _affiliations.State.EnableWikidata)
+            {
+                var movies = eligible.Where(item => item.Kind == MediaKind.Movie)
+                    .Select(item => WikidataMovieId.From(item.ProviderIds)).OfType<WikidataMovieId>().ToArray();
+                if (movies.Length > 0)
+                {
+                    changedMovies = await _wikidata.RefreshAsync(movies, cancellationToken,
+                        () => _affiliations.State.EnableWikidata && mayAccessSharedLibraries()).ConfigureAwait(false);
+                }
+            }
+        }
+        finally
+        {
+            // A provider that completed before another request was canceled still changed its cache.
+            if (changedSeries.Count > 0 || changedMovies.Count > 0)
+            {
+                QueueExternalChanges(changedSeries, changedMovies);
+            }
+        }
+
+        return changedSeries.Count > 0 || changedMovies.Count > 0;
+    }
+
+    private void QueueExternalChanges(IReadOnlyList<TvMazeSeriesIds> changedSeries, IReadOnlyList<WikidataMovieId> changedMovies)
+    {
+        var seriesKeys = changedSeries.Select(ids => ids.Key).ToHashSet(StringComparer.Ordinal);
+        var movieKeys = changedMovies.ToHashSet();
+        var revised = Snapshot.Items.Where(item => item.Kind switch
+            {
+                MediaKind.Episode => seriesKeys.Count > 0 && TvMazeSeriesIds.From(item.SeriesProviderIds) is { } ids
+                    && seriesKeys.Contains(ids.Key),
+                MediaKind.Movie => movieKeys.Count > 0 && WikidataMovieId.From(item.ProviderIds) is { } ids
+                    && movieKeys.Contains(ids),
+                _ => false
+            })
+            .Select(item => item.Id).ToArray();
+        lock (_changes)
+        {
+            foreach (var id in revised)
+            {
+                AddDirty(id, ChangeKind.Item);
+            }
         }
     }
 
@@ -280,14 +414,19 @@ public sealed class LibraryIndex : IDisposable
 
         lock (_changes)
         {
-            if (!_scanRequired && _dirty.Count == MaximumPendingChanges && !_dirty.ContainsKey(item.Id))
-            {
-                RequireScan();
-            }
-            else if (!_scanRequired)
-            {
-                _dirty[item.Id] = kind;
-            }
+            AddDirty(item.Id, kind);
+        }
+    }
+
+    private void AddDirty(Guid id, ChangeKind kind)
+    {
+        if (!_scanRequired && _dirty.Count == MaximumPendingChanges && !_dirty.ContainsKey(id))
+        {
+            RequireScan();
+        }
+        else if (!_scanRequired)
+        {
+            _dirty[id] = kind;
         }
     }
 
@@ -309,7 +448,7 @@ public sealed class LibraryIndex : IDisposable
             && (!compareNames || pair.First.Source.Name == pair.Second.Source.Name)
             && pair.First.Locations.AsSpan().SequenceEqual(pair.Second.Locations));
 
-    private LibrarySnapshot Rebuild(LibraryRoot[] roots, CancellationToken cancellationToken)
+    private LibrarySnapshot Rebuild(LibraryRoot[] roots, AffiliationProjection projection, CancellationToken cancellationToken)
     {
         var items = new Dictionary<Guid, MediaItem>();
         var parents = new Dictionary<Guid, Guid[]>();
@@ -324,7 +463,7 @@ public sealed class LibraryIndex : IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 inspected++;
-                if (items.ContainsKey(item.Id) || Map(item, root.Source.Id, parents) is not { } media)
+                if (items.ContainsKey(item.Id) || Map(item, root.Source.Id, parents, projection) is not { } media)
                 {
                     continue;
                 }
@@ -347,16 +486,17 @@ public sealed class LibraryIndex : IDisposable
             groups[group.Id] = ReadGroup(group, cancellationToken);
         }
 
-        return Publish(roots, items, groups, truncated || rowsByGroup.Length > GroupLimit, true, inspected, groups.Count,
-            cancellationToken);
+        return Publish(roots, items, groups, projection, null, truncated || rowsByGroup.Length > GroupLimit, true,
+            inspected, groups.Count, cancellationToken);
     }
 
-    private LibrarySnapshot Update(LibraryRoot[] roots, KeyValuePair<Guid, ChangeKind>[] dirty, CancellationToken cancellationToken)
+    private LibrarySnapshot Update(LibraryRoot[] roots, KeyValuePair<Guid, ChangeKind>[] dirty, AffiliationProjection projection,
+        CancellationToken cancellationToken)
     {
         var old = Snapshot;
         if (old.Truncated)
         {
-            return Rebuild(roots, cancellationToken);
+            return Rebuild(roots, projection, cancellationToken);
         }
 
         var folders = dirty.Where(change => change.Value == ChangeKind.Folder).Select(change => change.Key).ToHashSet();
@@ -376,7 +516,7 @@ public sealed class LibraryIndex : IDisposable
 
             if (affected.Count > MaximumScopedItems)
             {
-                return Rebuild(roots, cancellationToken);
+                return Rebuild(roots, projection, cancellationToken);
             }
 
             foreach (var id in folders)
@@ -390,7 +530,7 @@ public sealed class LibraryIndex : IDisposable
                 var descendants = _library.GetItemList(Query(MediaTypes, id, MaximumScopedItems + 1));
                 if (descendants.Count > MaximumScopedItems)
                 {
-                    return Rebuild(roots, cancellationToken);
+                    return Rebuild(roots, projection, cancellationToken);
                 }
 
                 foreach (var item in descendants)
@@ -401,7 +541,7 @@ public sealed class LibraryIndex : IDisposable
 
                 if (affected.Count > MaximumScopedItems)
                 {
-                    return Rebuild(roots, cancellationToken);
+                    return Rebuild(roots, projection, cancellationToken);
                 }
             }
         }
@@ -420,7 +560,7 @@ public sealed class LibraryIndex : IDisposable
             }
 
             var item = replacements.GetValueOrDefault(id) ?? _library.GetItemById(id);
-            if (item is null || FindLibrary(item) is not { } libraryId || Map(item, libraryId, parents) is not { } media)
+            if (item is null || FindLibrary(item) is not { } libraryId || Map(item, libraryId, parents, projection) is not { } media)
             {
                 items.Remove(id);
                 continue;
@@ -432,7 +572,7 @@ public sealed class LibraryIndex : IDisposable
 
         if (items.Count > ItemLimit)
         {
-            return Rebuild(roots, cancellationToken);
+            return Rebuild(roots, projection, cancellationToken);
         }
 
         if (affected.Count > 0 || folders.Count > 0 || changedGroups.Count > 0)
@@ -461,8 +601,9 @@ public sealed class LibraryIndex : IDisposable
         }
 
         return groups.Count > GroupLimit
-            ? Rebuild(roots, cancellationToken)
-            : Publish(roots, items, groups, false, false, affected.Count, changedGroups.Count, cancellationToken);
+            ? Rebuild(roots, projection, cancellationToken)
+            : Publish(roots, items, groups, projection, affected, false, false, affected.Count, changedGroups.Count,
+                cancellationToken);
 
         Guid? FindLibrary(BaseItem item)
         {
@@ -508,7 +649,8 @@ public sealed class LibraryIndex : IDisposable
     }
 
     private LibrarySnapshot Publish(LibraryRoot[] roots, Dictionary<Guid, MediaItem> items, Dictionary<Guid, IndexedGroup> groups,
-        bool truncated, bool fullScan, int inspected, int groupsInspected, CancellationToken cancellationToken)
+        AffiliationProjection projection, IReadOnlySet<Guid>? affected, bool truncated, bool fullScan, int inspected,
+        int groupsInspected, CancellationToken cancellationToken)
     {
         var old = Snapshot;
         var memberships = ReferenceEquals(groups, _groups) ? _memberships : GetMemberships(groups, cancellationToken);
@@ -546,11 +688,25 @@ public sealed class LibraryIndex : IDisposable
             ItemsInspected = inspected,
             GroupsInspected = groupsInspected
         };
+        var conflicts = affected is null ? new Dictionary<Guid, AffiliationConflict[]>() :
+            _affiliationConflicts.Where(pair => !affected.Contains(pair.Key)).ToDictionary();
+        foreach (var (id, evidence) in projection.Conflicts)
+        {
+            if (items.ContainsKey(id))
+            {
+                conflicts[id] = evidence;
+            }
+        }
+
+        var audit = BuildAudit(snapshot, conflicts, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _roots = roots;
         _groups = groups;
         _memberships = memberships;
+        _affiliationConflicts = conflicts;
+        _affiliations.Observe(audit);
         Volatile.Write(ref _snapshot, snapshot);
+        Volatile.Write(ref _classifiedWith, projection.Settings);
         return snapshot;
     }
 
@@ -598,7 +754,11 @@ public sealed class LibraryIndex : IDisposable
             Languages = Reuse(previous.Languages, current.Languages),
             AncestorIds = Reuse(previous.AncestorIds, current.AncestorIds),
             CollectionIds = Reuse(previous.CollectionIds, current.CollectionIds),
-            PlaylistIds = Reuse(previous.PlaylistIds, current.PlaylistIds)
+            PlaylistIds = Reuse(previous.PlaylistIds, current.PlaylistIds),
+            Affiliations = Reuse(previous.Affiliations, current.Affiliations),
+            ProviderIds = SameProviderIds(previous.ProviderIds, current.ProviderIds) ? previous.ProviderIds : current.ProviderIds,
+            SeriesProviderIds = SameProviderIds(previous.SeriesProviderIds, current.SeriesProviderIds)
+                ? previous.SeriesProviderIds : current.SeriesProviderIds
         };
         return previous == value ? previous : value;
 
@@ -616,7 +776,49 @@ public sealed class LibraryIndex : IDisposable
         Limit = limit
     };
 
-    private static MediaItem? Map(BaseItem item, Guid libraryId, Dictionary<Guid, Guid[]> parents)
+    private AffiliationAudit BuildAudit(LibrarySnapshot snapshot, Dictionary<Guid, AffiliationConflict[]> conflicts,
+        CancellationToken cancellationToken)
+    {
+        var previous = _affiliations.Audit;
+        var entries = new Dictionary<Guid, AffiliationAuditEntry>();
+        var changed = previous.LastRefresh is null || previous.Truncated != snapshot.Truncated;
+        foreach (var media in snapshot.Items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var itemConflicts = conflicts.GetValueOrDefault(media.Id) ?? [];
+            if (media.Affiliations.Length == 0 && media.ProviderIds.Count == 0
+                && media.SeriesProviderIds.Count == 0 && itemConflicts.Length == 0)
+            {
+                continue;
+            }
+
+            if (previous.Items.TryGetValue(media.Id, out var entry)
+                && entry.SeriesId == media.SeriesId && entry.SeasonId == media.SeasonId
+                && entry.Affiliations.AsSpan().SequenceEqual(media.Affiliations)
+                && SameProviderIds(entry.ProviderIds, media.ProviderIds)
+                && SameProviderIds(entry.SeriesProviderIds, media.SeriesProviderIds)
+                && entry.Conflicts.Length == itemConflicts.Length
+                && entry.Conflicts.Zip(itemConflicts).All(pair => pair.First.Kind == pair.Second.Kind
+                    && pair.First.Evidence.AsSpan().SequenceEqual(pair.Second.Evidence)))
+            {
+                entries.Add(media.Id, entry);
+                continue;
+            }
+
+            changed = true;
+            entries.Add(media.Id, new AffiliationAuditEntry(media.Id, media.SeriesId, media.SeasonId,
+                media.ProviderIds, media.SeriesProviderIds, media.Affiliations, itemConflicts) { LastRefresh = snapshot.RefreshedAt });
+        }
+
+        return changed || entries.Count != previous.Items.Count
+            ? new AffiliationAudit(snapshot.RefreshedAt, entries, snapshot.Truncated) : previous;
+    }
+
+    private static bool SameProviderIds(IReadOnlyDictionary<string, string> left, IReadOnlyDictionary<string, string> right) =>
+        ReferenceEquals(left, right) || (left.Count == right.Count
+            && left.All(pair => right.TryGetValue(pair.Key, out var value) && pair.Value == value));
+
+    private static MediaItem? Map(BaseItem item, Guid libraryId, Dictionary<Guid, Guid[]> parents, AffiliationProjection projection)
     {
         if (item.IsFolder || item.IsVirtualItem || !item.IsFileProtocol || item.RunTimeTicks is not long duration
             || duration < TimeSpan.TicksPerSecond || duration > TimeSpan.TicksPerDay)
@@ -648,7 +850,7 @@ public sealed class LibraryIndex : IDisposable
         }
 
         var originalLanguage = item.GetInheritedOriginalLanguage();
-        return new MediaItem
+        var media = new MediaItem
         {
             Id = item.Id,
             LibraryId = libraryId,
@@ -674,6 +876,7 @@ public sealed class LibraryIndex : IDisposable
             Languages = string.IsNullOrWhiteSpace(originalLanguage) ? [] : [originalLanguage],
             AncestorIds = ancestors
         };
+        return projection.Apply(media, item, episode?.Season, series);
     }
 
     private enum ChangeKind { None, Item, Folder, Group, Root }

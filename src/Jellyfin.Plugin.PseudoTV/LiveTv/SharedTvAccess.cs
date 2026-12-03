@@ -11,11 +11,17 @@ namespace Jellyfin.Plugin.PseudoTV.LiveTv;
 public sealed class SharedTvAccess(
     IPseudoTvLineup lineup, IUserManager users, ILibraryManager library, IHttpContextAccessor request, RecordingSecurity recordings)
 {
-    internal User[] GetAudience() => users.GetUsers()
+    internal User[] GetAudience() => GetAudience(users);
+
+    internal static User[] GetAudience(IUserManager users) => users.GetUsers()
         .Where(user => !user.HasPermission(PermissionKind.IsDisabled))
         .ToArray();
 
     internal BaseItem? FindShared(Guid id, IReadOnlyCollection<Guid> sharedLibraries, IReadOnlyList<User> audience)
+        => FindShared(library, id, sharedLibraries, audience);
+
+    internal static BaseItem? FindShared(ILibraryManager library, Guid id, IReadOnlyCollection<Guid> sharedLibraries,
+        IReadOnlyList<User> audience)
     {
         if (sharedLibraries.Count == 0 || audience.Count == 0)
         {
@@ -38,7 +44,10 @@ public sealed class SharedTvAccess(
     }
 
     internal bool MayPublishMetadata(NativeTvOptions options, IReadOnlyList<User> audience)
-        => options.PublishProgrammeMetadata && audience.Count > 0 && options.SharedLibraryIds.Length > 0
+        => options.PublishProgrammeMetadata && AudienceCoversLibraries(options, audience);
+
+    internal static bool AudienceCoversLibraries(NativeTvOptions options, IReadOnlyList<User> audience)
+        => audience.Count > 0 && options.SharedLibraryIds.Length > 0
             && audience.All(user => !user.HasContentRestrictions() || HasMatchingFolderAllowlist(user, options.SharedLibraryIds));
 
     private static bool HasMatchingFolderAllowlist(User user, Guid[] sharedLibraries)

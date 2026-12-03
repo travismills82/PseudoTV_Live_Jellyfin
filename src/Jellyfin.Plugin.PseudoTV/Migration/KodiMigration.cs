@@ -83,7 +83,7 @@ public static partial class KodiMigration
         var decisions = new List<KodiChannelDecision>(channelArray.GetArrayLength());
         var existing = (existingChannels ?? []).ToDictionary(channel => channel.Id);
         var existingNumbers = existing.Values.ToDictionary(channel => channel.Number, channel => channel.Id);
-        var freeSlots = ConfigurationValidation.MaximumChannels - existing.Count;
+        var freeSlots = ConfigurationValidation.MaximumTotalChannels - existing.Count;
         var numbers = new HashSet<int>();
         var ids = new HashSet<Guid>();
         var instance = StringValue(Property(root, "uuid"), MaximumPathLength) ?? string.Empty;
@@ -164,7 +164,7 @@ public static partial class KodiMigration
         }
 
         if (Property(document.RootElement, "channels") is not { ValueKind: JsonValueKind.Array } channels ||
-            channels.GetArrayLength() > ConfigurationValidation.MaximumChannels || HasDuplicateProperties(document.RootElement))
+            channels.GetArrayLength() > ConfigurationValidation.MaximumTotalChannels || HasDuplicateProperties(document.RootElement))
         {
             document.Dispose();
             throw new ArgumentException("A Kodi export must contain up to 500 channels and unique JSON property names.");

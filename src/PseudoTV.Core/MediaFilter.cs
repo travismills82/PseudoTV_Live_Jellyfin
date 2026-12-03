@@ -17,6 +17,8 @@ public sealed record MediaFilter
     public string[] Tags { get; init; } = [];
     public string[] Studios { get; init; } = [];
     public string[] Networks { get; init; } = [];
+    public MediaAffiliationFilter[] Affiliations { get; init; } = [];
+    public MediaAffiliationFilter[] ExcludedAffiliations { get; init; } = [];
     public string[] Languages { get; init; } = [];
     public string[] Ratings { get; init; } = [];
     public int? MinimumYear { get; init; }
@@ -34,7 +36,8 @@ public sealed record MediaFilter
         ExcludeLibraryIds.Length == 0 && FolderIds.Length == 0 && CollectionIds.Length == 0 &&
         PlaylistIds.Length == 0 && SeriesIds.Length == 0 && SeasonIds.Length == 0 &&
         Kinds.Length == 0 && IncludeGenres.Length == 0 && ExcludeGenres.Length == 0 &&
-        Tags.Length == 0 && Studios.Length == 0 && Networks.Length == 0 && Languages.Length == 0 && Ratings.Length == 0 &&
+        Tags.Length == 0 && Studios.Length == 0 && Networks.Length == 0 && Affiliations.Length == 0 &&
+        ExcludedAffiliations.Length == 0 && Languages.Length == 0 && Ratings.Length == 0 &&
         MinimumYear is null && MaximumYear is null && MinimumSeconds is null && MaximumSeconds is null && AddedWithinDays is null;
 
     public IEnumerable<MediaItem> Select(IEnumerable<MediaItem> library, DateTimeOffset now) =>
@@ -57,6 +60,8 @@ public sealed record MediaFilter
         var tags = Values(Tags);
         var studios = Values(Studios);
         var networks = Values(Networks);
+        var affiliations = Affiliations.Select(filter => MediaAffiliations.Compile(filter, now)).ToArray();
+        var excludedAffiliations = ExcludedAffiliations.Select(filter => MediaAffiliations.Compile(filter, now)).ToArray();
         var languages = Values(Languages);
         var ratings = Values(Ratings);
         var earliestAdded = AddedWithinDays is int age ? now.AddDays(-age) : (DateTimeOffset?)null;
@@ -75,6 +80,9 @@ public sealed record MediaFilter
             MatchAny(tags, item.Tags) &&
             MatchAny(studios, item.Studios) &&
             MatchAny(networks, item.Networks) &&
+            (affiliations.Length == 0 || item.Affiliations.Any(affiliation =>
+                MediaAffiliations.FitsMediaKind(item.Kind, affiliation) &&
+                affiliations.Any(matches => matches(affiliation)) && !excludedAffiliations.Any(matches => matches(affiliation)))) &&
             MatchAny(languages, item.Languages) &&
             (ratings.Count == 0 || (item.Rating is not null && ratings.Contains(item.Rating))) &&
             (MinimumYear is null || item.Year >= MinimumYear) &&

@@ -77,7 +77,7 @@ public sealed class LineupController(
     [HttpPost("Autotune")]
     public Task<ActionResult<LineupConfiguration>> Autotune(long revision, CancellationToken cancellationToken) =>
         Apply(revision, (configuration, snapshot) =>
-            LineupCoordinator.GenerateAutomatic(configuration, snapshot, clock.GetUtcNow()),
+            lineup.GenerateAutomatic(configuration, snapshot, clock.GetUtcNow(), cancellationToken),
             false, false, cancellationToken, publishGuide: true);
 
     [HttpGet("Autotune/Preview")]
@@ -92,7 +92,7 @@ public sealed class LineupController(
                 return Conflict("The lineup changed. Reload it before previewing.");
             }
 
-            var proposal = LineupCoordinator.PreviewAutomatic(configuration, snapshot, clock.GetUtcNow());
+            var proposal = lineup.PreviewAutomatic(configuration, snapshot, clock.GetUtcNow(), cancellationToken);
             return Ok(new { Revision = revision, proposal.Decisions, proposal.HasMoreDecisions });
         }
         catch (ArgumentException exception)

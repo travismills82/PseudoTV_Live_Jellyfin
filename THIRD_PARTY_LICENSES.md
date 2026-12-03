@@ -40,3 +40,14 @@ Review the versioned dependency lock files and final package contents for every 
 | Commercials, trailers, extras, television, film, radio and music | Local or plugin sources in `fillers.py` and media-source configuration | Process only media administrators have permission to use. Use generated synthetic test inputs for qualification. |
 | Holiday/logo lookups, YouTube thumbnails and generated art | Configuration and remote services in `seasonal.py`, `resources.py` and optional Kodi integrations | Treat as independent external assets with their own terms. Avoid bundling fetched assets, service credentials, and generated responses. |
 | Documentation screenshots and community icons | Upstream wiki, websites and `wiki/images` | Use screenshots from the functioning isolated Jellyfin plugin and original artwork. |
+
+## Optional network metadata
+
+The installation archive contains provider client code and contains no
+fetched provider records or logos. An administrator can opt in to fetch
+publicly identified television or movie relationships. Runtime TVmaze
+metadata retains the originating show link and is covered by CC BY-SA 4.0,
+including normalized adaptations. Wikidata's runtime structured claims are
+CC0 and retain the source item link.
+[TVmaze API licence](https://www.tvmaze.com/api#licensing) ·
+[Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)

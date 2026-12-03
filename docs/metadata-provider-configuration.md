@@ -1,0 +1,13 @@
+# Configuring metadata providers
+
+Open **Dashboard → Plugins → PseudoTV Live for Jellyfin → Networks & streaming**. The metadata switches default to off so a new server uses local metadata until its administrator opts in.
+
+- Enable **TVmaze** for original TV outlets. Its public ID lookups require no API key. The source links and data adaptations are covered by CC BY-SA 4.0. [TVmaze API and licensing](https://www.tvmaze.com/api#licensing)
+- Enable **Wikidata** for verified movie distributor relationships. Its public structured data requires no API key. PseudoTV preserves the source entity link. [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
+- Under **Dashboard → Scheduled Tasks**, run **Enrich PseudoTV network and streaming metadata** to start a bounded enrichment pass. A single pass may not cover a large library. Use the classification and unresolved views to see which relationships have evidence.
+- Set the current availability region independently from the home territory for international network organization. `US` is the initial value. Automatic regional watch availability stays unconfigured without a supported provider and is disabled for the current production profile.
+- Define aliases with relationship kind, source name, canonical name, and optional canonical provider identity. Configure exclusions with the relationship kind and identity shown in item classification. A per-item correction can replace an unreliable affiliation or suppress the role.
+
+This build uses no external API secrets. Additional providers would need their own documented credentials and private storage before enabling live calls. Existing Jellyfin provider credentials remain separate.
+
+Built-in spelling aliases standardize Netflix, Prime Video and Apple TV+ for explicit streaming relationships. Regional network evidence from the United States or with an unspecified country can display familiar HBO, NBC, ABC and CBS abbreviations. These display aliases keep provider identity, territory and relationship type. Administrator aliases take precedence. [Netflix annual report](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000034/nflx-20251231.htm) · [Prime Video terms](https://digprjsurvey.amazon.com/csad/help/node/G202095490) · [Apple style guide](https://help.apple.com/pdf/applestyleguide/en_US/apple-style-guide.pdf#page=28) · [Broadcast archives at the Library of Congress](https://www.loc.gov/static/programs/national-film-preservation-board/documents/tvmbc.pdf#page=12) · [ABC and CBS abbreviations in the Library of Congress collection](https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/21/75/89/72/2021758972/2021758972.pdf#page=11)

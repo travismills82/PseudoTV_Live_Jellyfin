@@ -18,7 +18,8 @@ public sealed record LineupConfiguration
 
     public void Validate()
     {
-        if (Revision < 0 || Channels is null || Channels.Length > 500 || Channels.Any(channel => channel is null)
+        if (Revision < 0 || Channels is null || Channels.Length > ConfigurationValidation.MaximumTotalChannels
+            || Channels.Any(channel => channel is null)
             || Defaults is null || Schedule is null || AutoTune is null || Broadcast is null)
         {
             throw new ArgumentException("Invalid lineup configuration.");

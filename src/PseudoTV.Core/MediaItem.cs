@@ -32,6 +32,9 @@ public sealed record MediaItem
     public string[] Tags { get; init; } = [];
     public string[] Studios { get; init; } = [];
     public string[] Networks { get; init; } = [];
+    public MediaAffiliation[] Affiliations { get; init; } = [];
+    public Dictionary<string, string> ProviderIds { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> SeriesProviderIds { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public string[] Languages { get; init; } = [];
     public Guid[] AncestorIds { get; init; } = [];
     public Guid[] CollectionIds { get; init; } = [];

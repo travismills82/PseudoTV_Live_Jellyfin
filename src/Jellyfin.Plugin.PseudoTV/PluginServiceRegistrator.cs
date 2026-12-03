@@ -4,7 +4,9 @@ using Jellyfin.Plugin.PseudoTV.LiveTv;
 using Jellyfin.Plugin.PseudoTV.Services;
 using Jellyfin.Plugin.PseudoTV.Storage;
 using Jellyfin.Plugin.PseudoTV.Streaming;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,8 +19,19 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection services, IServerApplicationHost applicationHost)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(provider => new TvMazeNetworkProvider(
+            Path.Combine(provider.GetRequiredService<IApplicationPaths>().DataPath, "pseudotv", "tvmaze-network-cache.json"),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new WikidataDistributorProvider(
+            Path.Combine(provider.GetRequiredService<IApplicationPaths>().DataPath, "pseudotv", "wikidata-distributor-cache.json"),
+            provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<LineupStore>();
-        services.AddSingleton<LibraryIndex>();
+        services.AddSingleton<AffiliationStore>();
+        services.AddSingleton(provider => new LibraryIndex(
+            provider.GetRequiredService<ILibraryManager>(),
+            provider.GetRequiredService<AffiliationStore>(),
+            provider.GetRequiredService<TvMazeNetworkProvider>(),
+            provider.GetRequiredService<WikidataDistributorProvider>()));
         services.AddSingleton<LineupCoordinator>();
         services.AddSingleton<IPseudoTvLineup>(provider => provider.GetRequiredService<LineupCoordinator>());
         services.AddHttpContextAccessor();

@@ -16,6 +16,14 @@ public sealed class GeneratedChannelLogoTests
         Assert.NotEmpty(GeneratedChannelLogo.Draw(1, true, new string('A', 128)));
     }
 
+    [Fact]
+    public void StreamingStationBadgesDistinguishMoviesAndTelevisionAndPreservePlus()
+    {
+        var television = GeneratedChannelLogo.Draw(5, false, "Apple TV+", StationPalette.Television);
+        Assert.False(television.SequenceEqual(GeneratedChannelLogo.Draw(5, false, "Apple TV+", StationPalette.Movies)));
+        Assert.False(television.SequenceEqual(GeneratedChannelLogo.Draw(5, false, "Apple TV", StationPalette.Television)));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(42)]
