@@ -91,7 +91,7 @@ Native DVR support passed isolated testing. Provision a dedicated administrator-
 | --- | --- |
 | Jellyfin server | **12.4.0** with plugin ABI **12.4.0.0** and **.NET 10** |
 | Stock Jellyfin Web | Tested administration, native guide and playback |
-| Official Jellyfin Android 2.7.3 | Tested native Live TV and playback on physical hardware |
+| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. The 0.2.0.15 device retest is **DEFERRED**. |
 | Streaming | Tested Intel VA-API and software streaming, including fallback |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE |
 
@@ -99,7 +99,7 @@ The plugin uses Jellyfin's native Live TV interfaces. Guide, artwork and playbac
 
 ## Production performance
 
-The production trial on Jellyfin 12.4.0 with an Intel N100 used **253 enabled channels**, including **250 automatic** and **three manual music** stations. All 253 had a current programme. Netflix Movies and Netflix TV were separated according to verified relationships and media type. [Production qualification](docs/production-qualification.md)
+The 0.2.0.14 production trial on Jellyfin 12.4.0 with an Intel N100 used **253 enabled channels**, including **250 automatic** and **three manual music** stations. All 253 had a current programme. Netflix Movies and Netflix TV were separated according to verified relationships and media type. [Production qualification](docs/production-qualification.md)
 
 | Production measurement from 0.2.0.14 | Observed |
 | --- | ---: |
@@ -115,7 +115,7 @@ The Android timing measures the server-side playback report. Hardware, library s
 - Live subtitles support text burn-in. Selectable tracks and bitmap captions are outside the supported live subtitle formats.
 - Some Kodi-specific queries need manual conversion. Some Kodi add-on sources have no automatic migration equivalent.
 - Network, streaming outlet and distributor channels depend on the evidence available for eligible local items. Some relationships and regional availability remain unknown.
-- Production DVR and 24-hour endurance qualification are **DEFERRED**. Other physical clients are **NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE**.
+- The production upgrade and physical Android retest for 0.2.0.15 are **DEFERRED**, along with production DVR and 24-hour endurance qualification. Other physical clients are **NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE**.
 - This is an initial public production preview. Use the explicitly qualified Jellyfin version. [Upstream feature parity](docs/feature-parity.md)
 
 ## Documentation

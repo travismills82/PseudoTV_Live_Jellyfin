@@ -1,6 +1,6 @@
 # Installation
 
-The initial public production preview is qualified for **Jellyfin 12.4.0**, plugin ABI **12.4.0.0**, and Jellyfin's bundled or installed **.NET 10** runtime. The catalogue and release ZIP provide the compiled plugin. Check your server version in the Dashboard before proceeding. [Compatibility](compatibility.md)
+The 0.2.0.15 public production preview is available from the Jellyfin catalogue and [GitHub Releases](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.15). It targets **Jellyfin 12.4.0**, plugin ABI **12.4.0.0**, and Jellyfin's bundled or installed **.NET 10** runtime. The catalogue and release ZIP provide the compiled plugin. Check your server version in the Dashboard before proceeding. [Compatibility](compatibility.md)
 
 ## Install from Jellyfin's plugin catalogue
 

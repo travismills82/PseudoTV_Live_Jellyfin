@@ -56,17 +56,14 @@ additional library and Jellyfin guide work.
 - **DEFERRED** The 24-hour endurance run and production DVR qualification. Isolated DVR exercises the recording authorization and storage policy. Production recording requires a restricted recording library.
 - **NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE** Android TV, iOS, Roku, Jellyfin Media Player, smart TVs, and other third-party clients.
 
-## Production and publication checkpoint
+## Production and publication scope
 
-- **BLOCKED** Production 0.2.0.15 upgrade and physical Android retest.
-  Authenticated preflight confirmed healthy production Jellyfin 12.4.0,
-  active 0.2.0.14, 253 channels and zero active viewers or recordings.
-  Local Ubuntu administrator authentication expired twice before the
-  backup and install helper could start. Production stayed on 0.2.0.14.
-- **PASS** The manual release workflow created a private prerelease
-  draft targeting the exact commit above. Its ZIP, SHA-256, catalogue
-  MD5 and CycloneDX SBOM matched the qualified artifacts byte for byte.
-  [Draft workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47022474020)
-- **BLOCKED** Main promotion, public release, catalogue update and
-  fresh public installation are gated on successful production
-  upgrade and Android verification.
+- **DEFERRED** The 0.2.0.15 production upgrade and physical Android
+  retest. The owner authorized publication using the existing isolated
+  and hosted qualification. The production 0.2.0.14 deployment and
+  its 253-channel lineup remain operational. Previous physical Android
+  results apply to [the version tested](qualification-0.2.0.14.md).
+- **PASS** The manual release workflow prepared the exact 0.2.0.15
+  archive, both checksums, and its CycloneDX SBOM. Each matched the
+  qualified release artifacts byte for byte.
+  [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47022474020)
