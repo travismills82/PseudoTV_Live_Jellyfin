@@ -226,3 +226,14 @@ and XMLTV serialization 957.0 ms for 151,633 slots. The fixture retained
 approximately 40.0 MiB of managed memory above baseline. These timings
 measure core scheduling and serialization, independently of provider calls,
 Jellyfin guide ingestion and production storage.
+
+## Exact 0.2.0.15 synthetic regression
+
+The 20-scenario matrix passed in the exact release worktree. In a repeat
+with the concurrent streaming suite finished, the 100,000-item,
+500-channel case generated 151,785 slots. Initial scheduling took
+291.5 ms, a two-hour extension took 86.6 ms, and XMLTV serialization
+took 195.7 ms. An earlier concurrent run of the same case took
+999.5 ms, 183.7 ms and 738.9 ms respectively. These synthetic timings
+measure core scheduling and serialization. The production report
+records Jellyfin's separate guide ingestion and real-device playback.
