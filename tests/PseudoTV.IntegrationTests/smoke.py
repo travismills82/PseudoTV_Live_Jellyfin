@@ -124,7 +124,9 @@ def configure():
     assert api("System/Info/Public", token=None)["Version"] == "12.4.0"
     assert any(UUID(p["Id"]) == UUID("d6e690ae-2c3b-44fb-b983-ef57483bfee0") for p in api("Plugins"))
     assert b"pseudoTvConfiguration" in api("web/ConfigurationPage?name=PseudoTV")
-    assert b"export default" in api("web/ConfigurationPage?name=PseudoTV.js")
+    controller = api("web/ConfigurationPage?name=PseudoTV.Dashboard.js")
+    assert b"export default" in controller
+    assert api("web/ConfigurationPage?name=PseudoTV.js") == controller
     api("PseudoTV/Configuration", token=None, status=401)
     assert any(tuner["Id"] == "pseudotv-live" for tuner in api("LiveTv/TunerHosts/Types"))
     assert api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0

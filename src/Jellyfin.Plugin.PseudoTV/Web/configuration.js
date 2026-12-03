@@ -155,8 +155,10 @@ export default function (view) {
                 sort === 'group' ? (left.Group ?? '').localeCompare(right.Group ?? '') : 0) || left.Number - right.Number);
         const pageCount = Math.max(1, Math.ceil(channels.length / channelPageSize));
         channelPage = Math.min(channelPage, pageCount - 1);
-        query('[data-overview]').textContent =
-            config.Channels.filter(channel => channel.Enabled).length + ' enabled of ' + config.Channels.length + ' channels';
+        const enabledCount = config.Channels.filter(channel => channel.Enabled).length;
+        const automaticCount = config.Channels.filter(channel => channel.AutoKey).length;
+        query('[data-overview]').textContent = enabledCount + ' enabled of ' + config.Channels.length +
+            ' channels · ' + automaticCount + ' of ' + config.AutoTune.MaximumChannels + ' automatic';
         query('[data-channel-prev]').disabled = channelPage === 0;
         query('[data-channel-next]').disabled = channelPage >= pageCount - 1;
         query('[data-channel-page]').textContent = 'Page ' + (channelPage + 1) + ' of ' + pageCount;

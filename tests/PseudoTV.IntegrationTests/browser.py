@@ -34,6 +34,21 @@ with sync_playwright() as playwright:
     dashboard = page.locator("#pseudoTvConfiguration")
     expect(dashboard.locator("[data-workspace]")).to_be_visible(timeout=15_000)
     expect(dashboard.get_by_text("11 · Synthetic Linear", exact=True)).to_be_visible()
+    first_row = dashboard.locator("[data-channels] .pseudotv-channel").first
+    expect(first_row.locator(".pseudotv-actions").get_by_role("button", name="Edit")).to_be_visible()
+    neutral_buttons = dashboard.locator("nav button, [data-channels] .pseudotv-actions button")
+    assert neutral_buttons.evaluate_all("""buttons => {
+        const canvas = new OffscreenCanvas(1, 1).getContext('2d');
+        return buttons.length > 4 && buttons.every(button => {
+            const background = getComputedStyle(button).backgroundColor;
+            canvas.clearRect(0, 0, 1, 1);
+            canvas.fillStyle = background;
+            canvas.fillRect(0, 0, 1, 1);
+            return canvas.getImageData(0, 0, 1, 1).data[3] < 100 &&
+                getComputedStyle(button).color === getComputedStyle(button.parentElement).color;
+        });
+    }"""), "Neutral buttons should use a translucent background and inherit the theme's readable ink."
+    dashboard.locator("nav").screenshot(path=screenshots / "dashboard-navigation.png")
     dashboard.get_by_role("button", name="Settings", exact=True).click()
     settings_panel = dashboard.locator("[data-settings-panel]")
     expect(settings_panel.locator("fieldset").first).to_be_visible()

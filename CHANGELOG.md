@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.11 development
+
+- Match the dashboard navigation and channel buttons to the active Jellyfin theme. Use a distinct controller URL to refresh browser clients from the older channel layout.
+- Show the automatic channel count and limit separately from the total channel count.
+
 ## 0.2.0.10 development
 
 - Preserve the explicit accessible label on the live subtitle selector in the redesigned editor.

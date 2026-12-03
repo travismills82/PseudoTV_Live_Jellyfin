@@ -1,4 +1,4 @@
-<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.js">
+<div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.Dashboard.js">
   <style>
     #pseudoTvConfiguration .pseudotv-shell {
       --pseudotv-line: color-mix(in srgb, currentColor 24%, transparent);
@@ -86,6 +86,20 @@
       gap: .45rem .6rem;
     }
     #pseudoTvConfiguration .pseudotv-actions button { margin: 0; min-block-size: 2.5rem; }
+    #pseudoTvConfiguration .pseudotv-actions button:not(.raised),
+    #pseudoTvConfiguration [data-channels] .listItem button {
+      padding: .5rem .75rem;
+      border: 1px solid var(--pseudotv-line);
+      border-radius: .4rem;
+      background: var(--pseudotv-surface);
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    #pseudoTvConfiguration .pseudotv-actions button:not(.raised):hover:enabled,
+    #pseudoTvConfiguration [data-channels] .listItem button:hover:enabled {
+      background: color-mix(in srgb, currentColor 12%, transparent);
+    }
     #pseudoTvConfiguration .pseudotv-search + .pseudotv-actions { margin-block-start: .85rem; }
     #pseudoTvConfiguration [data-channels] {
       display: grid;
@@ -96,6 +110,14 @@
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: .75rem;
+      padding: .6rem .35rem;
+      border-block-start: 1px solid var(--pseudotv-line);
+    }
+    #pseudoTvConfiguration [data-channels] > .listItem:not(.pseudotv-channel) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .6rem;
       padding: .6rem .35rem;
       border-block-start: 1px solid var(--pseudotv-line);
     }
@@ -270,6 +292,7 @@
             <p class="pseudotv-fields"><label>Starting number <input name="StartingNumber" type="number" min="1" max="999999"></label>
             <label>Number step <input name="NumberStep" type="number" min="1" max="1000"></label>
             <label><input name="RefreshAutomaticChannels" type="checkbox"> Add new automatic channels during refresh</label></p>
+            <p>The limit applies to automatic channels. Manually created channels are counted separately.</p>
             </fieldset>
             <fieldset>
             <legend>Scheduling and programme guide</legend>

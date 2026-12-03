@@ -25,10 +25,13 @@ public sealed class Plugin(IApplicationPaths paths, IXmlSerializer serializer)
             EmbeddedResourcePath = "Jellyfin.Plugin.PseudoTV.Web.configuration.html"
         };
 
-        yield return new PluginPageInfo
+        foreach (var name in new[] { "PseudoTV.Dashboard.js", "PseudoTV.js" })
         {
-            Name = "PseudoTV.js",
-            EmbeddedResourcePath = "Jellyfin.Plugin.PseudoTV.Web.configuration.js"
-        };
+            yield return new PluginPageInfo
+            {
+                Name = name,
+                EmbeddedResourcePath = "Jellyfin.Plugin.PseudoTV.Web.configuration.js"
+            };
+        }
     }
 }
