@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0.10 development
+
+- Preserve the explicit accessible label on the live subtitle selector in the redesigned editor.
+
 ## 0.2.0.9 development
 
 - Add quick navigation, clearly spaced channel rows and responsive form layouts to the Jellyfin administration page.

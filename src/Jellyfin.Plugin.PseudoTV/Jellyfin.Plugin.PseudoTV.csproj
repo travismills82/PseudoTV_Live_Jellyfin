@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.2.0.9</Version>
+    <Version>0.2.0.10</Version>
     <JellyfinPackageVersion>12.4.0</JellyfinPackageVersion>
     <Description>Native virtual television channels for Jellyfin.</Description>
   </PropertyGroup>

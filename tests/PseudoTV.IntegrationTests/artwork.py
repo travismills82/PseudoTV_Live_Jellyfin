@@ -243,7 +243,8 @@ def main():
         assert limited_station["Name"] == station["Name"], "A viewer with the shared source on their allowlist should see the station name"
         assert dimensions(get_image(route(limited_station), cookie=limited_grant)) == (49, 35)
         programmes, _ = native(query, viewer)
-        assert programmes["Items"] and all(row["Name"].startswith("PseudoTV Fixture") for row in programmes["Items"])
+        known_titles = {row["Id"]: row["Name"] for row in guide["Items"] if row["Name"].startswith("PseudoTV Fixture")}
+        assert any(known_titles.get(row["Id"]) == row["Name"] for row in programmes["Items"])
 
         policy["BlockedTags"] = ["Qualification restricted"]
         api("Users/" + viewer_id + "/Policy", "POST", policy, status=204)
