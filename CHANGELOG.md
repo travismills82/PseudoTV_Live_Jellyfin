@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0.9 development
+
+- Add quick navigation, clearly spaced channel rows and responsive form layouts to the Jellyfin administration page.
+
 ## 0.2.0.8 development
 
 - Enable adding eligible automatic channels during scheduled refresh by default for new configurations.

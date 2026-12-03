@@ -165,14 +165,18 @@ export default function (view) {
         if (channels.length === 0) list.append(element('p', 'No channels found.'));
         for (const channel of channels.slice(channelPage * channelPageSize, (channelPage + 1) * channelPageSize)) {
             const row = element('div');
-            row.className = 'listItem';
+            row.className = 'listItem pseudotv-channel';
             const select = element('input');
             select.type = 'checkbox';
             select.checked = chosen.has(channel.Id);
             select.setAttribute('aria-label', 'Select ' + channel.Name);
             select.onchange = () => select.checked ? chosen.add(channel.Id) : chosen.delete(channel.Id);
             const name = element('strong', channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (disabled)'));
-            row.append(select, name, button('Edit', () => edit(channel)), button('Duplicate', () => edit({
+            const label = element('label');
+            label.append(select, name);
+            const actions = element('div');
+            actions.className = 'pseudotv-actions';
+            actions.append(button('Edit', () => edit(channel)), button('Duplicate', () => edit({
                 ...channel, Id: channelId(), Number: nextNumber(), Name: (channel.Name + ' copy').slice(0, 128), AutoKey: undefined
             })), button('Preview', () => run(() => preview(channel.Id))), button('Delete', () => {
                 if (busy) return;
@@ -180,6 +184,7 @@ export default function (view) {
                     run(() => save({ ...config, Channels: config.Channels.filter(item => item.Id !== channel.Id) }), 'Channel deleted.');
                 }
             }));
+            row.append(label, actions);
             list.append(row);
         }
     }
@@ -294,6 +299,14 @@ export default function (view) {
         query('[data-preview]').hidden = false;
     }
 
+    for (const jump of view.querySelectorAll('[data-jump]')) {
+        jump.addEventListener('click', () => {
+            const panel = query(jump.dataset.jump);
+            if (panel instanceof HTMLDetailsElement) panel.open = true;
+            panel.scrollIntoView({ block: 'start' });
+            panel.querySelector('summary, h3')?.focus({ preventScroll: true });
+        });
+    }
     view.addEventListener('viewshow', () => run(load));
     function resetChannelPage() {
         channelPage = 0;

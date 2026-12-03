@@ -1,41 +1,164 @@
 <div id="pseudoTvConfiguration" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/PseudoTV.js">
+  <style>
+    #pseudoTvConfiguration .pseudotv-shell {
+      --pseudotv-line: color-mix(in srgb, currentColor 24%, transparent);
+      --pseudotv-surface: color-mix(in srgb, currentColor 5%, transparent);
+      --pseudotv-space: clamp(.85rem, 2vw, 1.5rem);
+      max-inline-size: 76rem;
+    }
+    #pseudoTvConfiguration [data-workspace] {
+      display: grid;
+      gap: var(--pseudotv-space);
+      padding-block-end: 2rem;
+    }
+    #pseudoTvConfiguration [hidden] { display: none !important; }
+    #pseudoTvConfiguration .pseudotv-panel {
+      min-inline-size: 0;
+      padding: var(--pseudotv-space);
+      border: 1px solid var(--pseudotv-line);
+      border-radius: .75rem;
+      background: var(--pseudotv-surface);
+      scroll-margin-block-start: 5rem;
+    }
+    #pseudoTvConfiguration h3 { margin: 0 0 .5rem; }
+    #pseudoTvConfiguration [data-overview] { margin-block: 0 1rem; }
+    #pseudoTvConfiguration [data-status]:empty { display: none; }
+    #pseudoTvConfiguration p { line-height: 1.45; }
+    #pseudoTvConfiguration .pseudotv-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+      gap: .85rem 1.2rem;
+      align-items: end;
+    }
+    #pseudoTvConfiguration .pseudotv-search {
+      grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr));
+    }
+    #pseudoTvConfiguration label:has(> input, > select, > textarea) {
+      min-inline-size: 0;
+      display: grid;
+      gap: .45rem;
+    }
+    #pseudoTvConfiguration label:has(> input[type="checkbox"]) {
+      display: flex;
+      align-items: center;
+      min-block-size: 2.4rem;
+      gap: .6rem;
+    }
+    #pseudoTvConfiguration input:not([type="checkbox"]),
+    #pseudoTvConfiguration select,
+    #pseudoTvConfiguration textarea {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-inline-size: 0;
+      min-block-size: 2.6rem;
+      padding: .55rem .65rem;
+      border: 1px solid var(--pseudotv-line);
+      border-radius: .4rem;
+      background: var(--pseudotv-surface);
+      color: inherit;
+      font: inherit;
+      color-scheme: light dark;
+    }
+    #pseudoTvConfiguration textarea { resize: vertical; }
+    #pseudoTvConfiguration input[type="checkbox"] {
+      flex: none;
+      inline-size: 1.1rem;
+      block-size: 1.1rem;
+      margin: 0;
+    }
+    #pseudoTvConfiguration fieldset {
+      min-inline-size: 0;
+      margin: 0 0 1.2rem;
+      padding: .9rem 1rem 1rem;
+      border: 1px solid var(--pseudotv-line);
+      border-radius: .55rem;
+    }
+    #pseudoTvConfiguration fieldset > :first-child + p { margin-block-start: .25rem; }
+    #pseudoTvConfiguration fieldset > :last-child { margin-block-end: 0; }
+    #pseudoTvConfiguration legend { padding-inline: .35rem; font-weight: 600; }
+    #pseudoTvConfiguration details > summary { cursor: pointer; font-weight: 600; }
+    #pseudoTvConfiguration details[open] > summary { margin-block-end: 1rem; }
+    #pseudoTvConfiguration .pseudotv-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .45rem .6rem;
+    }
+    #pseudoTvConfiguration .pseudotv-actions button { margin: 0; min-block-size: 2.5rem; }
+    #pseudoTvConfiguration .pseudotv-search + .pseudotv-actions { margin-block-start: .85rem; }
+    #pseudoTvConfiguration [data-channels] {
+      display: grid;
+      margin-block: .9rem;
+    }
+    #pseudoTvConfiguration .pseudotv-channel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .75rem;
+      padding: .6rem .35rem;
+      border-block-start: 1px solid var(--pseudotv-line);
+    }
+    #pseudoTvConfiguration .pseudotv-channel label {
+      overflow-wrap: anywhere;
+    }
+    #pseudoTvConfiguration .pseudotv-pagination {
+      justify-content: space-between;
+      border-block-start: 1px solid var(--pseudotv-line);
+      padding-block-start: .5rem;
+    }
+    #pseudoTvConfiguration pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #pseudoTvConfiguration :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    @media (max-width: 750px) {
+      #pseudoTvConfiguration .pseudotv-search,
+      #pseudoTvConfiguration .pseudotv-channel { grid-template-columns: minmax(0, 1fr); }
+      #pseudoTvConfiguration .pseudotv-channel { gap: .2rem; }
+    }
+  </style>
   <div data-role="content">
-    <div class="content-primary">
+    <div class="content-primary pseudotv-shell">
       <h2>PseudoTV Live for Jellyfin</h2>
       <p data-status role="status" aria-live="polite"></p>
       <div data-workspace hidden>
-        <section aria-label="Channel Manager">
-          <h3>Channel Manager</h3>
+        <nav class="pseudotv-actions" aria-label="PseudoTV tools">
+          <button is="emby-button" type="button" data-jump="[data-channel-panel]">Channels</button>
+          <button is="emby-button" type="button" data-jump="[data-settings-panel]">Settings</button>
+          <button is="emby-button" type="button" data-jump="[data-import-panel]">Import / export</button>
+          <button is="emby-button" type="button" data-jump="[data-diagnostics-panel]">System status</button>
+        </nav>
+        <section class="pseudotv-panel" data-channel-panel aria-label="Channel Manager">
+          <h3 tabindex="-1">Channel Manager</h3>
           <p data-overview></p>
-          <label>Search channels <input type="search" data-channel-search></label>
-          <label>Sort <select data-channel-sort><option value="number">Channel number</option><option value="name">Name</option><option value="group">Group</option></select></label>
-          <label>Show <select data-channel-state><option value="all">All channels</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
-          <div>
-            <button is="emby-button" type="button" class="raised" data-create>Create channel</button>
+          <div class="pseudotv-fields pseudotv-search">
+            <label>Search channels <input type="search" data-channel-search></label>
+            <label>Sort <select data-channel-sort><option value="number">Channel number</option><option value="name">Name</option><option value="group">Group</option></select></label>
+            <label>Show <select data-channel-state><option value="all">All channels</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
+          </div>
+          <div class="pseudotv-actions">
+            <button is="emby-button" type="button" class="raised button-submit" data-create>Create channel</button>
             <button is="emby-button" type="button" class="raised" data-autotune>Preview Autotune</button>
             <button is="emby-button" type="button" class="raised" data-bulk-enable>Enable selected</button>
             <button is="emby-button" type="button" class="raised" data-bulk-disable>Disable selected</button>
           </div>
           <div data-channels class="itemsContainer"></div>
-          <div>
+          <div class="pseudotv-actions pseudotv-pagination">
             <button is="emby-button" type="button" data-channel-prev>Previous page</button>
             <span data-channel-page aria-live="polite"></span>
             <button is="emby-button" type="button" data-channel-next>Next page</button>
           </div>
         </section>
-        <section data-autotune-plan hidden>
+        <section class="pseudotv-panel" data-autotune-plan hidden>
           <h3>Autotune preview</h3>
           <p data-autotune-summary></p>
           <details><summary>Channel decisions</summary><ul data-autotune-decisions></ul></details>
           <button is="emby-button" type="button" class="raised" data-autotune-apply>Create proposed channels</button>
         </section>
-        <section data-editor hidden>
+        <section class="pseudotv-panel" data-editor hidden>
           <h3 data-editor-title>Channel settings</h3>
           <form data-channel-form>
-            <p><label>Name <input name="Name" required maxlength="128"></label>
+            <p class="pseudotv-fields"><label>Name <input name="Name" required maxlength="128"></label>
             <label>Number <input name="Number" type="number" required min="1" max="999999"></label>
             <label>Group <input name="Group" maxlength="128"></label></p>
-            <p><label><input name="Enabled" type="checkbox"> Enabled</label>
+            <p class="pseudotv-fields"><label><input name="Enabled" type="checkbox"> Enabled</label>
             <label><input name="ShowInGuide" type="checkbox"> Show in guide</label></p>
             <fieldset>
               <legend>Media sources</legend>
@@ -47,13 +170,13 @@
             </fieldset>
             <fieldset>
               <legend>Live subtitles</legend>
-              <p><label for="pseudotv-live-subtitle-mode">Live subtitle mode</label> <select id="pseudotv-live-subtitle-mode" name="LiveSubtitleMode">
+              <p class="pseudotv-fields"><label>Live subtitle mode <select id="pseudotv-live-subtitle-mode" name="LiveSubtitleMode">
                 <option value="Off">Off</option>
                 <option value="Default">Default or forced track</option>
                 <option value="ForcedOnly">Forced tracks only</option>
                 <option value="Preferred">Preferred track</option>
                 <option value="ViewerPreference">Follow Jellyfin viewer preferences</option>
-              </select>
+              </select></label>
               <label>Subtitle language <input name="LiveSubtitleLanguage" maxlength="16" pattern="[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*" placeholder="Any"></label></p>
               <p><label><input type="checkbox" name="LiveSubtitleSdh"> Prefer hearing-impaired captions</label></p>
               <p>Selected text captions are burned into the video and are retained in recordings.</p>
@@ -63,7 +186,7 @@
               <label>Logo source item ID <input name="LogoItemId" maxlength="36"></label>
               <p>Manage the source image in Jellyfin and enable authorized programme details to display it in Live TV.</p>
               <p><label><input name="WatermarkEnabled" type="checkbox"> Show channel number on video</label></p>
-              <p><label>Watermark position <select name="WatermarkPosition">
+              <p class="pseudotv-fields"><label>Watermark position <select name="WatermarkPosition">
                 <option value="TopLeft">Top left</option><option value="TopRight">Top right</option>
                 <option value="BottomLeft">Bottom left</option><option value="BottomRight">Bottom right</option>
               </select></label>
@@ -78,14 +201,14 @@
                 <button is="emby-button" type="button" data-graphic-upload>Upload graphic</button>
                 <button is="emby-button" type="button" data-graphic-delete>Delete selected upload</button></p>
                 <p>PNG, JPEG or WebP, up to 2 MiB.</p>
-                <p><label>Graphic position <select name="GraphicPosition">
+                <p class="pseudotv-fields"><label>Graphic position <select name="GraphicPosition">
                   <option value="TopLeft">Top left</option><option value="TopRight">Top right</option>
                   <option value="BottomLeft">Bottom left</option><option value="BottomRight">Bottom right</option>
                   <option value="Center">Center</option>
                 </select></label>
                 <label>Graphic opacity (%) <input name="GraphicOpacity" type="number" min="10" max="100"></label>
                 <label>Graphic height (% of frame) <input name="GraphicSize" type="number" min="5" max="40"></label></p>
-                <p><label>Horizontal margin (%) <input name="GraphicHorizontalMargin" type="number" min="0" max="25"></label>
+                <p class="pseudotv-fields"><label>Horizontal margin (%) <input name="GraphicHorizontalMargin" type="number" min="0" max="25"></label>
                 <label>Vertical margin (%) <input name="GraphicVerticalMargin" type="number" min="0" max="25"></label></p>
                 <p><label><input name="GraphicSuppressFillers" type="checkbox"> Hide graphic during commercials and fillers</label></p>
                 <p><button is="emby-button" type="button" data-graphic-preview-button>Preview graphic placement</button></p>
@@ -101,20 +224,20 @@
             </details>
             <fieldset>
               <legend>Channel rules</legend>
-              <p><label>Playback order <select name="Order"></select></label>
+              <p class="pseudotv-fields"><label>Playback order <select name="Order"></select></label>
               <label>Minimum minutes between repeats <input name="MinimumRepeatMinutes" type="number" min="0" max="10080"></label>
               <label>Pad to minute interval <input name="PadToMinutes" type="number" min="1" max="1440"></label></p>
-              <p><label>Include genres <input name="IncludeGenres" placeholder="Separated by commas"></label>
+              <p class="pseudotv-fields"><label>Include genres <input name="IncludeGenres" placeholder="Separated by commas"></label>
               <label>Exclude genres <input name="ExcludeGenres" placeholder="Separated by commas"></label></p>
-              <p><label>Languages <input name="Languages" placeholder="Separated by commas"></label>
+              <p class="pseudotv-fields"><label>Languages <input name="Languages" placeholder="Separated by commas"></label>
               <label>Content ratings <input name="Ratings" placeholder="Separated by commas"></label></p>
-              <p><label>Minimum duration (seconds) <input name="MinimumSeconds" type="number" min="1" max="86400"></label>
+              <p class="pseudotv-fields"><label>Minimum duration (seconds) <input name="MinimumSeconds" type="number" min="1" max="86400"></label>
               <label>Maximum duration (seconds) <input name="MaximumSeconds" type="number" min="1" max="86400"></label></p>
-              <p><label>Earliest release year <input name="MinimumYear" type="number" min="1800" max="3000"></label>
+              <p class="pseudotv-fields"><label>Earliest release year <input name="MinimumYear" type="number" min="1800" max="3000"></label>
               <label>Latest release year <input name="MaximumYear" type="number" min="1800" max="3000"></label>
               <label>Repeat programmes <select name="Repeat"><option value="">Use default</option>
                 <option value="true">Enable</option><option value="false">Disable</option></select></label></p>
-              <p><label>Genre to boost <input name="GenreWeightKeyword" maxlength="100"></label>
+              <p class="pseudotv-fields"><label>Genre to boost <input name="GenreWeightKeyword" maxlength="100"></label>
               <label>Genre airtime multiplier <input name="GenreWeightMultiplier" type="number" min="1" max="3"></label></p>
               <details>
                 <summary>Scheduling, commercials and fillers</summary>
@@ -123,33 +246,35 @@
                 <p><label>Schedule blocks (JSON)<br><textarea name="Blocks" rows="6" cols="58"></textarea></label></p>
               </details>
             </fieldset>
-            <button is="emby-button" type="button" data-preview-changes>Preview unsaved schedule</button>
-            <button is="emby-button" type="submit" class="raised button-submit">Save channel</button>
-            <button is="emby-button" type="button" data-cancel>Cancel</button>
+            <div class="pseudotv-actions">
+              <button is="emby-button" type="submit" class="raised button-submit">Save channel</button>
+              <button is="emby-button" type="button" data-preview-changes>Preview unsaved schedule</button>
+              <button is="emby-button" type="button" data-cancel>Cancel</button>
+            </div>
           </form>
         </section>
-        <section data-preview hidden>
+        <section class="pseudotv-panel" data-preview hidden>
           <h3>Upcoming programming</h3>
           <ol data-programmes></ol>
         </section>
-        <details>
+        <details class="pseudotv-panel" data-settings-panel>
           <summary>Configuration</summary>
           <form data-settings>
             <fieldset>
             <legend>Autotune</legend>
-            <p><label>Minimum items <input name="MinimumItems" type="number" min="1"></label>
+            <p class="pseudotv-fields"><label>Minimum items <input name="MinimumItems" type="number" min="1"></label>
             <label>Minimum content minutes <input name="MinimumMinutes" type="number" min="0"></label>
             <label>Maximum automatic channels <input name="MaximumChannels" type="number" min="1" max="500"></label></p>
-            <p><label>Starting number <input name="StartingNumber" type="number" min="1" max="999999"></label>
+            <p class="pseudotv-fields"><label>Starting number <input name="StartingNumber" type="number" min="1" max="999999"></label>
             <label>Number step <input name="NumberStep" type="number" min="1" max="1000"></label>
             <label><input name="RefreshAutomaticChannels" type="checkbox"> Add new automatic channels during refresh</label></p>
             </fieldset>
             <fieldset>
             <legend>Scheduling and programme guide</legend>
-            <p><label>Guide days <input name="GuideDays" type="number" min="1" max="31"></label>
+            <p class="pseudotv-fields"><label>Guide days <input name="GuideDays" type="number" min="1" max="31"></label>
             <label>Protected minutes <input name="ProtectedMinutes" type="number" min="0" max="1440"></label>
             <label>Time zone <input name="TimeZoneId" maxlength="128"></label></p>
-            <p><label><input name="BroadcastEnabled" type="checkbox"> Enable native Live TV</label>
+            <p class="pseudotv-fields"><label><input name="BroadcastEnabled" type="checkbox"> Enable native Live TV</label>
             <label>Shared libraries <select name="SharedLibraryIds" multiple size="6"></select></label></p>
             <p>Shared channels are available only when their content is accessible to every enabled Jellyfin account.</p>
             <p><label><input name="PublishProgrammeMetadata" type="checkbox"> Display authorized programme details in the Jellyfin guide</label></p>
@@ -160,7 +285,7 @@
             <p><label><input name="AllowNativeRecordings" type="checkbox"> Enable administrator-owned native recordings</label></p>
             <p>Recordings require an administrator-only Jellyfin recording location under the PseudoTV data root.</p>
             <p><label>Default station graphic <select name="DefaultGraphic"></select></label></p>
-            <p><label>Hardware acceleration <select name="HardwareAcceleration"></select></label>
+            <p class="pseudotv-fields"><label>Hardware acceleration <select name="HardwareAcceleration"></select></label>
             <label>Width <input name="Width" type="number" min="320" max="3840" step="2"></label>
             <label>Height <input name="Height" type="number" min="180" max="2160" step="2"></label>
             <label>Frame rate <input name="FramesPerSecond" type="number" min="20" max="60"></label>
@@ -168,12 +293,12 @@
             </fieldset>
             <fieldset data-hls-settings hidden>
               <legend>Storage and cache</legend>
-              <p><label><input name="HlsEnabled" type="checkbox"> Enable bounded HLS</label>
+              <p class="pseudotv-fields"><label><input name="HlsEnabled" type="checkbox"> Enable bounded HLS</label>
               <label>Playlist segments <input name="PlaylistSegments" type="number" min="5" max="30"></label>
               <label>Segment retention (seconds) <input name="RetentionSeconds" type="number" min="10" max="120"></label></p>
-              <p><label>Idle timeout (seconds) <input name="IdleTimeoutSeconds" type="number" min="10" max="120"></label>
+              <p class="pseudotv-fields"><label>Idle timeout (seconds) <input name="IdleTimeoutSeconds" type="number" min="10" max="120"></label>
               <label>Cleanup interval (seconds) <input name="CleanupIntervalSeconds" type="number" min="1" max="30"></label></p>
-              <p><label>Channel cache limit (MiB) <input name="MaximumChannelMiB" type="number" min="8" max="4096"></label>
+              <p class="pseudotv-fields"><label>Channel cache limit (MiB) <input name="MaximumChannelMiB" type="number" min="8" max="4096"></label>
               <label>Total cache limit (MiB) <input name="MaximumTotalMiB" type="number" min="8" max="16384"></label>
               <label>Minimum free space (MiB) <input name="MinimumFreeMiB" type="number" min="64" max="131072"></label></p>
             </fieldset>
@@ -186,14 +311,14 @@
             <button is="emby-button" type="submit" class="raised button-submit">Save settings</button>
           </form>
         </details>
-        <details>
+        <details class="pseudotv-panel" data-import-panel>
           <summary>Import and export</summary>
           <p><label>Configuration file <input type="file" accept="application/json,.json" data-import-file></label>
           <button is="emby-button" type="button" data-import>Import configuration</button>
           <button is="emby-button" type="button" data-export>Export configuration</button></p>
           <p><button is="emby-button" type="button" data-xmltv>Export XMLTV</button>
           <button is="emby-button" type="button" data-m3u>Export M3U</button></p>
-          <p><label>Kodi channel export <input type="file" accept="application/json,.json" data-kodi-channels></label>
+          <p class="pseudotv-fields"><label>Kodi channel export <input type="file" accept="application/json,.json" data-kodi-channels></label>
           <label>Kodi settings (optional) <input type="file" accept="application/xml,text/xml,.xml" data-kodi-settings></label>
           <label>Kodi rule numbering <select data-kodi-dialect>
             <option value="Auto">Detect</option><option value="Nightly">Nightly</option><option value="Legacy">Legacy</option>
@@ -207,12 +332,12 @@
             <summary>Resolved sources, rules and review issues</summary>
             <pre data-kodi-proposal></pre>
           </details>
-          <p><label><input type="checkbox" data-kodi-updates> Update existing channels with matching Kodi IDs</label>
+          <p class="pseudotv-fields"><label><input type="checkbox" data-kodi-updates> Update existing channels with matching Kodi IDs</label>
           <label><input type="checkbox" data-kodi-apply-settings> Apply supported settings</label></p>
           <button is="emby-button" type="button" data-kodi-apply disabled>Apply reviewed migration</button>
           <button is="emby-button" type="button" data-kodi-rollback>Roll back last Kodi migration</button>
         </details>
-        <details>
+        <details class="pseudotv-panel" data-diagnostics-panel>
           <summary>Diagnostics</summary>
           <button is="emby-button" type="button" data-diagnostics>Refresh diagnostics</button>
           <button is="emby-button" type="button" data-scan>Refresh library</button>

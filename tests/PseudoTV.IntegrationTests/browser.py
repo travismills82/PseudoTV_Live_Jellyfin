@@ -34,6 +34,25 @@ with sync_playwright() as playwright:
     dashboard = page.locator("#pseudoTvConfiguration")
     expect(dashboard.locator("[data-workspace]")).to_be_visible(timeout=15_000)
     expect(dashboard.get_by_text("11 · Synthetic Linear", exact=True)).to_be_visible()
+    dashboard.get_by_role("button", name="Settings", exact=True).click()
+    settings_panel = dashboard.locator("[data-settings-panel]")
+    expect(settings_panel.locator("fieldset").first).to_be_visible()
+    desktop = settings_panel.locator(".pseudotv-fields").first.evaluate(
+        "row => Array.from(row.querySelectorAll('input'), input => input.getBoundingClientRect().x)"
+    )
+    assert len(set(desktop)) == 3, desktop
+    settings_panel.screenshot(path=screenshots / "dashboard-settings-desktop.png")
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(settings_panel.get_by_label("Starting number")).to_be_visible()
+    narrow = settings_panel.locator(".pseudotv-fields").first.evaluate(
+        "row => Array.from(row.querySelectorAll('input'), input => input.getBoundingClientRect().y)"
+    )
+    assert len(set(narrow)) == 3, narrow
+    assert settings_panel.evaluate("panel => panel.scrollWidth <= panel.clientWidth + 1")
+    settings_panel.screenshot(path=screenshots / "dashboard-settings-mobile.png")
+    page.set_viewport_size({"width": 1360, "height": 960})
+    settings_panel.locator("summary").first.click()
+    print("PASS Jellyfin Web settings navigation and layout at 1360 px and 390 px.", flush=True)
     dashboard.get_by_role("button", name="Preview Autotune", exact=True).click()
     expect(dashboard.locator("[data-autotune-summary]")).to_contain_text("preserved")
     dashboard.get_by_role("button", name="Create channel", exact=True).click()
