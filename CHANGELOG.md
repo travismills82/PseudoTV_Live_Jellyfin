@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.15 (development)
+
+- Retain the software-fallback diagnostic through successful programme transitions.
+- Make Linux provider cache files private and restrict existing cache files when reopened.
+
 ## 0.2.0.14 (development)
 
 - Index verified original network, streaming release, studio, distributor and movie-network relationships independently. Use them in native Autotune and scheduling.
