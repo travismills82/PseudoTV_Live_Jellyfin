@@ -62,11 +62,18 @@ decoded audio and cleaned up their workers after disconnect.
 | Whole Jellyfin service CPU, 10-second idle sample | 0.08% of one CPU core |
 | Whole Jellyfin service memory at the end of that sample | 1,205.5 MiB |
 | PseudoTV idle streaming workers, HLS playlists and readers | 0 |
-| Native guide refresh during the expanded rollout | 3 min 11 s, then 4 min 26 s |
-| Time to first Android playback report, two production tunes | 2.20 s for TBS and 1.14 s for Netflix Movies |
-| Media position reported by Android | Advanced by 4.0 s in both observations |
-| Observed FFmpeg hardware encoder | Intel VA-API H.264 on both channels |
+| Native guide refresh during the expanded rollout | 3 min 11 s, 4 min 26 s, and 6 min 37 s at 253 channels |
+| Time to first Android playback report, three production tunes | 2.20 s for TBS, 1.14 s for Netflix Movies and 2.17 s for Netflix TV |
+| Media position reported by Android | Advanced by 4.0 s in all three observations |
+| Observed FFmpeg hardware encoder | Intel VA-API H.264 on all three channels |
 | PseudoTV state at the 178-channel checkpoint | 142,779 programme slots, 106,814,237 bytes, no gaps, overlaps or nonpositive durations |
+
+A sampled Netflix TV tune started 183.926 seconds into its scheduled
+episode. The production FFmpeg worker opened the input at 183.761 seconds,
+a 0.165-second difference before Android buffering. The final 253-channel
+idle sample measured 0.06% of one CPU core over ten seconds and 1,484.7 MiB
+of whole-service memory, with zero FFmpeg workers, HLS playlists,
+reservations or readers.
 
 Android timing is measured from the on-device tap to a matching server-side
 playback report. This measurement does not identify the actual instant of

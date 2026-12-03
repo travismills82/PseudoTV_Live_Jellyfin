@@ -35,6 +35,10 @@ Channel manager, using synthetic fixtures.
 
 ![PseudoTV channel manager in stock Jellyfin Web](docs/screenshots/jellyfin-channel-manager-0.2.0.11.png)
 
+Network and streaming Autotune, using the isolated dashboard.
+
+![Network Autotune settings in stock Jellyfin Web](docs/screenshots/jellyfin-network-autotune-0.2.0.14.png)
+
 Native programme guide with generated channel artwork.
 
 ![Programme guide in stock Jellyfin Web](docs/screenshots/native-artwork-guide.png)

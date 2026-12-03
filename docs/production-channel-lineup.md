@@ -93,7 +93,17 @@ stations need enough verified content in their own roles. Read the
 [provider limitations](metadata-enrichment.md) and
 [network settings](network-channel-generation.md) for how coverage grows.
 
-The authorized native guide returned contiguous future entries with
+A third production enrichment pass completed in 66 seconds and advanced
+the lineup to 253 channels, including 250 automatic and three manual
+stations. The 100 additions now include 70 typed stations. The verified
+groups contain 11 original networks, four international networks, 53
+production studios, Netflix Movies and Netflix TV. An eight-hour sample
+contained five movie slots on Netflix Movies and 19 episode slots on
+Netflix TV. The existing four production batches did not change any of
+the original 153 configurations.
+
+The stock guide contained one current programme for every one of the
+253 stations. The authorized native guide returned contiguous future entries with
 descriptions for the sampled ABC Network, TBS and Netflix Movies
 channels. On Android, two new stations successfully played through the
 native application. There were zero PseudoTV FFmpeg workers, readers,

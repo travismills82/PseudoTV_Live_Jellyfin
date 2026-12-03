@@ -96,9 +96,9 @@ and the set of Jellyfin libraries.
 | Verification | Scope and result |
 | --- | --- |
 | Production service and metadata providers | PASS. Healthy service, exact plugin loaded, TVmaze and Wikidata scheduled enrichment completed against actual eligible library identifiers. |
-| Automatic growth | PASS. 228 channels at the initial checkpoint, 225 automatic and three manual. 65 new typed network/studio stations. Cap 500, starting number 1, automatic additions on. |
-| Native guide and artwork | PASS for sampled production network and streaming-movie listings, contiguous programme times, descriptions and authorized native artwork. Known station artwork requests without authentication were denied. |
-| Physical Android | PASS. Jellyfin Android 2.7.3 reported advancing native playback for the generated TBS and Netflix Movies channels. Both runs used Intel VA-API. |
+| Automatic growth | PASS. 253 enabled channels, 250 automatic and three manual. 70 new verified network, streaming or studio stations. Cap 500, starting number 1, automatic additions on. |
+| Native guide and artwork | PASS. All 253 stations had exactly one current programme. Sampled television, streaming TV and streaming-movie guide entries had contiguous times and descriptions. Authorized station and programme artwork returned HTTP 200 for all three Android playback channels. Anonymous station artwork requests were denied. |
+| Physical Android | PASS. Jellyfin Android 2.7.3 reported advancing native playback for generated TBS, Netflix Movies and Netflix TV. All three runs used Intel VA-API. |
 | Worker cleanup | PASS. Zero native plugin streaming workers, readers, reservations and HLS playlists after disconnect. |
 | Existing permissions and storage limits | PASS for the unchanged production shared-library/broadcast policy and HLS settings. Exact candidate also passed isolated revocation, retention and DVR authorization. |
 | Production DVR and long-duration endurance | DEFERRED by the owner. |
