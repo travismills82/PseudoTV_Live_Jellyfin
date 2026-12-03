@@ -5,9 +5,9 @@ Turn on **Publish programme metadata** and explicitly select the libraries eligi
 ## Selecting artwork
 
 - To assign an existing logo, edit the channel's **Logo item ID**. Use an item from an eligible library. Use Jellyfin's item image editor to upload your own logo. Available images are checked in Logo, Primary and Thumb order.
-- Collection and series sources can supply their logos or covers when the source item is eligible under the shared-library policy.
-- A selected Jellyfin-managed public playlist can supply its own logo or cover while its owner is enabled and every enabled account can see it. It must have one to 128 direct item links, all in permitted shared libraries. The channel uses eligible series imagery or the generated logo for other playlists.
-- Otherwise the channel receives a generated transparent PNG with its number. A genre-filtered channel receives a colored variant.
+- A channel dedicated to one collection or series can use its logo or cover when the source item is eligible under the shared-library policy. Autotune uses source artwork only for dedicated channels.
+- A selected Jellyfin-managed public playlist can supply its own logo or cover while its owner is enabled and every enabled account can see it. It must have one to 128 direct item links, all in permitted shared libraries.
+- Broad stations receive a transparent PNG labeled with the channel name. The badge uses the channel number if its lettering cannot represent the name. Clear an older automatic logo in the editor to use the new badge.
 - Programme details use movie covers or episode thumbnails. Eligible series artwork fills missing episode artwork. Programme backdrops, thumbnails, and title logos are exposed when available. A missing primary image receives the generated channel artwork.
 - Library images must be local PNG, JPEG or WebP files. Source files are limited to 16 MiB and 5,000 pixels per dimension. Remote images need to be downloaded through Jellyfin's metadata system before PseudoTV can use them.
 

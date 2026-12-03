@@ -62,15 +62,16 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         IReadOnlyList<User> audience)
     {
         if (requested is not (ImageType.Primary or ImageType.Logo) ||
-            lineup.GetSchedule(channel.Id)?.Programmes.FirstOrDefault(entry => entry.MediaId is Guid id && shared(id) is not null) is not { } programme)
+            lineup.GetSchedule(channel.Id)?.Programmes.Any(entry => entry.MediaId is Guid id && shared(id) is not null) != true)
         {
             return null;
         }
 
-        var candidates = channel.Sources.CollectionIds.Concat(channel.Sources.PlaylistIds).Concat(channel.Sources.SeriesIds);
-        if (channel.LogoItemId is Guid explicitId)
+        var sources = channel.Sources.CollectionIds.Concat(channel.Sources.PlaylistIds).Concat(channel.Sources.SeriesIds).Take(2).ToArray();
+        Guid[] candidates = channel.AutoKey is null && sources.Length == 1 ? sources : [];
+        if (channel.LogoItemId is Guid explicitId && !candidates.Contains(explicitId))
         {
-            candidates = candidates.Prepend(explicitId);
+            candidates = [explicitId, .. candidates];
         }
 
         foreach (var candidate in candidates)
@@ -82,12 +83,6 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
             {
                 return image;
             }
-        }
-
-        if (programme.MediaId is Guid mediaId && shared(mediaId) is Episode episode &&
-            shared(episode.SeriesId) is { } series && Select(series, ImageType.Logo, ImageType.Primary) is { } seriesImage)
-        {
-            return seriesImage;
         }
 
         return Fallback(channel);
@@ -137,7 +132,7 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
     {
         if (asset is { Number: int number })
         {
-            return new FileContentResult(GeneratedChannelLogo.Draw(number, asset.Colored), "image/png");
+            return new FileContentResult(GeneratedChannelLogo.Draw(number, asset.Colored, asset.Label), "image/png");
         }
 
         if (!await _imageProcessors.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false))
@@ -188,7 +183,7 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
     {
         var colored = channel.Sources.IncludeGenres.Length > 0;
         return new Asset(null, null, channel.Number, colored,
-            FormattableString.Invariant($"station-v1-{channel.Number}-{colored}"));
+            FormattableString.Invariant($"station-v2-{channel.Number}-{colored}-{channel.Name}"), channel.Name);
     }
 
     private static Asset? Select(BaseItem? item, params ImageType[] types)
@@ -236,5 +231,5 @@ public sealed class PseudoTvArtwork(IPseudoTvLineup lineup, PseudoTvBroadcast br
         return null;
     }
 
-    internal sealed record Asset(BaseItem? Item, ItemImageInfo? Image, int? Number, bool Colored, string Stamp);
+    internal sealed record Asset(BaseItem? Item, ItemImageInfo? Image, int? Number, bool Colored, string Stamp, string? Label = null);
 }

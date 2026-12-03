@@ -122,6 +122,9 @@ try:
     automatic = api(f'PseudoTV/Autotune?revision={saved["Revision"]}', "POST")
     mixed = next(entry for entry in automatic["Channels"] if entry["AutoKey"] == "mixed/all")
     assert set(mixed["Sources"]["Kinds"]) == {"Movie", "Episode"}
+    assert not mixed.get("LogoItemId"), "A mixed lineup must not adopt an arbitrary programme logo"
+    dedicated = next(entry for entry in automatic["Channels"] if entry["Sources"].get("SeriesIds") and entry.get("AutoKey"))
+    assert UUID(dedicated["LogoItemId"]) == UUID(series_id)
     assert preview(mixed["Id"]) == {UUID(item["Id"]) for item in movies + episodes}
     automatic["Channels"] = manual
     api("PseudoTV/Configuration", "PUT", automatic)
@@ -153,7 +156,7 @@ try:
     try:
         api(path, "POST", {"IsPublic": False}, status=204)
         get_image(playlist_image, cookie=cookie, expected=404)
-        assert dimensions(get_image(playlist_image, token=viewer)) == (41, 63)
+        assert dimensions(get_image(playlist_image, token=viewer)) == (128, 80)
         api(path, "POST", {"IsPublic": True}, status=204)
         assert dimensions(get_image(playlist_image, cookie=cookie)) == (45, 57)
 
@@ -162,7 +165,7 @@ try:
         api("PseudoTV/Configuration", "PUT", current)
         api(path, "POST", {"Ids": [*episode_ids, movies[0]["Id"]]}, status=204)
         get_image(playlist_image, cookie=cookie, expected=404)
-        assert dimensions(get_image(playlist_image, token=viewer)) == (41, 63)
+        assert dimensions(get_image(playlist_image, token=viewer)) == (128, 80)
         api(path, "POST", {"Ids": episode_ids}, status=204)
         refreshed, cookie = native("LiveTv/Channels", viewer)
         playlist_image = route(next(entry for entry in refreshed["Items"] if entry["Id"] == playlist_channel["Id"]))

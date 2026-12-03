@@ -6,6 +6,16 @@ namespace PseudoTV.UnitTests;
 
 public sealed class GeneratedChannelLogoTests
 {
+    [Fact]
+    public void ChannelNameIsStableAndChangesTheGeneratedArtwork()
+    {
+        var first = GeneratedChannelLogo.Draw(1, true, "Action Movies");
+        Assert.Equal(first, GeneratedChannelLogo.Draw(1, true, "ACTION MOVIES"));
+        Assert.False(first.SequenceEqual(GeneratedChannelLogo.Draw(1, true, "Comedy Movies")));
+        Assert.Equal(GeneratedChannelLogo.Draw(1, true), GeneratedChannelLogo.Draw(1, true, "播送"));
+        Assert.NotEmpty(GeneratedChannelLogo.Draw(1, true, new string('A', 128)));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(42)]

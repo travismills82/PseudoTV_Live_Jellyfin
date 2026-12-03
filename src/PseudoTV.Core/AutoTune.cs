@@ -134,9 +134,7 @@ public static class AutoTune
                     : string.Concat(name.AsSpan(0, ConfigurationValidation.MaximumLabelLength - 1), "…"),
                 Group = candidate.Group,
                 AutoKey = candidate.Key,
-                LogoItemId = options.SelectArtwork
-                    ? candidate.Items.Select(item => item.ArtworkItemId).FirstOrDefault(artwork => artwork.HasValue)
-                    : null,
+                LogoItemId = options.SelectArtwork ? SourceLogo(candidate.Filter) : null,
                 Sources = candidate.Filter with
                 {
                     RequiredLibraryIds = selection.RequiredLibraryIds,
@@ -325,6 +323,12 @@ public static class AutoTune
     }
 
     private static bool ValidName(string value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+
+    private static Guid? SourceLogo(MediaFilter filter)
+    {
+        var identities = filter.SeriesIds.Concat(filter.CollectionIds).Concat(filter.PlaylistIds).Take(2).ToArray();
+        return identities.Length == 1 ? identities[0] : null;
+    }
 
     private static string GenreName(string genre, string suffix) => genre.ToLowerInvariant() switch
     {

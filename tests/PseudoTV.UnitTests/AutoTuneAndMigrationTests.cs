@@ -40,7 +40,7 @@ public sealed class AutoTuneAndMigrationTests
         Assert.Equal(new[] { 100, 105, 110 }, generated.Select(channel => channel.Number));
         var genre = Assert.Single(generated, channel => channel.Sources.IncludeGenres.Contains("Action"));
         Assert.Equal("Test Action Movies TV", genre.Name);
-        Assert.Equal(Id(55), genre.LogoItemId);
+        Assert.Null(genre.LogoItemId);
         Assert.Equal(new[] { Id(1), Id(2) }, genre.Sources.Select(media, Now).Select(item => item.Id));
         Assert.Equal(generated.Select(channel => channel.Id), AutoTune.Generate(media.Reverse().ToArray(), options, [manual], Now).Select(channel => channel.Id));
 

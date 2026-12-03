@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0.12 development
+
+- Give broad channels named station badges. Dedicated series, collection and playlist channels can use their source artwork.
+
 ## 0.2.0.11 development
 
 - Match the dashboard navigation and channel buttons to the active Jellyfin theme. Use a distinct controller URL to refresh browser clients from the older channel layout.

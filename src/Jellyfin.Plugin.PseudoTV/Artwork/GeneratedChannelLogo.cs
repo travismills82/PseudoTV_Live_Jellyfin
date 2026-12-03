@@ -5,25 +5,104 @@ using System.Text;
 
 namespace Jellyfin.Plugin.PseudoTV.Artwork;
 
-/// <summary>Draws a neutral, transparent station badge without a media or font dependency.</summary>
+/// <summary>Draws a transparent station badge without a media or font dependency.</summary>
 internal static class GeneratedChannelLogo
 {
     private const int Width = 128;
     private const int Height = 80;
-    internal static byte[] Draw(int number, bool colored)
+    private const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-&";
+    private static readonly byte[][] Glyphs =
+    [
+        [14, 17, 17, 31, 17, 17, 17], // A
+        [30, 17, 17, 30, 17, 17, 30],
+        [14, 17, 16, 16, 16, 17, 14],
+        [30, 17, 17, 17, 17, 17, 30],
+        [31, 16, 16, 30, 16, 16, 31],
+        [31, 16, 16, 30, 16, 16, 16],
+        [14, 17, 16, 23, 17, 17, 14],
+        [17, 17, 17, 31, 17, 17, 17],
+        [14, 4, 4, 4, 4, 4, 14],
+        [7, 2, 2, 2, 18, 18, 12],
+        [17, 18, 20, 24, 20, 18, 17],
+        [16, 16, 16, 16, 16, 16, 31],
+        [17, 27, 21, 21, 17, 17, 17],
+        [17, 25, 21, 19, 17, 17, 17],
+        [14, 17, 17, 17, 17, 17, 14],
+        [30, 17, 17, 30, 16, 16, 16],
+        [14, 17, 17, 17, 21, 18, 13],
+        [30, 17, 17, 30, 20, 18, 17],
+        [15, 16, 16, 14, 1, 1, 30],
+        [31, 4, 4, 4, 4, 4, 4],
+        [17, 17, 17, 17, 17, 17, 14],
+        [17, 17, 17, 17, 17, 10, 4],
+        [17, 17, 17, 21, 21, 21, 10],
+        [17, 17, 10, 4, 10, 17, 17],
+        [17, 17, 10, 4, 4, 4, 4],
+        [31, 1, 2, 4, 8, 16, 31], // Z
+        [14, 17, 19, 21, 25, 17, 14], // 0
+        [4, 12, 4, 4, 4, 4, 14],
+        [14, 17, 1, 2, 4, 8, 31],
+        [30, 1, 1, 14, 1, 1, 30],
+        [2, 6, 10, 18, 31, 2, 2],
+        [31, 16, 16, 30, 1, 1, 30],
+        [6, 8, 16, 30, 17, 17, 14],
+        [31, 1, 2, 4, 8, 8, 8],
+        [14, 17, 17, 14, 17, 17, 14],
+        [14, 17, 17, 15, 1, 2, 12], // 9
+        [0, 0, 0, 31, 0, 0, 0], // -
+        [12, 18, 20, 8, 21, 18, 13] // &
+    ];
+
+    internal static byte[] Draw(int number, bool colored, string? label = null)
     {
         var pixels = new byte[Height * ((Width * 4) + 1)];
         var tint = colored ? (Red: (byte)36, Green: (byte)66, Blue: (byte)130) : (Red: (byte)42, Green: (byte)48, Blue: (byte)60);
         Paint(8, 8, Width - 16, Height - 16, tint.Red, tint.Green, tint.Blue, 255);
         Paint(8, Height - 13, Width - 16, 5, 87, 166, 236, 255);
 
-        var text = number.ToString(CultureInfo.InvariantCulture);
-        var scale = Math.Clamp(112 / (text.Length * 9), 1, 4);
-        var startX = (Width - (StationDigits.Width(text.Length) * scale)) / 2;
-        var startY = (Height - (StationDigits.Height * scale)) / 2 - 2;
-        foreach (var stroke in StationDigits.Draw(text, startX, startY, scale))
+        var lines = LabelLines(label);
+        if (lines.Count == 0)
         {
-            Paint(stroke.X, stroke.Y, stroke.Width, stroke.Height, 245, 248, 255, 255);
+            var text = number.ToString(CultureInfo.InvariantCulture);
+            var scale = Math.Clamp(112 / (text.Length * 9), 1, 4);
+            var startX = (Width - (StationDigits.Width(text.Length) * scale)) / 2;
+            var startY = (Height - (StationDigits.Height * scale)) / 2 - 2;
+            foreach (var stroke in StationDigits.Draw(text, startX, startY, scale))
+            {
+                Paint(stroke.X, stroke.Y, stroke.Width, stroke.Height, 245, 248, 255, 255);
+            }
+        }
+        else
+        {
+            var centerY = 37 - (9 * (lines.Count - 1));
+            foreach (var line in lines)
+            {
+                var scale = Math.Clamp(108 / ((line.Length * 6) - 1), 1, 2);
+                var x = (Width - (((line.Length * 6) - 1) * scale)) / 2;
+                var y = centerY - (7 * scale / 2);
+                foreach (var character in line)
+                {
+                    var index = Characters.IndexOf(character, StringComparison.Ordinal);
+                    if (index >= 0)
+                    {
+                        var glyph = Glyphs[index];
+                        for (var row = 0; row < glyph.Length; row++)
+                        {
+                            for (var column = 0; column < 5; column++)
+                            {
+                                if ((glyph[row] & (16 >> column)) != 0)
+                                {
+                                    Paint(x + (column * scale), y + (row * scale), scale, scale, 245, 248, 255, 255);
+                                }
+                            }
+                        }
+                    }
+
+                    x += 6 * scale;
+                }
+
+                centerY += 18;
+            }
         }
 
         using var png = new MemoryStream();
@@ -58,6 +137,36 @@ internal static class GeneratedChannelLogo
                 }
             }
         }
+    }
+
+    private static List<string> LabelLines(string? label)
+    {
+        var lines = new List<string>(3);
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return lines;
+        }
+
+        var display = new string(label.ToUpperInvariant().Normalize(NormalizationForm.FormD)
+            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+            .Select(character => Characters.Contains(character) ? character : ' ').ToArray());
+        foreach (var word in display.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (lines.Count > 0 && lines[^1].Length + 1 + word.Length <= 9)
+            {
+                lines[^1] += " " + word;
+            }
+            else if (lines.Count == 3)
+            {
+                break;
+            }
+            else
+            {
+                lines.Add(word[..Math.Min(word.Length, 18)]);
+            }
+        }
+
+        return lines;
     }
 
     private static void Chunk(Stream destination, string type, byte[] data)
