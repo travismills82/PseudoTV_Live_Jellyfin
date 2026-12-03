@@ -10,7 +10,7 @@ public sealed record LineupConfiguration
     public ChannelRules Defaults { get; init; } = new();
     public ScheduleSettings Schedule { get; init; } = new();
     public AutoTuneOptions AutoTune { get; init; } = new();
-    public bool RefreshAutomaticChannels { get; init; }
+    public bool RefreshAutomaticChannels { get; init; } = true;
     public NativeTvOptions Broadcast { get; init; } = new();
 
     public void Validate()

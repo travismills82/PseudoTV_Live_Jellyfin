@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0.8 development
+
+- Enable adding eligible automatic channels during scheduled refresh by default for new configurations.
+
 ## 0.2.0.7 development
 
 - Restore native guide details and artwork when an account’s folder allowlist covers all configured broadcast libraries. Programme and image requests still check current access to each source.

@@ -6,6 +6,8 @@ to select included and excluded library IDs, media kinds, excluded genres,
 naming prefix and suffix, and automatic artwork selection.
 
 New configurations start at channel 1 and allow up to 150 automatic channels by default.
+Scheduled refreshes also add eligible automatic channels by default. Disable
+**Add new automatic channels during refresh** to keep the current lineup size.
 
 Autotune groups actual library metadata into available movie, television,
 music and collection categories, plus mixed movie and television stations

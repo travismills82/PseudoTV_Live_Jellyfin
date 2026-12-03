@@ -154,6 +154,9 @@ def configure():
     items = wait("three duration-indexed fixture items",
                  lambda: (rows if len(rows := api(item_query)["Items"]) == 3 else None))
     config = api("PseudoTV/Configuration")
+    if config["Revision"] == 0:
+        assert config["RefreshAutomaticChannels"] is True
+        assert config["AutoTune"]["StartingNumber"] == 1 and config["AutoTune"]["MaximumChannels"] == 150
     channel_id = "dce460b7-d5f0-49f3-bab3-ac2483aadb01"
     config["Channels"] = [{
         "Id": channel_id, "Name": "Synthetic Linear", "Number": 11, "Group": "Test",
@@ -162,7 +165,7 @@ def configure():
     config["Schedule"].update({"GuideDays": 1, "ProtectedMinutes": 0, "HistoryHours": 0})
     if "PSEUDOTV_FIXTURE_MAX_ENTRIES" in os.environ:
         config["Schedule"]["MaximumEntriesPerChannel"] = int(os.environ["PSEUDOTV_FIXTURE_MAX_ENTRIES"])
-    config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 3,
+    config["AutoTune"].update({"MinimumItems": 2, "MinimumMinutes": 0, "MaximumChannels": 1,
                                "IncludedLibraries": [library["Id"]]})
     config["Broadcast"].update({
         "Enabled": True, "SharedLibraryIds": [library["Id"]], "PublishProgrammeMetadata": False,
@@ -171,8 +174,18 @@ def configure():
     saved = api("PseudoTV/Configuration", "PUT", config)
     api("PseudoTV/Configuration", "PUT", config, status=409)
     generated = api(f"PseudoTV/Autotune?revision={saved['Revision']}", "POST")
-    assert 1 < len(generated["Channels"]) <= 4, generated["Channels"]
+    assert len(generated["Channels"]) == 2, generated["Channels"]
     assert any(UUID(c["Id"]) == UUID(channel_id) for c in generated["Channels"])
+    existing = {c["Id"]: c for c in generated["Channels"]}
+    generated["AutoTune"]["MaximumChannels"] = 3
+    generated["RefreshAutomaticChannels"] = False
+    disabled = api("PseudoTV/Configuration", "PUT", generated)
+    assert api("PseudoTV/Refresh", "POST")["Channels"] == disabled["Channels"]
+    disabled["RefreshAutomaticChannels"] = True
+    api("PseudoTV/Configuration", "PUT", disabled)
+    generated = api("PseudoTV/Refresh", "POST")
+    assert 2 < len(generated["Channels"]) <= 4, generated["Channels"]
+    assert all(c == existing[c["Id"]] for c in generated["Channels"] if c["Id"] in existing)
     slots = api("PseudoTV/Preview/" + channel_id + "?hours=1")
     assert len(slots) > 3 and all(a["End"] == b["Start"] for a, b in zip(slots, slots[1:]))
     assert {p["MediaId"] for p in slots} == {item["Id"] for item in items}

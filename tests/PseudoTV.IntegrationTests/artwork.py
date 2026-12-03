@@ -242,7 +242,7 @@ def main():
         limited_station, limited_grant = channel(viewer)
         assert limited_station["Name"] == station["Name"], "A viewer with the shared source on their allowlist should see the station name"
         assert dimensions(get_image(route(limited_station), cookie=limited_grant)) == (49, 35)
-        programmes, _ = native("LiveTv/Programs?" + urlencode({"channelIds": CHANNEL["native"], "limit": 5}), viewer)
+        programmes, _ = native(query, viewer)
         assert programmes["Items"] and all(row["Name"].startswith("PseudoTV Fixture") for row in programmes["Items"])
 
         policy["BlockedTags"] = ["Qualification restricted"]
