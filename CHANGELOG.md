@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0.15 (development)
+## 0.2.0.15 (first public production preview)
 
 - Retain the software-fallback diagnostic through successful programme transitions.
 - Make Linux provider cache files private and restrict existing cache files when reopened.

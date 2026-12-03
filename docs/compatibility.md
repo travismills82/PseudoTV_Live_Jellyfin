@@ -1,30 +1,18 @@
 # Compatibility
 
-| Target | Status |
-|---|---|
-| Jellyfin 12.4.0, Ubuntu x86-64 and .NET 10 | PASS for development build, isolated native plugin load and the integration coverage listed in [progress](progress.md). Release qualification is open. |
-| Jellyfin 12.3 and other releases | NOT TESTED at runtime. A compile-only probe against the 12.3 packages succeeded. The catalogue generator targets only 12.4.0.0. |
-| Jellyfin FFmpeg 8.1.3 with software or Intel VA-API | PASS for the controlled FFmpeg fixtures. See [progress](progress.md) for native tests. |
-| Jellyfin Web | PASS on exact 0.2.0.3 for stock Web administration, native guide and artwork, and HLS playback through a programme boundary on headless Chrome. |
-| Jellyfin Android 2.7.3, physical OnePlus 7 Pro | PASS on exact 0.2.0.3 for sign-in, native guide and channel numbers, logos, programme descriptions and poster, 30 picture and audio tunes, programme and bumper transitions, fullscreen landscape, background resume, and network reconnection. Protected recording playback stalled in the stock player. Live subtitle transport is outside current support. See the [qualification record](qualification-0.2.0.3.md). |
-| Android TV, Jellyfin Media Player, iOS, Roku, smart TV, third-party | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
+The initial public production preview targets **Jellyfin 12.4.0**, plugin ABI **12.4.0.0**, and **.NET 10**. Install the catalogue version matching that target.
 
-The official Jellyfin Android app is the only mandatory physical client.
-Automated stock Jellyfin Web coverage remains required. Point the Android device at an authorized isolated Jellyfin
-instance. Check Live TV channels, the guide, artwork and descriptions. Tune
-mid-programme and verify against visible timecodes. Play through transitions,
-switch channels, reconnect, and exercise audio, subtitles and fullscreen.
-Record the exact app and device versions, network path and observed
-playback behavior. The standard localhost test listener is reachable only
-from the host.
+| Target | Qualification |
+| --- | --- |
+| Jellyfin 12.4.0 on native Ubuntu x86-64 | Tested server and ABI. See [production qualification](production-qualification.md). |
+| Stock Jellyfin Web | Tested plugin administration, native channels, programme guide, artwork and live playback. |
+| Official Jellyfin Android 2.7.3 | Tested on a physical OnePlus 7 Pro. Live TV qualification covers representative channels and playback. |
+| Jellyfin FFmpeg with Intel VA-API | Tested hardware-accelerated H.264 encoding and software fallback. |
+| Software streaming | Tested. |
+| Jellyfin 12.3 and other server versions | NOT QUALIFIED. An earlier compile-only probe against the 12.3 packages is separate from runtime qualification. |
+| Android TV, Jellyfin Media Player, iOS, Roku, smart TV and third-party physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |
+| Native Windows and container deployment | NOT QUALIFIED at runtime. The [manual install guide](installation.md#manual-installation) documents Jellyfin's standard plugin paths. |
 
-[Stock Jellyfin Web playing a generated fixture](screenshots/jellyfin-web-playback.png)
+Native recording and its permission rules passed isolated tests. Production DVR and 24-hour endurance qualification are **DEFERRED**. The plugin uses native Live TV interfaces, so presentation and playback behaviour may differ across clients.
 
-[Android channel listing](screenshots/jellyfin-android-0.2.0.3-channels.png) · [Android programme poster and description](screenshots/jellyfin-android-0.2.0.3-programme.png)
-
-See [0.2.0.6 qualification](qualification-0.2.0.6.md) for the current
-exact candidate. It passed automated stock Web and physical Jellyfin
-Android 2.7.3 live playback and protected DVR, including displayed text
-captions and station graphics. All nine measured live tunes succeeded.
-The earlier protected DVR problem was also retested successfully on the
-preserved exact [0.2.0.4 package](qualification-0.2.0.4.md).
+The [screenshot gallery](screenshot-gallery.md) identifies the client, capture context and version. Historical qualification records retain their original scope. [0.2.0.3 Android](qualification-0.2.0.3.md) · [0.2.0.6 Android and protected DVR](qualification-0.2.0.6.md) · [0.2.0.14 network release candidate](qualification-0.2.0.14.md)

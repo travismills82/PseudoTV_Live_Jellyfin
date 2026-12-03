@@ -48,3 +48,24 @@ configuration. The candidate-only channel edit, subtitle and graphic
 watermark settings were absent after rollback. Restore
 the pre-upgrade files before running an older binary against a newer lineup
 schema. See [exact qualification evidence](qualification-0.2.0.6.md).
+
+## Public production previews
+
+Use the release workflow's manual **Run workflow** control and provide the
+exact qualified source commit and four-part version. Select draft creation.
+Check that the draft targets that source and that its ZIP, SHA-256, Jellyfin
+MD5 and SBOM match the verified local artifacts. Prepare public notes and
+publish the draft as a prerelease after production approval and verification.
+
+Verify the ZIP through its public GitHub Releases download URL before
+adding the version to `main/manifest.json`. The catalogue uses the permanent
+GUID, the tested target ABI and the MD5 of the published archive. The
+separate SHA-256 asset provides a stronger manual integrity check. The
+optional `imageUrl` points to original project artwork. Use a clean isolated
+server to install and remove the plugin from the actual public repository.
+Record the tagged source independently from subsequent documentation and
+catalogue commits.
+
+If the executable needs a repair after publication, issue a new version and
+preserve the previous versioned asset. Keep future release publication
+manual.
