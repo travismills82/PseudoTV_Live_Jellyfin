@@ -1,6 +1,6 @@
 # 0.1 development qualification
 
-See [0.2 development qualification](qualification-0.2.md) for the subsequent checkpoint.
+This report records the historical 0.1 checkpoint. See [0.2 development qualification](qualification-0.2.md) for subsequent development and [0.2.0.15 qualification](qualification-0.2.0.15.md) for the first public production preview.
 
 These results apply to the isolated Jellyfin 12.4.0 environment, Ubuntu
 x86-64, .NET 10 and generated media. The plugin version is 0.1.0.0.
@@ -33,7 +33,7 @@ The source and fixture commands are in [testing](testing.md).
 | 24-hour endurance | DEFERRED | The original run began at 13:18 CST on 2026-12-02 and was stopped by owner request. Partial evidence is preserved. The 24-hour gate is deferred for current qualification. |
 | Production isolation | PASS | Localhost-only development services. Production remained active with its original process throughout validation. |
 | Hosted GitHub workflows | NOT TESTED | Workflow YAML and pinned action refs passed local validation. No hosted run was visible for the development branch. |
-| Stable release and catalogue publication | BLOCKED | Remaining qualification work and owner approval. |
+| Stable release and catalogue publication | BLOCKED at this checkpoint | Remaining qualification work and owner approval. |
 
 The detailed feature-by-feature differences remain in
 [feature parity](feature-parity.md). Known streaming and security limits

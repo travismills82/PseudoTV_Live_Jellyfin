@@ -67,3 +67,23 @@ additional library and Jellyfin guide work.
   archive, both checksums, and its CycloneDX SBOM. Each matched the
   qualified release artifacts byte for byte.
   [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47022474020)
+
+## Public catalogue verification
+
+- **PASS** An anonymous download of the public prerelease ZIP matched
+  both the qualified SHA-256 and the Jellyfin MD5. The published
+  CycloneDX SBOM matched the qualified SBOM.
+- **PASS** A clean, unprivileged Jellyfin 12.4.0 instance discovered
+  0.2.0.15 from the public repository, installed the prerelease
+  through its catalogue, restarted and served the administration
+  page. The installed plugin DLLs matched the downloaded archive
+  byte for byte.
+- **PASS** Autotune generated fixture channels, stock Jellyfin Web
+  rendered the dashboard and network settings, and the native guide
+  populated. The synthetic MPEG-TS test decoded 44.50 seconds of
+  video and 44.46 seconds of audio across programme boundaries.
+  Concurrent viewing, access enforcement and stream cleanup passed.
+- **PASS** Catalogue removal and restart preserved the plugin state.
+  The isolated instance was stopped after testing.
+
+[Public release](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.15) · [Public Jellyfin repository manifest](https://raw.githubusercontent.com/travismills82/PseudoTV_Live_Jellyfin/main/manifest.json)

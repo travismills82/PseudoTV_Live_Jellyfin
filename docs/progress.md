@@ -1,8 +1,9 @@
 # Development progress
 
-Development targets Jellyfin 12.4.0 on .NET 10. The catalogue branch has no
-published packages. All runtime evidence below comes from the localhost
-Jellyfin instance and synthetic media unless a row names a different scope.
+The [0.2.0.15 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.15) targets Jellyfin 12.4.0 on .NET 10. See its [release qualification](qualification-0.2.0.15.md) and [catalogue installation](installation.md).
+
+The early development phases below record their historical test scopes.
+Unless stated otherwise, they used isolated Jellyfin and synthetic media.
 
 | Phase | Status and evidence |
 |---|---|
@@ -22,7 +23,7 @@ Jellyfin instance and synthetic media unless a row names a different scope.
 | 17. Performance | PASS for the requested core load matrix and zero FFmpeg processes when idle or after controlled disconnect. Isolated server performance and viewer scaling remain open. |
 | 18. Endurance | DEFERRED. The 8-second harness passed. A continuous MPEG-TS test of the development ZIP began at 13:18 CST on 2026-12-02 and was stopped at the owner's request. The 24-hour gate is deferred for the current qualification. |
 | 19. Builds and distribution | PASS for byte-identical ZIP construction from two independent checkouts of the development source commit. PASS for a localhost catalogue install of 0.1.0.0, upgrade to 0.1.0.1 with preserved channel state, and removal with Jellyfin data intact. Repeated on the exact development ZIP. Hosted CI remains NOT TESTED. |
-| 20. Release candidate | BLOCKED on incomplete feature and qualification gates. Stable publication and production installation require owner approval. |
+| 20. Release candidate | At the initial checkpoint, qualification for stable publication and production installation remained open. |
 
 ## Runtime evidence
 
