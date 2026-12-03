@@ -258,3 +258,23 @@ The longest tune occurred on a busy shared host. Playback source
 position stayed within the two-second limit on every attempt.
 The physical Android timings apply to the preserved 0.2.0.3
 checkpoint. [Exact candidate record](qualification-0.2.0.4.md)
+
+## Exact 0.2.0.4 and 0.2.0.6 Android measurements
+
+The official Jellyfin Android app 2.7.3 ran on the OnePlus 7 Pro.
+The same synthetic media clocks and native HLS path distinguish
+source positioning from the player's delivery delay.
+
+| Exact package and run | Tunes with picture and audio | Median first picture | Median source position error | P95 source position error | Median live display delay |
+|---|---:|---:|---:|---:|---:|
+| 0.2.0.4, loaded development host | 30 of 30 | 9.78 s | 2.02 s | 3.15 s | 7.61 s |
+| 0.2.0.6, quieter host, captions and graphics enabled | 9 of 9 | 7.04 s | 0.55 s | 0.75 s | 6.48 s |
+
+Host acquisition uncertainty was 0.94 seconds median for 0.2.0.4
+and 0.54 seconds for 0.2.0.6. The loaded-host run exceeded the
+two-second Android position target. The smaller exact-candidate run
+met it. These runs use different host loads and do not establish a
+performance improvement caused by the new features. The exact 0.2.0.4
+standalone host probe separately passed the source positioning target.
+
+[0.2.0.4 results](qualification-0.2.0.4.md) · [0.2.0.6 results](qualification-0.2.0.6.md)

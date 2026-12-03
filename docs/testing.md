@@ -20,10 +20,24 @@ listener for the fixture repository. Run `scripts/test-catalogue.sh` with
 the two package directories only on the isolated instance.
 
 Use `scripts/test-fillers.sh` and `scripts/test-recording.sh` for native
-post-roll and DVR tests. Use `scripts/test-recovery.sh` for a missing source and terminated FFmpeg
-worker, and `scripts/test-native-hardware.sh` for validated VA-API selection
-and software fallback on the Intel test machine. Run `scripts/test-endurance.sh`
-for the continuous 24-hour native MPEG-TS test. Its evidence records the
-requested duration, start and finish time, bytes, worker count and cleanup.
+post-roll and DVR tests. Use `scripts/test-recovery.sh` for a missing
+source and terminated FFmpeg worker, and `scripts/test-native-hardware.sh`
+for Intel VA-API selection and software fallback. The isolated
+`scripts/test-graphics.sh` and `scripts/test-live-subtitles.sh` fixtures
+verify real rendered output and enforce the corresponding authorization
+limits. The native integration script also exercises Kodi preview,
+apply and rollback.
 
-See [progress](progress.md) for PASS, FAIL, BLOCKED and NOT TESTED results.
+The physical Android timing probe and synthetic fixture are documented in
+[playback accuracy](playback-accuracy.md). The optional Android
+presentation fixture adds an original graphic, poster and text subtitle
+only to generated assets in a separately verified isolated server.
+Use its `--restore` mode after completing the capture. The temporary
+viewer helper limits the test account to the shared synthetic libraries.
+
+The 24-hour gate is DEFERRED. Preserve the stopped historical runs.
+The decoded HLS probe accepts an explicit short duration in seconds and
+an exact installed ZIP. It records playback and cleanup on an independent
+isolated fixture. [Endurance evidence](endurance.md)
+
+See [progress](progress.md) for PASS, FAIL, BLOCKED, NOT TESTED and DEFERRED results.

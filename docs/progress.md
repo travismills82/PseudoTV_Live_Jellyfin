@@ -116,5 +116,23 @@ The development ZIP and CycloneDX inventory match the hosted push,
 manual build and read-only release artifacts. All 81 unit tests passed.
 The exact candidate passed hosted native integration, Web playback,
 catalogue upgrade and rollback, 30 instrumented host tunes, and the
-scheduler benchmark matrix. The official Android device needs the owner's unlock for exact
-0.2.0.4 playback confirmation. See [the exact candidate record](qualification-0.2.0.4.md).
+scheduler benchmark matrix. A subsequent physical retest passed 30
+live tunes, protected recording playback and seek, network recovery,
+and revocation. See [the exact candidate record](qualification-0.2.0.4.md).
+
+## 0.2.0.6 development checkpoint
+
+The pinned native tuner and protected HLS paths now render optional text
+captions and graphic station branding. Kodi migration previews conflicts,
+maps authorized indexed sources and persists rollback. Follow-up fixes
+put captions above graphics, reclaim render files after interrupted
+server runs, and restore the accessible subtitle selector in Web.
+
+The exact candidate passed 115 unit tests, hosted native integration,
+reproducible builds, catalogue upgrade and rollback from 0.2.0.4,
+Web, runtime software and Intel VA-API tests, and the scheduler matrix.
+Stock Android passed nine measured live tunes, displayed captions
+and graphics in live programmes and protected DVR, resumed after
+backgrounding and network loss, and rejected revoked viewing. Check
+the [exact qualification report](qualification-0.2.0.6.md) for the
+remaining device or parity limits. The 24-hour gate is DEFERRED.

@@ -184,3 +184,28 @@ export rules changed. The measurements do not establish the cause of
 the remaining median difference. The original 4,328.7 ms initial and
 2,127.3 ms extension baseline remains preserved. Raw CSVs are under
 `.artifacts/qualification/0.2.0.4/`.
+
+## Exact 0.2.0.6 comparison
+
+The complete 20-scenario matrix and 250,000-item stress case produced the
+same number of programmes and XMLTV bytes as the exact 0.2.0.4 run.
+At 100,000 items and 500 channels, the 0.2.0.6 run measured **346.3 ms**
+initial, **85.5 ms** for the two-hour extension, and **212.5 ms** to
+serialize 31,572,411 XMLTV bytes. The 0.2.0.4 paired-run medians
+were 478.3 ms, 125.7 ms and 364.1 ms.
+
+At 250,000 items and 1,000 core test channels, the exact 0.2.0.6 run
+measured 1,369.6 ms initial, 719.4 ms for the extension and 845.3 ms
+for 63,270,252 XMLTV bytes. The server still validates the normal
+500-channel maximum. These timings come from separate shared-host runs.
+The observed differences do not isolate the effect of any one change.
+The CSV records are in `.artifacts/qualification/0.2.0.6/`.
+
+The independent 135-second mixed HLS probe on exact 0.2.0.6 decoded
+145 fragments over 135.7 seconds, with a maximum arrival gap of
+1.564 seconds. The rolling cache peaked at 33 fragments and
+5,361,596 bytes. The isolated Jellyfin process measured 524–547 MiB
+RSS, 20–23 threads and 554–565 open descriptors in five-second
+samples. All active streaming workers, reservations and cache data
+cleared. These figures describe the requested short probe. The 24-hour
+gate remains **DEFERRED**.

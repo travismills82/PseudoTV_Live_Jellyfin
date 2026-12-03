@@ -6,13 +6,24 @@ import re
 import time
 from pathlib import Path
 
+from accuracy_markers import HEIGHT, WIDTH, decode
 from android_accuracy import adb, identify, take_screen, verify_device_fixture
 
 
 def current():
     screen, at, _ = take_screen()
-    result = identify(screen)
-    return (result[0], at, screen) if result is not None else None
+    if screen.width > screen.height:
+        # Android can retain landscape playback after restoring auto-rotation.
+        # The marked fixture fits a centered 16:9 viewport in either orientation.
+        width = min(screen.width, round(screen.height * 16 / 9))
+        height = min(screen.height, round(screen.width * 9 / 16))
+        left, top = (screen.width - width) // 2, (screen.height - height) // 2
+        video = screen.crop((left, top, left + width, top + height))
+        marker = decode(video.convert("L").resize((WIDTH, HEIGHT)).tobytes())
+    else:
+        match = identify(screen)
+        marker = match[0] if match else None
+    return (marker, at, screen) if marker is not None else None
 
 
 def await_playback(seconds=20, changed=None):

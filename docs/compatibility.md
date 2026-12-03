@@ -22,4 +22,9 @@ from the host.
 
 [Android channel listing](screenshots/jellyfin-android-0.2.0.3-channels.png) · [Android programme poster and description](screenshots/jellyfin-android-0.2.0.3-programme.png)
 
-See [0.2.0.4 qualification](qualification-0.2.0.4.md) for the newer candidate and exact retest status.
+See [0.2.0.6 qualification](qualification-0.2.0.6.md) for the current
+exact candidate. It passed automated stock Web and physical Jellyfin
+Android 2.7.3 live playback and protected DVR, including displayed text
+captions and station graphics. All nine measured live tunes succeeded.
+The earlier protected DVR problem was also retested successfully on the
+preserved exact [0.2.0.4 package](qualification-0.2.0.4.md).
