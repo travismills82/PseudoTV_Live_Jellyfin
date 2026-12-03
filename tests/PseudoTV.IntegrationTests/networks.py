@@ -32,7 +32,8 @@ def configure(original, pool, categories):
     return api("PseudoTV/Configuration", "PUT", {
         **original,
         "RefreshAutomaticChannels": False,
-        "AutoTune": {**original["AutoTune"], "MinimumItems": 1, "MinimumMinutes": 0,
+        "Broadcast": {**original["Broadcast"], "PublishProgrammeMetadata": True},
+        "AutoTune": {**original["AutoTune"], "MinimumItems": 1, "MinimumMinutes": 0, "MaximumChannels": 25,
                      "IncludedKinds": ["Movie", "Episode"], "IncludedLibraries": [pool],
                      "ExcludedLibraries": [], "ExcludedGenres": [],
                      "IncludedCategories": categories, "SkipDuplicateLineups": False},

@@ -69,16 +69,25 @@ new_defaults = {
     "RefreshFutureProgrammingOnLibraryChange": True,
     "PublishGuideOnLineupRefresh": True,
     "SkipDuplicateLineups": True,
-    "IncludedCategories": ["Overview", "RecentlyAdded", "Genres", "Mixed", "Networks", "Studios",
-                           "Seasonal", "Decades", "Series", "Collections", "Playlists"],
+    "AffiliationThresholds": [],
+    "ExcludedAffiliations": [],
+    "AffiliationAliases": [],
+    "Affiliations": [],
+    "AvailabilityCountryCode": "US",
+    "HomeCountryCode": "US",
+    "AvailabilityMaximumAgeDays": 30,
 }
+legacy_categories = ["Overview", "RecentlyAdded", "Genres", "Mixed", "Networks", "Studios",
+                     "Seasonal", "Decades", "Series", "Collections", "Playlists"]
+default_categories = legacy_categories + ["StreamingTelevision", "StreamingMovies", "MovieNetworks", "International"]
 
 
 def normalized(value):
     if isinstance(value, dict):
         return {key: normalized(item) for key, item in value.items()
                 if item is not None and (key != "Watermark" or item != default_watermark)
-                and (key not in new_defaults or item != new_defaults[key])}
+                and (key not in new_defaults or item != new_defaults[key])
+                and (key != "IncludedCategories" or item not in (legacy_categories, default_categories))}
     if isinstance(value, list):
         return [normalized(item) for item in value]
     return value
