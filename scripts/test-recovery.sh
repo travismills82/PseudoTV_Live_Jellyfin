@@ -7,6 +7,7 @@ pid="$(test_pid)" || fail 'Start the isolated server and run the integration smo
 case "${1:-}" in
     '') fixture='recovery.py' ;;
     --hls) fixture='hls_stall.py' ;;
-    *) fail 'Use --hls to check HLS encoder stalls, or run with no arguments for MPEG-TS.' ;;
+    --hls-startup) fixture='hls_startup.py' ;;
+    *) fail 'Use --hls-startup for HLS tune-in, --hls for HLS encoder stalls, or no arguments for MPEG-TS.' ;;
 esac
 python3 "$project_root/tests/PseudoTV.IntegrationTests/$fixture" "$test_root" "$test_port" "$ffmpeg_bin" "$pid"

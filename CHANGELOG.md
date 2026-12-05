@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0.21 (development)
+
+- Gives a new HLS encoder time to emit its first packet before applying the
+  four-second watchdog for stalled playback. Slow starts no longer switch
+  prematurely to the blue station slate.
+
 ## 0.2.0.20 (production preview)
 
 - Starts a new public release and catalogue baseline for Jellyfin 12.4.0.

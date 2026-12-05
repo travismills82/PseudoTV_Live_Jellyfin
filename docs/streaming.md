@@ -10,7 +10,9 @@ See [bounded HLS](hls-cache.md) for settings, cache limits and diagnostics.
 
 At a programme boundary a new FFmpeg segment starts with a fixed output
 profile and an updated transport offset. The plugin normalizes MPEG-TS
-continuity counters. Missing or prematurely ending inputs can yield a
+continuity counters. From 0.2.0.21, a new HLS encoder has ten seconds to
+emit its first packet. After output starts, the four-second stall
+watchdog resumes. Missing or prematurely ending inputs can yield a
 generated slate for the rest of their schedule interval. Deinterlacing
 is enabled by default. Channels can opt into [live text subtitle rendering](live-subtitles.md).
 HDR profile behavior needs qualification.

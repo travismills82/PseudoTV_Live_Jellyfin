@@ -2,6 +2,20 @@
 
 The [0.2.0.20 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.20) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.20.md).
 
+## HLS startup blue screen
+
+- Production logs on 0.2.0.20 recorded the four-second HLS watchdog
+  stopping a channel 6 encoder and substituting a station slate. Two
+  later tunes on the same channel decoded real programme video in
+  6.83 and 9.41 seconds, respectively.
+- FAIL on the exact public 0.2.0.20 ZIP. An isolated station carrying
+  valid video with delayed audio hit the same watchdog and decoded a
+  solid slate.
+- PASS on 0.2.0.21. The same isolated fixture decoded programme video in
+  7.97 seconds. A new HLS encoder has ten seconds for its first packet
+  before the four-second watchdog takes over. The regression runs in
+  hosted native integration via `scripts/test-recovery.sh --hls-startup`.
+
 ## Public catalogue reset
 
 - The new catalogue baseline builds the latest prior main commit with a

@@ -61,6 +61,7 @@ jobs:
           scripts/test-authorization.sh
           scripts/test-hls.sh
           scripts/test-recovery.sh --hls
+          scripts/test-recovery.sh --hls-startup
           scripts/test-artwork.sh
           scripts/test-graphics.sh
           scripts/test-recording.sh
