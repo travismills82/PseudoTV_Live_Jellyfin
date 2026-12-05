@@ -13,6 +13,19 @@ The [0.2.0.20 public production preview](https://github.com/travismills82/Pseudo
   movies. Existing channel IDs, numbers, logos and the airing slot were preserved.
 - PASS for the 20-case synthetic scheduling run and the typed-affiliation
   benchmark. See [performance results](performance-report.md#network-first-autotune).
+- PASS for the packaged source `4d0b489ea8f7878e9159752669b4684af7514ec3` in
+  stock Jellyfin Web. The dashboard loaded the Directories category and native
+  HLS playback continued across a scheduled boundary. Native stream ownership,
+  active revocation and the standard authorization matrix also passed.
+- PASS for loopback catalogue installation, upgrade from 0.2.0.20, removal
+  and restoration of the pre-upgrade lineup during rollback.
+- PASS for the dependency audit and byte-identical local and hosted ZIP and
+  SBOM. ZIP SHA-256
+  `2a11abe5554870a23f859666addf4a76b2e6371dc3fb4031ae17f8841ded0607`.
+  [Hosted package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505930) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505913).
+- The hosted build and unit tests passed. The hosted native suite was still
+  running when this checkpoint was recorded. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505902).
 - NOT TESTED in production or on a physical Android client for this checkpoint.
 
 ## HLS startup blue screen
