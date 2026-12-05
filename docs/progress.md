@@ -2,6 +2,37 @@
 
 The [0.2.0.15 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.15) targets Jellyfin 12.4.0 on .NET 10. See its [release qualification](qualification-0.2.0.15.md) and [catalogue installation](installation.md).
 
+## Live TV viewer preferences development checkpoint
+
+Version 0.2.0.16 uses Jellyfin's audio preference when tuning and adds an
+opt-in lineup default for viewer subtitle preferences. Live audio still has
+one output track and captions are rendered into the video. See [audio
+setup](streaming.md#live-audio-language) and [live subtitles](live-subtitles.md).
+
+- PASS for a native Jellyfin 12.4.0 guide query at two times three hours
+  apart on 0.2.0.15. Each query returned the programme airing at the requested
+  time. The TV application's visible time window is client-controlled. See
+  [the Android TV and Fire TV workaround](troubleshooting.md).
+- PASS for a clean Release build, 164 unit tests and package verification
+  from exact 0.2.0.16 source `bca910cb2deae4f100c654f2045f328abe647c27`.
+  ZIP SHA-256 `4ce8b16df7f9edac7d466ba84a2b938d7f15ffcfe199c145edf8bd465bb2bdbd`.
+- PASS for native integration and stock Jellyfin Web dashboard, guide and
+  HLS playback across a scheduled boundary on the exact package.
+- PASS for concurrent Spanish MPEG-TS and English HLS tunes, the source
+  default override, stream ownership and worker cleanup. Decoded audio
+  measured the corresponding synthetic 880 Hz and 440 Hz tones.
+- PASS for caption timing across a filler and HEVC transition, captioned HLS
+  using viewer preferences, explicit channel Off, HLS revocation and worker
+  cleanup. The test closes reservations using the viewer that opened them.
+- PASS for native MPEG-TS ownership, active permission revocation and the
+  Live TV and library authorization matrix. The guide was refreshed after
+  restoring the normal smoke channel from the caption fixture.
+- NOT TESTED for this build in the official Jellyfin Android phone app.
+  Android TV and Fire TV are NOT TESTED — OUTSIDE REQUIRED QUALIFICATION
+  SCOPE. Tests were isolated from the production server.
+
+## Historical development phases
+
 The early development phases below record their historical test scopes.
 Unless stated otherwise, they used isolated Jellyfin and synthetic media.
 

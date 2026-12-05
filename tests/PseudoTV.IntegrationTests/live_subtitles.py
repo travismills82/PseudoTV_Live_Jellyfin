@@ -133,6 +133,7 @@ def verify_hls(channel, user_id, token, lead_id, *, expect_captions, revoke=Fals
     tune_point(lead_id)
     live_id = open_channel(channel, token)
     master = f"Videos/{channel}/master.m3u8?" + urlencode({"liveStreamId": live_id})
+    revoked = False
     try:
         variant = next(line for line in api(master, token=token).decode().splitlines()
                        if line and not line.startswith("#"))
@@ -152,6 +153,7 @@ def verify_hls(channel, user_id, token, lead_id, *, expect_captions, revoke=Fals
             policy = api("Users/" + user_id)["Policy"]
             policy["EnableLiveTvAccess"] = False
             api("Users/" + user_id + "/Policy", "POST", policy, status=204)
+            revoked = True
             for path, credentials in ((media, token), (init, token), (fragment, token), (fragment, None)):
                 try:
                     with request(path, token=credentials):
@@ -159,7 +161,8 @@ def verify_hls(channel, user_id, token, lead_id, *, expect_captions, revoke=Fals
                 except HTTPError as error:
                     assert error.code in (401, 403, 404)
     finally:
-        api("LiveStreams/Close?" + urlencode({"liveStreamId": live_id}), "POST", status=204)
+        if not revoked:
+            api("LiveStreams/Close?" + urlencode({"liveStreamId": live_id}), "POST", token=token, status=204)
     wait("subtitle HLS cleanup", lambda: api("PseudoTV/Diagnostics")["Hls"]["ActivePlaylists"] == 0, 15)
 
 
