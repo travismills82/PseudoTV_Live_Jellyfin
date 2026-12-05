@@ -7,8 +7,10 @@ five-minute fixture and a 14-day PseudoTV schedule. Jellyfin's scheduled-task
 timestamps measured 41.53 seconds for a repeat refresh with seven native days
 and 12.03 seconds with three native days. The first shortened refresh took
 about 67 seconds while Jellyfin removed entries outside the new window.
-XMLTV still contained programming beyond day 12. Timing depends on the
-number of guide entries, server load and other native guide providers.
+The repeat on the packaged candidate used the same channel count and
+15-minute programmes. Warm refreshes took 11.34 seconds and 5.68 seconds,
+respectively. XMLTV still contained programming beyond day 12. Timing depends
+on the number of guide entries, server load and other native guide providers.
 Production timings for this candidate have not been measured.
 
 ## Core schedule and guide

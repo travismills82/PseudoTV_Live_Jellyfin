@@ -2,6 +2,32 @@
 
 The [0.2.0.18 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.18) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release notes](releases/0.2.0.17.md).
 
+## Automatic channel limit and native guide window
+
+- PASS for the 0.2.0.19 Release build and 169 unit tests, including a
+  fixture that reduces 412 automatic definitions to 300 active automatic
+  channels and restores them. Hosted core line coverage was 97.29%.
+  Source `a5b0ae2de960c38155bf95029b96a7ac793e372e`.
+- PASS for the dependency audit. The hosted ZIP and CycloneDX SBOM match the
+  local artifacts byte for byte. The ZIP SHA-256 is
+  `05b5ece1c1717398e436ed68a5c604a7583bd08ae8886c493b2651b01bf0fd17`.
+  [Hosted package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47555116648) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47555116642)
+- PASS in isolated Jellyfin 12.4.0 for lower and higher limits, preserved
+  identities, on-air programming and manual stations, rejection of a paused
+  channel's playback URL, and native guide and XMLTV horizons. Stock
+  Jellyfin Web passed the settings changes and decoded playback across a
+  programme transition.
+- PASS for isolated catalogue installation of 0.2.0.18, upgrade to
+  0.2.0.19, removal and rollback. Both install and rollback preserved
+  the saved lineup.
+- PASS for hosted build, unit tests and native integration, including the
+  automatic limit and guide regression. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47555116634)
+- The native import defaults to three days. The 14-day PseudoTV schedule
+  and XMLTV horizon are independently configurable. [Native guide measurements](performance-report.md#native-guide-refresh-window-02019)
+- Production and physical Android runtime qualification for 0.2.0.19 are
+  NOT TESTED. The package is a development checkpoint.
+
 ## TheTVDB and IMDb preview
 
 - PASS on a clean 0.2.0.18 Release build with 168 unit tests. Source
