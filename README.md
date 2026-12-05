@@ -16,7 +16,7 @@ The plugin runs inside Jellyfin and uses Jellyfin's FFmpeg installation. Your ex
 
 ## Install
 
-**Version 0.2.0.20 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.20.md)
+**Version 0.2.0.21 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.21.md)
 
 1. Sign in as a Jellyfin administrator. Open **Dashboard → Plugins → Manage Repositories**.
 2. Choose **New Repository**. Set **Repository Name** to `PseudoTV Live for Jellyfin`, paste the URL below into **Repository URL**, and select **Add**.
@@ -92,8 +92,8 @@ Native DVR support passed isolated testing. Provision a dedicated administrator-
 | --- | --- |
 | Jellyfin server | **12.4.0** with plugin ABI **12.4.0.0** and **.NET 10** |
 | Stock Jellyfin Web | Tested administration, native guide and playback |
-| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.20 is **NOT TESTED**. |
-| Streaming | Tested Intel VA-API and software streaming, including fallback |
+| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.21 is **NOT TESTED**. |
+| Streaming | Software playback passed on 0.2.0.21. Intel VA-API and software fallback passed earlier qualification. |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE |
 
 The plugin uses Jellyfin's native Live TV interfaces. Guide, artwork and playback behaviour may differ across clients. [Compatibility details and test scope](docs/compatibility.md)
@@ -109,7 +109,7 @@ The 0.2.0.14 production trial on Jellyfin 12.4.0 with an Intel N100 used **253 e
 | Difference between the scheduled offset and FFmpeg's requested seek in one Netflix TV sample | 0.17 s |
 | PseudoTV workers and active HLS playlists after disconnect and cleanup | 0 workers, 0 playlists |
 
-The Android timing measures the server-side playback report. Hardware, library size, metadata coverage and streaming settings affect results. In a separate synthetic test with 100,000 items and 500 library channels, 0.2.0.14 scheduled the initial lineup in 363.8 ms and extended it by two hours in 103.4 ms. Version 0.2.0.15 passed **164 unit tests**. Its hosted and local ZIPs and software bills of materials matched byte for byte. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47021343531) · [Production measurements](docs/production-performance.md) · [Synthetic benchmarks](docs/performance-report.md)
+The Android timing measures the server-side playback report. Hardware, library size, metadata coverage and streaming settings affect results. In a separate synthetic test with 100,000 items and 500 library channels, 0.2.0.14 scheduled the initial lineup in 363.8 ms and extended it by two hours in 103.4 ms. Version 0.2.0.21 passed **170 unit tests**. Its hosted and local ZIPs and software bills of materials matched byte for byte. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505902) · [Production measurements](docs/production-performance.md) · [Synthetic benchmarks](docs/performance-report.md)
 
 ## Known limitations
 

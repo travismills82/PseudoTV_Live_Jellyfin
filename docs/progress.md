@@ -1,6 +1,6 @@
 # Development progress
 
-The [0.2.0.20 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.20) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.20.md).
+The [0.2.0.21 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.21) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.21.md).
 
 ## Network-first Autotune
 
@@ -24,8 +24,11 @@ The [0.2.0.20 public production preview](https://github.com/travismills82/Pseudo
   `2a11abe5554870a23f859666addf4a76b2e6371dc3fb4031ae17f8841ded0607`.
   [Hosted package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505930) ·
   [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505913).
-- The hosted build and unit tests passed. The hosted native suite was still
-  running when this checkpoint was recorded. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505902).
+- PASS for the hosted build, unit and native integration suites. The
+  manually triggered release workflow created the draft for the exact tested
+  commit, and public ZIP, checksum and SBOM downloads matched the draft.
+  [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505902) ·
+  [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47568140345).
 - NOT TESTED in production or on a physical Android client for this checkpoint.
 
 ## HLS startup blue screen

@@ -8,6 +8,14 @@
     "category": "Live TV",
     "versions": [
       {
+        "version": "0.2.0.21",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.21/PseudoTV.Live.Jellyfin-0.2.0.21.zip",
+        "checksum": "c74f1ad9cd3a5d997825d55c521cde4d",
+        "timestamp": "2026-12-05T20:58:50+00:00",
+        "changelog": "Autotune numbers TV networks before genres, playlists and indexed directories. Gives HLS encoders more time to start before showing a station slate. Existing channel IDs and numbers are preserved."
+      },
+      {
         "version": "0.2.0.20",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.20/PseudoTV.Live.Jellyfin-0.2.0.20.zip",

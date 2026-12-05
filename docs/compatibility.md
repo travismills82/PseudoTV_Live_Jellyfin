@@ -1,13 +1,13 @@
 # Compatibility
 
-The 0.2.0.20 production preview targets **Jellyfin 12.4.0**, plugin ABI **12.4.0.0**, and **.NET 10**. Install the catalogue version matching that target.
+The 0.2.0.21 production preview targets **Jellyfin 12.4.0**, plugin ABI **12.4.0.0**, and **.NET 10**. Install the catalogue version matching that target.
 
 | Target | Qualification |
 | --- | --- |
 | Jellyfin 12.4.0 on native Ubuntu x86-64 | Tested server and ABI. See [production qualification](production-qualification.md). |
 | Stock Jellyfin Web | Tested plugin administration, native channels, programme guide, artwork and live playback. |
-| Official Jellyfin Android 2.7.3 | Native Live TV and playback passed on a physical OnePlus 7 Pro with plugin 0.2.0.14. Physical playback on 0.2.0.20 is **NOT TESTED**. |
-| Jellyfin FFmpeg with Intel VA-API | Tested hardware-accelerated H.264 encoding and software fallback. |
+| Official Jellyfin Android 2.7.3 | Native Live TV and playback passed on a physical OnePlus 7 Pro with plugin 0.2.0.14. Physical playback on 0.2.0.21 is **NOT TESTED**. |
+| Jellyfin FFmpeg with Intel VA-API | Hardware-accelerated H.264 and software fallback passed prior qualification. |
 | Software streaming | Tested. |
 | Jellyfin 12.3 and other server versions | NOT QUALIFIED. An earlier compile-only probe against the 12.3 packages is separate from runtime qualification. |
 | Android TV, Jellyfin Media Player, iOS, Roku, smart TV and third-party physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE. |

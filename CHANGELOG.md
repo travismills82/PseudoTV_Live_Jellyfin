@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0.21 (development)
+## 0.2.0.21 (production preview)
 
 - Gives a new HLS encoder time to emit its first packet before applying the
   four-second watchdog for stalled playback. Slow starts no longer switch
