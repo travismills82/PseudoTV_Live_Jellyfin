@@ -27,6 +27,12 @@ capture the first cause of the gap in muxer output.
   byte. Jellyfin catalogue MD5 `78b234569ed2aa7259980d58f878c956`.
   [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47542875222) ·
   [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47542876171)
+- PASS for the stock **Update Plugins** task from the public catalogue.
+  Isolated Jellyfin upgraded 0.2.0.16 to 0.2.0.17, preserved all four
+  channel configurations after restart, and loaded assemblies matching
+  the public ZIP. The installed package delivered a decodable HLS fragment
+  from the original playlist in 5.05 seconds after the injected stall.
+  [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47542876142)
 - Physical Wholphin on Fire TV and the production upgrade are NOT TESTED
   for 0.2.0.17. The 24-hour qualification remains DEFERRED.
 
