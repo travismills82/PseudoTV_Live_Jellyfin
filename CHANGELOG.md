@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0.20 (production preview)
+
+- Starts a new public release and catalogue baseline for Jellyfin 12.4.0.
+- Keeps the 0.2.0.19 channel-limit and guide-refresh fixes. The version
+  number advances so existing installations can use Jellyfin's updater.
+
 ## 0.2.0.19 (production preview)
 
 - Lowering the automatic channel limit now pauses the highest-numbered enabled automatic channels. Raising the limit restores saved channels, including their IDs, numbers and custom settings.
