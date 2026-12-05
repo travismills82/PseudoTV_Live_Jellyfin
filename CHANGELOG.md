@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0.16 (development)
+## 0.2.0.16 (production preview)
 
 - New Live TV sessions use the viewer's Jellyfin audio language preference when resolving each programme's audio track.
 - Administrators can opt in to using Jellyfin viewer subtitle settings across the lineup. Channels can still override the default.

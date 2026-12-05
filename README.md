@@ -16,7 +16,7 @@ The plugin runs inside Jellyfin and uses Jellyfin's FFmpeg installation. Your ex
 
 ## Install
 
-**Version 0.2.0.15 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.15.md)
+**Version 0.2.0.16 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.16.md)
 
 1. Sign in as a Jellyfin administrator. Open **Dashboard → Plugins → Manage Repositories**.
 2. Choose **New Repository**. Set **Repository Name** to `PseudoTV Live for Jellyfin`, paste the URL below into **Repository URL**, and select **Add**.
@@ -79,6 +79,7 @@ Depending on your library and available evidence, you may see local stations suc
 - Persistent linear schedules, mid-programme tuning, sequential and randomized playback, time-based rules and repeat prevention.
 - Commercials, trailers, bumpers, pre-roll, mid-roll, post-roll and padding from your own authorized clips.
 - Station text and custom graphic watermarks, plus live text subtitle burn-in.
+- Viewer audio language selection at tune-in and an optional lineup default for [viewer subtitle preferences](docs/live-subtitles.md).
 - Concurrent viewing, on-demand FFmpeg workers, bounded HLS storage, automatic stream cleanup, Intel VA-API and software fallback.
 
 ### Recording
@@ -91,7 +92,7 @@ Native DVR support passed isolated testing. Provision a dedicated administrator-
 | --- | --- |
 | Jellyfin server | **12.4.0** with plugin ABI **12.4.0.0** and **.NET 10** |
 | Stock Jellyfin Web | Tested administration, native guide and playback |
-| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. The 0.2.0.15 device retest is **DEFERRED**. |
+| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.16 is **NOT TESTED**. |
 | Streaming | Tested Intel VA-API and software streaming, including fallback |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE |
 
@@ -115,8 +116,8 @@ The Android timing measures the server-side playback report. Hardware, library s
 - Live subtitles support text burn-in. Selectable tracks and bitmap captions are outside the supported live subtitle formats.
 - Some Kodi-specific queries need manual conversion. Some Kodi add-on sources have no automatic migration equivalent.
 - Network, streaming outlet and distributor channels depend on the evidence available for eligible local items. Some relationships and regional availability remain unknown.
-- The production upgrade and physical Android retest for 0.2.0.15 are **DEFERRED**, along with production DVR and 24-hour endurance qualification. Other physical clients are **NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE**.
-- This is an initial public production preview. Use the explicitly qualified Jellyfin version. [Upstream feature parity](docs/feature-parity.md)
+- Production DVR and 24-hour endurance qualification are **DEFERRED**. Other physical clients are **NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE**.
+- This is a public production preview. Use the explicitly qualified Jellyfin version. [Upstream feature parity](docs/feature-parity.md)
 
 ## Documentation
 

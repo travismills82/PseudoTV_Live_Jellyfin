@@ -1,8 +1,8 @@
 # Development progress
 
-The [0.2.0.15 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.15) targets Jellyfin 12.4.0 on .NET 10. See its [release qualification](qualification-0.2.0.15.md) and [catalogue installation](installation.md).
+The [0.2.0.16 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.16) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release qualification](qualification-0.2.0.15.md).
 
-## Live TV viewer preferences development checkpoint
+## Live TV viewer preferences preview
 
 Version 0.2.0.16 uses Jellyfin's audio preference when tuning and adds an
 opt-in lineup default for viewer subtitle preferences. Live audio still has
@@ -27,6 +27,14 @@ setup](streaming.md#live-audio-language) and [live subtitles](live-subtitles.md)
 - PASS for native MPEG-TS ownership, active permission revocation and the
   Live TV and library authorization matrix. The guide was refreshed after
   restoring the normal smoke channel from the caption fixture.
+- PASS for a staged catalogue install of 0.2.0.15, upgrade to 0.2.0.16,
+  removal and rollback with the synthetic channel configuration preserved.
+- PASS for the hosted dependency audit and repeatable ZIP and CycloneDX
+  SBOM. The published prerelease assets downloaded anonymously and matched
+  the qualified build. Jellyfin catalogue MD5
+  `28ca4946101ae36bc7cdee7dc12279c0`.
+  [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47465430587) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47465121464)
 - NOT TESTED for this build in the official Jellyfin Android phone app.
   Android TV and Fire TV are NOT TESTED — OUTSIDE REQUIRED QUALIFICATION
   SCOPE. Tests were isolated from the production server.

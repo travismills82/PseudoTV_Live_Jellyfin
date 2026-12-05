@@ -8,6 +8,14 @@
     "category": "Live TV",
     "versions": [
       {
+        "version": "0.2.0.16",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.16/PseudoTV.Live.Jellyfin-0.2.0.16.zip",
+        "checksum": "28ca4946101ae36bc7cdee7dc12279c0",
+        "timestamp": "2026-12-05T02:09:45+00:00",
+        "changelog": "Live TV now follows each viewer's Jellyfin audio language preference when tuning. Adds an optional lineup default for viewer subtitle settings, with individual channel overrides. Documents recovery from an old guide time on Android TV and Fire TV."
+      },
+      {
         "version": "0.2.0.15",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.15/PseudoTV.Live.Jellyfin-0.2.0.15.zip",
