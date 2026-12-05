@@ -29,6 +29,11 @@ The [0.2.0.21 public production preview](https://github.com/travismills82/Pseudo
   commit, and public ZIP, checksum and SBOM downloads matched the draft.
   [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47567505902) ·
   [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47568140345).
+- PASS for clean installation from the public catalogue on isolated
+  Jellyfin 12.4.0. Autotune, the native guide, MPEG-TS playback across
+  programme boundaries and subsequent removal passed. Jellyfin's built-in
+  Update Plugins task upgraded 0.2.0.20 and preserved the full saved
+  configuration. 0.2.0.20 remains available for rollback.
 - NOT TESTED in production or on a physical Android client for this checkpoint.
 
 ## HLS startup blue screen
