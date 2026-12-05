@@ -10,6 +10,50 @@ public sealed class AutoTuneCategoriesTests
     private static readonly ScheduleSettings Settings = new() { GuideDays = 1 };
 
     [Fact]
+    public void FreshLineupNumbersNetworksBeforeGenresPlaylistsAndDirectories()
+    {
+        var playlistId = Id(21);
+        var directoryId = Id(22);
+        var rootId = Id(23);
+        var episode = Media(1, "Pilot") with
+        {
+            Kind = MediaKind.Episode,
+            Genres = ["Comedy"],
+            Affiliations = [Evidence(MediaAffiliationKind.OriginalNetwork, "Signal")]
+        };
+        var streamingEpisode = Media(2, "Streaming premiere") with
+        {
+            Kind = MediaKind.Episode,
+            Affiliations = [Evidence(MediaAffiliationKind.OriginalStreamingService, "Example Stream")]
+        };
+        var playlistFilm = Media(3, "Playlist film") with { PlaylistIds = [playlistId], AncestorIds = [rootId] };
+        var directoryFilm = Media(4, "Directory film") with { AncestorIds = [directoryId, rootId] };
+        var library = new[] { episode, streamingEpisode, playlistFilm, directoryFilm };
+        var options = Options with
+        {
+            IncludedCategories = [AutoTuneCategory.Directories, AutoTuneCategory.Playlists, AutoTuneCategory.Genres,
+                AutoTuneCategory.Overview, AutoTuneCategory.StreamingTelevision, AutoTuneCategory.Networks],
+            MinimumItems = 1, MinimumMinutes = 0, SkipDuplicateLineups = false,
+            SourceNames = new Dictionary<Guid, string> { [playlistId] = "My playlist", [rootId] = "Movies" },
+            DirectoryNames = new Dictionary<Guid, string> { [directoryId] = "My directory" }
+        };
+
+        var preview = AutoTune.Preview(library, options, [], Now);
+        Assert.Equal(new[] { AutoTuneCategory.Networks, AutoTuneCategory.StreamingTelevision, AutoTuneCategory.Genres,
+                AutoTuneCategory.Playlists, AutoTuneCategory.Directories },
+            preview.Decisions.Where(decision => decision.Disposition == "Create").Take(5).Select(decision => decision.Category!.Value));
+        Assert.Equal(Enumerable.Range(1, preview.Channels.Length), preview.Channels.Select(channel => channel.Number));
+        Assert.Equal(preview.Channels.Select(channel => channel.Id),
+            AutoTune.Generate(library.Reverse().ToArray(), options, [], Now).Select(channel => channel.Id));
+        Assert.Equal(preview.Channels.Take(2).Select(channel => channel.Id),
+            AutoTune.Generate(library, options with { MaximumChannels = 2 }, [], Now).Select(channel => channel.Id));
+        Assert.Equal(preview.Channels, AutoTune.Generate(library, options, preview.Channels, Now));
+        var folder = Assert.Single(preview.Channels, channel => channel.Group == "Directories");
+        Assert.Equal(new[] { directoryId }, folder.Sources.FolderIds);
+        AssertSchedule(folder, library, directoryFilm);
+    }
+
+    [Fact]
     public void StudioAndNetworkChannelsScheduleOnlyTheirMediaKindAndExactMetadataMatches()
     {
         var studioEvidence = Evidence(MediaAffiliationKind.ProductionStudio, "Northlight");
@@ -469,15 +513,15 @@ public sealed class AutoTuneCategoriesTests
         var options = Options with { SourceNames = new Dictionary<Guid, string> { [collection] = "Festival favourites" } };
 
         var channels = AutoTune.Generate(library, options, [], Now);
-        Assert.Contains(channels, channel => channel.AutoKey == "movie/all");
+        Assert.Equal("movie/genre/ACTION", channels[0].AutoKey);
         Assert.Contains(channels, channel => channel.AutoKey == "movie/recent");
         Assert.Contains(channels, channel => channel.AutoKey == "movie/season/CHRISTMAS");
         Assert.Contains(channels, channel => channel.Group == "Collections");
-        Assert.DoesNotContain(channels, channel => channel.AutoKey == "movie/genre/ACTION");
+        Assert.DoesNotContain(channels, channel => channel.AutoKey == "movie/all");
         Assert.Contains(AutoTune.Generate(library, options with { SkipDuplicateLineups = false }, [], Now),
-            channel => channel.AutoKey == "movie/genre/ACTION");
+            channel => channel.AutoKey == "movie/all");
         Assert.Contains(AutoTune.Generate([first, second, Media(3, "Unrelated release")], options, channels, Now),
-            channel => channel.AutoKey == "movie/genre/ACTION");
+            channel => channel.AutoKey == "movie/all");
     }
 
     [Fact]

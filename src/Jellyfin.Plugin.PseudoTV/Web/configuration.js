@@ -6,7 +6,7 @@ const accelerators = ['Software', 'Vaapi', 'QuickSync', 'Nvenc', 'Amf'];
 const tuneFields = ['MinimumItems', 'MinimumMinutes', 'MaximumChannels', 'StartingNumber', 'NumberStep'];
 const tuneCategories = ['Overview', 'RecentlyAdded', 'Genres', 'Mixed', 'Networks', 'Studios', 'Seasonal', 'Decades',
     'Series', 'Collections', 'Playlists', 'StreamingTelevision', 'StreamingMovies', 'MovieNetworks',
-    'International', 'Distributors', 'Availability', 'HistoricalNetworks'];
+    'International', 'Distributors', 'Availability', 'HistoricalNetworks', 'Directories'];
 const networkCategories = {
     Networks: 'Original television networks', StreamingTelevision: 'Streaming-service TV',
     StreamingMovies: 'Streaming-service movies', Studios: 'Movie studios', MovieNetworks: 'Premium movie networks',

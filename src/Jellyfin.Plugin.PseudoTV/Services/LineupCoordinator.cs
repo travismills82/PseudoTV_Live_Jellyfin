@@ -157,6 +157,7 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
         }
 
         var items = EligibleAffiliations(configuration, snapshot, cancellationToken);
+        options = WithDirectoryNames(configuration.Broadcast, options, items, now, cancellationToken);
         var channels = AutoTune.Generate(items, options, configuration.Channels, now, configuration.Defaults);
         return channels.Length == configuration.Channels.Length ? configuration : configuration with { Channels = channels };
     }
@@ -165,13 +166,52 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
         CancellationToken cancellationToken, IReadOnlyList<MediaItem>? eligibleItems = null)
     {
         var options = GetAutomaticOptions(configuration, snapshot);
-        return options.MaximumChannels < 1
-            ? new AutoTuneProposal(configuration.Channels, [new("Lineup", "Skip", Reason:
+        if (options.MaximumChannels < 1)
+        {
+            return new AutoTuneProposal(configuration.Channels, [new("Lineup", "Skip", Reason:
                 configuration.Broadcast.Enabled && options.IncludedLibraries.Length == 0
                     ? "None of the selected Autotune libraries are shared for Live TV."
-                    : "The channel limit has been reached.")], false)
-            : AutoTune.Preview(eligibleItems ?? EligibleAffiliations(configuration, snapshot, cancellationToken), options, configuration.Channels,
-                now, configuration.Defaults);
+                    : "The channel limit has been reached.")], false);
+        }
+
+        var items = eligibleItems ?? EligibleAffiliations(configuration, snapshot, cancellationToken);
+        options = WithDirectoryNames(configuration.Broadcast, options, items, now, cancellationToken);
+        return AutoTune.Preview(items, options, configuration.Channels, now, configuration.Defaults);
+    }
+
+    private AutoTuneOptions WithDirectoryNames(NativeTvOptions broadcast, AutoTuneOptions options,
+        IReadOnlyList<MediaItem> items, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!options.IncludedCategories.Contains(AutoTuneCategory.Directories))
+        {
+            return options;
+        }
+
+        var selected = new MediaFilter
+        {
+            RequiredLibraryIds = options.IncludedLibraries,
+            ExcludeLibraryIds = options.ExcludedLibraries,
+            ExcludeGenres = options.ExcludedGenres,
+            Kinds = options.IncludedKinds
+        }.Select(items, now);
+        if (broadcast.Enabled)
+        {
+            var audience = SharedTvAccess.GetAudience(users);
+            if (!SharedTvAccess.AudienceCoversLibraries(broadcast, audience))
+            {
+                var shared = broadcast.SharedLibraryIds.ToHashSet();
+                selected = selected.Where(item => SharedTvAccess.FindShared(jellyfinLibrary, item.Id, shared, audience) is not null);
+            }
+        }
+
+        return options with
+        {
+            DirectoryNames = library.DirectoryNames(selected.SelectMany(item =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return item.AncestorIds;
+            }), cancellationToken)
+        };
     }
 
     internal IReadOnlyList<MediaItem> EligibleAffiliations(LineupConfiguration configuration, LibrarySnapshot snapshot,

@@ -8,6 +8,9 @@ internal sealed class SchedulingLibrary(IReadOnlyList<MediaItem> items)
     private readonly Dictionary<(Guid Library, PlaybackOrder Order), MediaItem[]> _orderedSources = [];
     private int _sharedSourceItems;
     private readonly Lazy<ILookup<Guid, MediaItem>> _byLibrary = new(() => items.ToLookup(item => item.LibraryId));
+    private readonly Lazy<ILookup<Guid, MediaItem>> _byFolder =
+        new(() => items.SelectMany(item => item.AncestorIds.Select(id => (Id: id, Item: item)))
+            .ToLookup(entry => entry.Id, entry => entry.Item));
     private readonly Lazy<ILookup<(MediaAffiliationKind Kind, string Identity), MediaItem>> _byAffiliation =
         new(() => AffiliationKeys(items).ToLookup(entry => entry.Key, entry => entry.Item));
 
@@ -22,8 +25,16 @@ internal sealed class SchedulingLibrary(IReadOnlyList<MediaItem> items)
             return filter.Select(candidates.DistinctBy(item => item.Id), now);
         }
 
-        // Required libraries always intersect the source union. Plain library sources can narrow
-        // the candidates only when the filter has no other selectors in that union.
+        // A folder lookup can narrow the candidates only if folders make up the entire source union.
+        if (filter.FolderIds.Length > 0 && filter.ItemIds.Length == 0 && filter.LibraryIds.Length == 0 &&
+            filter.CollectionIds.Length == 0 && filter.PlaylistIds.Length == 0 &&
+            filter.SeriesIds.Length == 0 && filter.SeasonIds.Length == 0)
+        {
+            var index = _byFolder.Value;
+            return filter.Select(filter.FolderIds.SelectMany(id => index[id]).DistinctBy(item => item.Id), now);
+        }
+
+        // Required libraries always intersect the source union.
         if (filter.RequiredLibraryIds.Length > 0)
         {
             return filter.Select(Libraries(filter.RequiredLibraryIds), now);

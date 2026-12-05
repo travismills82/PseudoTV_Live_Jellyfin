@@ -5,6 +5,9 @@
 - Gives a new HLS encoder time to emit its first packet before applying the
   four-second watchdog for stalled playback. Slow starts no longer switch
   prematurely to the blue station slate.
+- Autotune gives original television networks and eligible streaming television
+  channels the first new numbers, ahead of genres, playlists and directories.
+- The Directories category creates channels from indexed media subfolders.
 
 ## 0.2.0.20 (production preview)
 

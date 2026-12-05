@@ -65,9 +65,9 @@ with sync_playwright() as playwright:
     expect(settings_panel.locator('[name="PublishGuideOnLineupRefresh"]')).to_be_checked()
     expect(settings_panel.get_by_label("Native guide days (Jellyfin)")).to_have_value("3")
     expect(settings_panel.get_by_label("Follow Jellyfin viewer subtitle preferences by default")).not_to_be_checked()
-    assert "Genres" in settings_panel.locator('[name="IncludedCategories"]').evaluate(
+    assert {"Genres", "Directories"} <= set(settings_panel.locator('[name="IncludedCategories"]').evaluate(
         "field => [...field.selectedOptions].map(option => option.value)"
-    )
+    ))
     desktop = settings_panel.locator(".pseudotv-fields").first.evaluate(
         "row => Array.from(row.querySelectorAll('input'), input => input.getBoundingClientRect().x)"
     )

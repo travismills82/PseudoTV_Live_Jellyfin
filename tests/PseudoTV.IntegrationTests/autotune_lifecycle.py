@@ -108,7 +108,7 @@ def run(directory, original):
             "PublishGuideOnLineupRefresh": True, "AutomaticAdditionsPerRefresh": 1}
         configured["Schedule"] = {**original["Schedule"], "GuideDays": 1, "ProtectedMinutes": 2}
         configured["AutoTune"] = {**original["AutoTune"], "MinimumItems": 1, "MinimumMinutes": 0, "MaximumChannels": 25,
-                                  "IncludedKinds": ["Movie"], "IncludedCategories": ["Overview", "Genres"],
+                                  "IncludedKinds": ["Movie"], "IncludedCategories": ["Overview", "Genres", "Directories"],
                                   "IncludedLibraries": [library], "ExcludedLibraries": [],
                                   "ExcludedGenres": [], "StartingNumber": 1}
         configured["Broadcast"] = {**original["Broadcast"], "Enabled": True, "SharedLibraryIds": [library],
@@ -176,9 +176,27 @@ def run(directory, original):
         repeated = api("PseudoTV/Refresh", "POST")
         assert repeated["Channels"] == refreshed["Channels"], "Identical refresh duplicated or edited channels"
         assert repeated["Revision"] == refreshed["Revision"]
+
+        folder = directory / "PseudoTV Lifecycle Subfolder"
+        folder.mkdir()
+        folder_movies = [movie(folder, "PseudoTV Folder First"), movie(folder, "PseudoTV Folder Second")]
+        api("Library/Refresh", "POST", status=204)
+        folder_ids = {UUID(wait("Jellyfin to index the directory movie",
+                                lambda: jellyfin_movie(path, library))["Id"]) for path in folder_movies}
+        preview = api(f"PseudoTV/Autotune/Preview?revision={repeated['Revision']}")
+        directories = [row for row in preview["Decisions"] if row.get("Category") in ("Directories", 18)
+                       and row["Disposition"] == "Create"]
+        assert len(directories) == 1 and directories[0]["Name"] == folder.name, directories
+        assert directories[0]["MediaCount"] == 2
+        expanded = run_scheduled_refresh()
+        directory_channel = next(channel for channel in expanded["Channels"] if channel["Group"] == "Directories")
+        assert len(directory_channel["Sources"]["FolderIds"]) == 1 and directory_channel["Number"] == directories[0]["Number"]
+        assert {UUID(slot["MediaId"]) for slot in programme_slots(directory_channel["Id"], datetime.now(timezone.utc).isoformat())
+                if slot["MediaId"]} == folder_ids
+        wait("directory channel in native Live TV", lambda: directory_channel["Number"] in native_channels(), seconds=90)
         assert api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0
         print("PASS Isolated automatic media discovery, bounded category growth, protected programmes, "
-              "identity and logo preservation, native guide publication and zero idle workers.")
+              "identity and logo preservation, native directory channels, guide publication and zero idle workers.")
     finally:
         original["Revision"] = api("PseudoTV/Configuration")["Revision"]
         api("PseudoTV/Configuration", "PUT", original)

@@ -240,6 +240,18 @@ approximately 40.0 MiB of managed memory above baseline. These timings
 measure core scheduling and serialization, independently of provider calls,
 Jellyfin guide ingestion and production storage.
 
+## Network-first Autotune
+
+The existing 20-scenario synthetic matrix completed with the network-first
+priority. At 100,000 items and 500 plain-library channels, Autotune took
+197.0 ms, initial scheduling 321.7 ms, two-hour extension 97.2 ms and XMLTV
+serialization 238.3 ms. There were 151,785 programme slots. The separate
+typed-affiliation run generated 300 network and studio stations. Autotune
+took 293.7 ms, initial scheduling 1,038.1 ms, extension 335.8 ms and XMLTV
+serialization 851.3 ms. These are single synthetic runs. Folder discovery,
+external provider requests and native Jellyfin guide ingestion are outside
+their scope.
+
 ## Exact 0.2.0.15 synthetic regression
 
 The 20-scenario matrix passed in the exact release worktree. In a repeat

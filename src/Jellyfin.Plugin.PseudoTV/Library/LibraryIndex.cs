@@ -74,6 +74,40 @@ public sealed class LibraryIndex : IDisposable
     internal bool TheTvdbConfigured => _theTvdb.Configured;
     internal bool ImdbConfigured => _imdb.Configured;
 
+    internal IReadOnlyDictionary<Guid, string> DirectoryNames(IEnumerable<Guid> ancestorIds, CancellationToken cancellationToken)
+    {
+        var locations = _roots.SelectMany(root => root.Locations)
+            .Where(Path.IsPathFullyQualified)
+            .Select(Path.TrimEndingDirectorySeparator)
+            .ToArray();
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var directories = new Dictionary<Guid, string>();
+        foreach (var ids in ancestorIds.Where(id => id != Guid.Empty).Distinct().Chunk(400))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var items = _library.GetItemList(new InternalItemsQuery
+            {
+                ItemIds = ids,
+                IncludeItemTypes = [BaseItemKind.Folder],
+                IsVirtualItem = false,
+                EnableTotalRecordCount = false
+            });
+            foreach (var item in items)
+            {
+                if (item is Folder { IsFileProtocol: true, Path: { Length: > 0 } path } &&
+                    locations.Any(location => path.Length > location.Length &&
+                        path.StartsWith(Path.EndsInDirectorySeparator(location) ? location : location + Path.DirectorySeparatorChar,
+                            comparison) &&
+                        !string.Equals(Path.TrimEndingDirectorySeparator(path), location, comparison)))
+                {
+                    directories.Add(item.Id, item.Name);
+                }
+            }
+        }
+
+        return directories;
+    }
+
     public bool HasPendingChanges
     {
         get

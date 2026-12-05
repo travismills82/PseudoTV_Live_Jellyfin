@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace PseudoTV.Core;
 
@@ -21,7 +22,8 @@ public enum AutoTuneCategory
     International,
     Distributors,
     Availability,
-    HistoricalNetworks
+    HistoricalNetworks,
+    Directories
 }
 
 public sealed record AutoTuneOptions
@@ -49,6 +51,8 @@ public sealed record AutoTuneOptions
     public string NameSuffix { get; init; } = string.Empty;
     public bool SelectArtwork { get; init; } = true;
     public IReadOnlyDictionary<Guid, string> SourceNames { get; init; } = new Dictionary<Guid, string>();
+    [JsonIgnore]
+    public IReadOnlyDictionary<Guid, string> DirectoryNames { get; init; } = new Dictionary<Guid, string>();
 }
 
 public sealed record AutoTuneDecision(string Name, string Disposition, int? Number = null, string? Reason = null,
@@ -297,24 +301,16 @@ public static class AutoTune
         var categories = options.IncludedCategories.ToHashSet();
         var movies = library.Where(item => item.Kind == MediaKind.Movie).ToArray();
         var television = library.Where(item => item.Kind == MediaKind.Episode).ToArray();
-        if (categories.Contains(AutoTuneCategory.Overview))
+        var affiliations = AffiliationCandidates(library, categories, options, now).ToArray();
+        foreach (var candidate in affiliations.Where(IsTelevisionNetwork)
+                     .OrderBy(candidate => candidate.Category switch
+                     {
+                         AutoTuneCategory.Networks or AutoTuneCategory.International => 0,
+                         AutoTuneCategory.StreamingTelevision => 1,
+                         _ => 2
+                     }))
         {
-            yield return All("movie/all", "All Movies", "Movies", MediaKind.Movie, movies);
-            yield return All("tv/all", "All Television", "Television", MediaKind.Episode, television);
-            yield return All("music-video/all", "Music Videos", "Music", MediaKind.MusicVideo,
-                library.Where(item => item.Kind == MediaKind.MusicVideo).ToArray());
-            yield return All("audio/all", "Music", "Music", MediaKind.Audio,
-                library.Where(item => item.Kind == MediaKind.Audio).ToArray());
-            yield return All("video/all", "Videos", "Videos", MediaKind.Video,
-                library.Where(item => item.Kind == MediaKind.Video).ToArray());
-            yield return Classic("movie/classic", "Classic Movies", "Movies", MediaKind.Movie, movies);
-            yield return Classic("tv/classic", "Classic Television", "Television", MediaKind.Episode, television);
-        }
-
-        if (categories.Contains(AutoTuneCategory.RecentlyAdded))
-        {
-            yield return Recent("movie/recent", "Recently Added Movies", "Movies", MediaKind.Movie, movies, options.RecentDays, now);
-            yield return Recent("tv/recent", "Recently Added Television", "Television", MediaKind.Episode, television, options.RecentDays, now);
+            yield return candidate;
         }
 
         if (categories.Contains(AutoTuneCategory.Genres))
@@ -343,9 +339,6 @@ public static class AutoTune
         {
             MediaKind[] mixedKinds = [MediaKind.Movie, MediaKind.Episode];
             var mixedItems = movies.Concat(television).ToArray();
-            yield return new Candidate("mixed/all", "Movies and Television", "Mixed",
-                new MediaFilter { Kinds = mixedKinds }, mixedItems, PlaybackOrder.Shuffle);
-
             foreach (var bucket in mixedItems.SelectMany(item => item.Genres.Distinct(Names)
                          .Where(ValidMetadataValue).Select(genre => (Genre: genre, Item: item)))
                          .GroupBy(pair => pair.Genre, Names).OrderBy(bucket => bucket.Key, Names))
@@ -358,11 +351,56 @@ public static class AutoTune
 
                 yield return new Candidate("mixed/genre/" + Key(bucket.Key), bucket.Key + " Movies and Television",
                     "Mixed", new MediaFilter { Kinds = mixedKinds, IncludeGenres = [bucket.Key] },
-                    channelItems, PlaybackOrder.Shuffle);
+                    channelItems, PlaybackOrder.Shuffle, AutoTuneCategory.Genres);
             }
         }
 
-        foreach (var candidate in AffiliationCandidates(library, categories, options, now))
+        if (categories.Contains(AutoTuneCategory.Playlists))
+        {
+            foreach (var candidate in SourceGroups(library, item => item.PlaylistIds, options.SourceNames, "playlist", "Playlists",
+                         AutoTuneCategory.Playlists, id => new MediaFilter { PlaylistIds = [id] }))
+            {
+                yield return candidate;
+            }
+        }
+
+        if (categories.Contains(AutoTuneCategory.Directories) && options.DirectoryNames.Count > 0)
+        {
+            foreach (var candidate in SourceGroups(library, item => item.AncestorIds, options.DirectoryNames,
+                         "directory", "Directories", AutoTuneCategory.Directories, id => new MediaFilter { FolderIds = [id] }))
+            {
+                yield return candidate;
+            }
+        }
+
+        if (categories.Contains(AutoTuneCategory.Overview))
+        {
+            yield return All("movie/all", "All Movies", "Movies", MediaKind.Movie, movies);
+            yield return All("tv/all", "All Television", "Television", MediaKind.Episode, television);
+            yield return All("music-video/all", "Music Videos", "Music", MediaKind.MusicVideo,
+                library.Where(item => item.Kind == MediaKind.MusicVideo).ToArray());
+            yield return All("audio/all", "Music", "Music", MediaKind.Audio,
+                library.Where(item => item.Kind == MediaKind.Audio).ToArray());
+            yield return All("video/all", "Videos", "Videos", MediaKind.Video,
+                library.Where(item => item.Kind == MediaKind.Video).ToArray());
+            yield return Classic("movie/classic", "Classic Movies", "Movies", MediaKind.Movie, movies);
+            yield return Classic("tv/classic", "Classic Television", "Television", MediaKind.Episode, television);
+        }
+
+        if (categories.Contains(AutoTuneCategory.RecentlyAdded))
+        {
+            yield return Recent("movie/recent", "Recently Added Movies", "Movies", MediaKind.Movie, movies, options.RecentDays, now);
+            yield return Recent("tv/recent", "Recently Added Television", "Television", MediaKind.Episode, television, options.RecentDays, now);
+        }
+
+        if (categories.Contains(AutoTuneCategory.Mixed) && movies.Length > 0 && television.Length > 0)
+        {
+            yield return new Candidate("mixed/all", "Movies and Television", "Mixed",
+                new MediaFilter { Kinds = [MediaKind.Movie, MediaKind.Episode] }, movies.Concat(television).ToArray(),
+                PlaybackOrder.Shuffle, AutoTuneCategory.Mixed);
+        }
+
+        foreach (var candidate in affiliations.Where(candidate => !IsTelevisionNetwork(candidate)))
         {
             yield return candidate;
         }
@@ -411,21 +449,17 @@ public static class AutoTune
         if (categories.Contains(AutoTuneCategory.Collections))
         {
             foreach (var candidate in SourceGroups(library, item => item.CollectionIds, options.SourceNames, "collection", "Collections",
-                         id => new MediaFilter { CollectionIds = [id] }))
-            {
-                yield return candidate;
-            }
-        }
-
-        if (categories.Contains(AutoTuneCategory.Playlists))
-        {
-            foreach (var candidate in SourceGroups(library, item => item.PlaylistIds, options.SourceNames, "playlist", "Playlists",
-                         id => new MediaFilter { PlaylistIds = [id] }))
+                         AutoTuneCategory.Collections, id => new MediaFilter { CollectionIds = [id] }))
             {
                 yield return candidate;
             }
         }
     }
+
+    private static bool IsTelevisionNetwork(Candidate candidate) =>
+        candidate.Filter.Kinds is [MediaKind.Episode] &&
+        candidate.Category is AutoTuneCategory.Networks or AutoTuneCategory.International
+            or AutoTuneCategory.StreamingTelevision or AutoTuneCategory.HistoricalNetworks;
 
     private static IEnumerable<Candidate> AffiliationCandidates(MediaItem[] library, HashSet<AutoTuneCategory> categories,
         AutoTuneOptions options, DateTimeOffset now)
@@ -626,20 +660,20 @@ public static class AutoTune
             .OrderBy(bucket => bucket.Key, Names)
             .Select(bucket => new Candidate(category + "/" + Key(bucket.Key), name(bucket.Key), group,
                 filter(new MediaFilter { Kinds = [kind] }, bucket.Key), bucket.Select(pair => pair.Item).ToArray(),
-                kind == MediaKind.Episode ? PlaybackOrder.InterleavedSeries : PlaybackOrder.Shuffle));
+                kind == MediaKind.Episode ? PlaybackOrder.InterleavedSeries : PlaybackOrder.Shuffle, AutoTuneCategory.Genres));
     }
 
     private static IEnumerable<Candidate> SourceGroups(
-        MediaItem[] items, Func<MediaItem, Guid[]> values, IReadOnlyDictionary<Guid, string> names, string category, string group,
-        Func<Guid, MediaFilter> filter)
+        MediaItem[] items, Func<MediaItem, Guid[]> values, IReadOnlyDictionary<Guid, string> names, string keyPrefix, string group,
+        AutoTuneCategory category, Func<Guid, MediaFilter> filter)
     {
         return items.SelectMany(item => values(item).Distinct().Where(names.ContainsKey)
                 .Select(id => (Id: id, Item: item)))
             .GroupBy(pair => pair.Id)
             .Where(bucket => ValidName(names[bucket.Key]))
             .OrderBy(bucket => names[bucket.Key], Names).ThenBy(bucket => bucket.Key)
-            .Select(bucket => new Candidate(category + "/" + bucket.Key.ToString("N"), names[bucket.Key], group,
-                filter(bucket.Key), bucket.Select(pair => pair.Item).ToArray(), PlaybackOrder.Shuffle));
+            .Select(bucket => new Candidate(keyPrefix + "/" + bucket.Key.ToString("N"), names[bucket.Key], group,
+                filter(bucket.Key), bucket.Select(pair => pair.Item).ToArray(), PlaybackOrder.Shuffle, category));
     }
 
     private static bool ValidName(string value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);

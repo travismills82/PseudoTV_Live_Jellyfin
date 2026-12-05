@@ -32,10 +32,22 @@ rules even when their current media pools overlap.
 Autotune groups actual library metadata into available movie, television,
 music and collection categories, plus mixed movie and television stations
 when both types are available. Mixed genre stations require a matching genre
-in each type. It skips groups under the configured thresholds. A stable key derives the channel ID, and new stations skip
-occupied numbers. Repeated Autotune preserves already-created definitions,
-including their numbers, names and enabled state. The optional scheduled
-refresh adds newly qualifying categories to the existing lineup.
+in each type. With the corresponding categories selected, it assigns new
+numbers to original TV networks first, followed by streaming TV and historical
+TV networks when enabled, then genres, playlists, directories and the remaining
+categories. Original TV networks include verified international networks when
+selected. See [network classification](network-classification.md) for the
+evidence used to identify a broadcaster.
+
+Enable **Directories** under **Channel categories** to generate stations from
+physical subfolders Jellyfin has already indexed in the selected libraries.
+Library roots and virtual groups are excluded. A directory channel follows the
+folder's Jellyfin item ID, and its eligible descendants feed future programming.
+The minimum item count and runtime apply to each directory.
+
+Autotune skips sources below the thresholds. Repeated Autotune preserves saved
+definitions, including their IDs, numbers, names and enabled state. The optional
+scheduled refresh adds newly qualifying channels in the same priority order.
 
 ## Library changes and future programming
 

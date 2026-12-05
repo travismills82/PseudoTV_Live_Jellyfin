@@ -2,6 +2,19 @@
 
 The [0.2.0.20 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.20) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.20.md).
 
+## Network-first Autotune
+
+- PASS for the Release build and 170 unit tests. Autotune preview and apply
+  prioritize verified TV networks, genres, playlists and directories when
+  assigning new channel numbers, including when the automatic cap is reached.
+- PASS on an isolated Jellyfin 12.4.0 instance. A newly indexed physical
+  subfolder produced the same channel number in preview and scheduled refresh.
+  The channel appeared in native Live TV and scheduled its two descendant
+  movies. Existing channel IDs, numbers, logos and the airing slot were preserved.
+- PASS for the 20-case synthetic scheduling run and the typed-affiliation
+  benchmark. See [performance results](performance-report.md#network-first-autotune).
+- NOT TESTED in production or on a physical Android client for this checkpoint.
+
 ## HLS startup blue screen
 
 - Production logs on 0.2.0.20 recorded the four-second HLS watchdog
