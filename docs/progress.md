@@ -35,6 +35,14 @@ setup](streaming.md#live-audio-language) and [live subtitles](live-subtitles.md)
   `28ca4946101ae36bc7cdee7dc12279c0`.
   [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47465430587) ·
   [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47465121464)
+- PASS for hosted build, unit tests and the full native integration job.
+  [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47465121453)
+- PASS for stock Jellyfin's **Update Plugins** task using the actual public
+  catalogue. The isolated 0.2.0.15 server installed and activated 0.2.0.16
+  after restart. All four synthetic channel configurations were identical.
+  The guide and administration page loaded and both DLLs matched the public
+  release ZIP byte for byte. Native software playback decoded through
+  multiple programme boundaries and released its workers after disconnect.
 - NOT TESTED for this build in the official Jellyfin Android phone app.
   Android TV and Fire TV are NOT TESTED — OUTSIDE REQUIRED QUALIFICATION
   SCOPE. Tests were isolated from the production server.
