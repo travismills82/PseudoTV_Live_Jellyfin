@@ -172,7 +172,8 @@ export default function (view) {
         const enabled = query('[data-channel-state]').value;
         const origin = query('[data-channel-origin]').value;
         const sort = query('[data-channel-sort]').value;
-        const automatic = config.Channels.filter(channel => channel.Enabled && channel.AutoKey)
+        const isAutomatic = channel => channel.AutoKey != null;
+        const automatic = config.Channels.filter(channel => channel.Enabled && isAutomatic(channel))
             .sort((left, right) => left.Number - right.Number);
         const limit = config.AutoTune.MaximumChannels;
         const paused = new Set(automatic.slice(limit).map(channel => channel.Id));
@@ -180,7 +181,7 @@ export default function (view) {
             (enabled === 'all' || enabled === 'paused' && paused.has(channel.Id) ||
                 enabled === 'enabled' && channel.Enabled && !paused.has(channel.Id) ||
                 enabled === 'disabled' && !channel.Enabled) &&
-            (origin === 'all' || Boolean(channel.AutoKey) === (origin === 'automatic')) &&
+            (origin === 'all' || isAutomatic(channel) === (origin === 'automatic')) &&
             (channel.Number + ' ' + channel.Name + ' ' + (channel.Group ?? '')).toLocaleLowerCase().includes(nameFilter));
         channels.sort((left, right) =>
             (sort === 'name' ? left.Name.localeCompare(right.Name) :
