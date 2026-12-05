@@ -172,8 +172,14 @@ export default function (view) {
         const enabled = query('[data-channel-state]').value;
         const origin = query('[data-channel-origin]').value;
         const sort = query('[data-channel-sort]').value;
+        const automatic = config.Channels.filter(channel => channel.Enabled && channel.AutoKey)
+            .sort((left, right) => left.Number - right.Number);
+        const limit = config.AutoTune.MaximumChannels;
+        const paused = new Set(automatic.slice(limit).map(channel => channel.Id));
         const channels = config.Channels.filter(channel =>
-            (enabled === 'all' || channel.Enabled === (enabled === 'enabled')) &&
+            (enabled === 'all' || enabled === 'paused' && paused.has(channel.Id) ||
+                enabled === 'enabled' && channel.Enabled && !paused.has(channel.Id) ||
+                enabled === 'disabled' && !channel.Enabled) &&
             (origin === 'all' || Boolean(channel.AutoKey) === (origin === 'automatic')) &&
             (channel.Number + ' ' + channel.Name + ' ' + (channel.Group ?? '')).toLocaleLowerCase().includes(nameFilter));
         channels.sort((left, right) =>
@@ -181,10 +187,10 @@ export default function (view) {
                 sort === 'group' ? (left.Group ?? '').localeCompare(right.Group ?? '') : 0) || left.Number - right.Number);
         const pageCount = Math.max(1, Math.ceil(channels.length / channelPageSize));
         channelPage = Math.min(channelPage, pageCount - 1);
-        const enabledCount = config.Channels.filter(channel => channel.Enabled).length;
-        const automaticCount = config.Channels.filter(channel => channel.AutoKey).length;
-        query('[data-overview]').textContent = enabledCount + ' enabled of ' + config.Channels.length +
-            ' channels · ' + automaticCount + ' of ' + config.AutoTune.MaximumChannels + ' automatic';
+        const activeCount = config.Channels.filter(channel => channel.Enabled).length - paused.size;
+        query('[data-overview]').textContent = activeCount + ' active of ' + config.Channels.length +
+            ' channels · ' + (automatic.length - paused.size) + ' of ' + limit + ' automatic' +
+            (paused.size ? ' · ' + paused.size + ' paused by limit' : '');
         query('[data-channel-prev]').disabled = channelPage === 0;
         query('[data-channel-next]').disabled = channelPage >= pageCount - 1;
         query('[data-channel-page]').textContent = 'Page ' + (channelPage + 1) + ' of ' + pageCount;
@@ -199,14 +205,17 @@ export default function (view) {
             select.checked = chosen.has(channel.Id);
             select.setAttribute('aria-label', 'Select ' + channel.Name);
             select.onchange = () => select.checked ? chosen.add(channel.Id) : chosen.delete(channel.Id);
-            const name = element('strong', channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (disabled)'));
+            const name = element('strong', channel.Number + ' · ' + channel.Name +
+                (paused.has(channel.Id) ? ' (paused by limit)' : channel.Enabled ? '' : ' (disabled)'));
             const label = element('label');
             label.append(select, name);
             const actions = element('div');
             actions.className = 'pseudotv-actions';
+            const previewButton = button('Preview', () => run(() => preview(channel.Id)));
+            previewButton.disabled = !channel.Enabled || paused.has(channel.Id);
             actions.append(button('Edit', () => openEditor(channel)), button('Duplicate', () => openEditor({
                 ...channel, Id: channelId(), Number: nextNumber(), Name: (channel.Name + ' copy').slice(0, 128), AutoKey: undefined
-            })), button('Preview', () => run(() => preview(channel.Id))), button('Delete', () => {
+            })), previewButton, button('Delete', () => {
                 if (busy) return;
                 if (window.confirm('Delete ' + channel.Name + '?')) {
                     run(() => save({ ...config, Channels: config.Channels.filter(item => item.Id !== channel.Id) }), 'Channel deleted.');
@@ -288,6 +297,7 @@ export default function (view) {
         const fields = settings.elements;
         for (const name of tuneFields) fields[name].value = config.AutoTune[name];
         for (const name of ['GuideDays', 'ProtectedMinutes', 'TimeZoneId']) fields[name].value = config.Schedule[name];
+        fields.NativeGuideDays.value = config.Broadcast.NativeGuideDays ?? 3;
         fields.AutomaticAdditionsPerRefresh.value = config.AutomaticAdditionsPerRefresh;
         fields.RefreshAutomaticChannels.checked = config.RefreshAutomaticChannels;
         fields.RefreshFutureProgrammingOnLibraryChange.checked = config.RefreshFutureProgrammingOnLibraryChange;
@@ -782,6 +792,8 @@ export default function (view) {
                 if (value !== config.Broadcast[name]) broadcast[name] = value;
             }
             for (const name of ['GuideDays', 'ProtectedMinutes']) schedule[name] = Number(fields[name].value);
+            const nativeGuideDays = Number(fields.NativeGuideDays.value);
+            if (nativeGuideDays !== (config.Broadcast.NativeGuideDays ?? 3)) broadcast.NativeGuideDays = nativeGuideDays;
             schedule.TimeZoneId = fields.TimeZoneId.value.trim();
             if (config.Broadcast.Hls) {
                 broadcast.Hls ??= { ...config.Broadcast.Hls };

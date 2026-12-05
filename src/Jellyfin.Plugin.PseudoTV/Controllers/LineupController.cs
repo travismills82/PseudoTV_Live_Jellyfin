@@ -296,7 +296,10 @@ public sealed class LineupController(
             if (state.Configuration.Broadcast.Enabled)
             {
                 await registration.EnsureRegisteredAsync(cancellationToken).ConfigureAwait(false);
-                if (publishGuide && state.Configuration.PublishGuideOnLineupRefresh && !ReferenceEquals(before, state))
+                var guideSettingsChanged = before.Configuration.Broadcast.PublishedGuideDays != state.Configuration.Broadcast.PublishedGuideDays
+                    || before.Configuration.AutoTune.MaximumChannels != state.Configuration.AutoTune.MaximumChannels;
+                if (guideSettingsChanged ||
+                    (publishGuide && state.Configuration.PublishGuideOnLineupRefresh && !ReferenceEquals(before, state)))
                 {
                     NativeGuideRefresh.Queue(tasks);
                 }

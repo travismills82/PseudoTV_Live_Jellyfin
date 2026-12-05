@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.19 (development)
+
+- Lowering the automatic channel limit now pauses the highest-numbered enabled automatic channels. Raising the limit restores saved channels, including their IDs, numbers and custom settings.
+- The native Jellyfin guide imports up to three days of PseudoTV programming by default. The native guide window is adjustable independently of the scheduling and export horizon.
+
 ## 0.2.0.18 (production preview)
 
 - Add optional TheTVDB v4 network and company enrichment and local licensed IMDb company credits in **Networks & streaming → Metadata enrichment**.

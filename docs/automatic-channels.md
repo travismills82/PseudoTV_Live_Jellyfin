@@ -11,6 +11,14 @@ Scheduled refreshes normally add up to 25 eligible channels at a time. Adjust
 **Maximum additions per refresh**, or disable **Add new automatic channels
 during refresh** to hold the lineup size. Manual channels count separately.
 
+From 0.2.0.19, lowering **Maximum automatic channels** keeps the lowest-numbered
+enabled automatic channels active. The rest appear under **Paused by limit**
+in the Channel Manager. They keep their IDs, channel numbers and settings.
+Raise the limit to bring those channels back. If native Live TV is enabled,
+saving a new limit queues the Jellyfin guide refresh to update the native
+lineup. Manual channels remain outside this limit, so an automatic limit of
+300 with three enabled manual channels can show 303 channels.
+
 Choose which channel categories, media types and libraries can contribute to
 Autotune. Include and exclude lists refine the eligible libraries. When native
 broadcast is enabled, Autotune selects new channels only from the configured

@@ -22,9 +22,15 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
 
     public NativeTvOptions Options => State.Configuration.Broadcast;
 
-    public IReadOnlyList<ChannelDefinition> GetChannels() => State.Configuration.Channels;
+    public IReadOnlyDictionary<Guid, ChannelDefinition> GetChannels() => State.Configuration.ActiveChannels();
 
-    public ChannelSchedule? GetSchedule(Guid channelId) => State.Schedules.GetValueOrDefault(channelId);
+    public ChannelSchedule? GetSchedule(Guid channelId)
+    {
+        var state = State;
+        return state.Configuration.ActiveChannels().ContainsKey(channelId)
+            ? state.Schedules.GetValueOrDefault(channelId)
+            : null;
+    }
 
     public async Task<LibrarySnapshot> GetLibrary(CancellationToken cancellationToken)
     {
@@ -114,7 +120,7 @@ public sealed class LineupCoordinator(LineupStore store, LibraryIndex library, T
                     ? new KodiMigrationRollback(configuration.Revision, author, previous.Configuration) : null;
             }
 
-            var schedules = Scheduler.ExtendAll(configuration.Channels.Where(channel => channel.Enabled), configuration.Defaults,
+            var schedules = Scheduler.ExtendAll(configuration.ActiveChannels().Values, configuration.Defaults,
                 EligibleAffiliations(configuration, snapshot, cancellationToken), previous.Schedules, configuration.Schedule, now,
                 regenerate, cancellationToken, changedItems);
 

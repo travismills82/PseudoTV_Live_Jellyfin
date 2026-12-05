@@ -39,7 +39,7 @@ public sealed class PseudoTvBroadcast(
 
         var audience = access.GetAudience();
         var accessCache = new Dictionary<Guid, BaseItem?>();
-        foreach (var channel in lineup.GetChannels().Where(candidate => candidate.Enabled && candidate.ShowInGuide))
+        foreach (var channel in lineup.GetChannels().Values.Where(candidate => candidate.ShowInGuide))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var schedule = lineup.GetSchedule(channel.Id);
@@ -75,9 +75,8 @@ public sealed class PseudoTvBroadcast(
     }
 
     internal ChannelDefinition? GetChannel(Guid id)
-        => lineup.Options.Enabled && GetTuner() is not null
-            ? lineup.GetChannels().FirstOrDefault(channel => channel.Id == id && channel.Enabled && channel.ShowInGuide)
-            : null;
+        => lineup.Options.Enabled && GetTuner() is not null &&
+           lineup.GetChannels().TryGetValue(id, out var channel) && channel.ShowInGuide ? channel : null;
 
     internal Programme? GetCurrent(Guid channelId, DateTimeOffset time)
         => GetChannel(channelId) is null ? null : lineup.GetSchedule(channelId)?.At(time);
@@ -89,7 +88,8 @@ public sealed class PseudoTvBroadcast(
             yield break;
         }
 
-        foreach (var programme in schedule.Between(start, end))
+        var nativeWindowEnd = start.AddDays(lineup.Options.PublishedGuideDays);
+        foreach (var programme in schedule.Between(start, end < nativeWindowEnd ? end : nativeWindowEnd))
         {
             cancellationToken.ThrowIfCancellationRequested();
             yield return new ProgramInfo

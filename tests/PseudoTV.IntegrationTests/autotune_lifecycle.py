@@ -25,13 +25,13 @@ def require_isolation():
     assert Path(api("System/Info")["ProgramDataPath"]).resolve() == root / "data"
 
 
-def movie(directory, name):
+def movie(directory, name, seconds=300):
     source = root / "media" / "PseudoTV Fixture A (2026).mkv"
     assert source.is_file() and source.resolve() == source
     destination = directory / f"{name} (2026).mkv"
     ffmpeg = os.environ.get("PSEUDOTV_FFMPEG", "/usr/lib/jellyfin-ffmpeg/ffmpeg")
     subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-n", "-stream_loop", "-1", "-i", str(source),
-                    "-t", "300", "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", str(destination)],
+                    "-t", str(seconds), "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", str(destination)],
                    check=True, timeout=45)
     return destination
 

@@ -20,6 +20,28 @@ public sealed class AutoTuneAndMigrationTests
     }
 
     [Fact]
+    public void LoweringAutomaticLimitPausesExcessChannelsAndRaisingItRestoresTheirSettings()
+    {
+        var automatic = Enumerable.Range(1, 412).Select(number => Channel() with
+        {
+            Id = Id(number),
+            Number = number,
+            AutoKey = $"test/{number}",
+            Enabled = number != 2,
+            Name = $"Customized channel {number}",
+            LogoItemId = Id(900)
+        }).ToArray();
+        var manual = Channel() with { Id = Id(901), Number = 950 };
+        var lineup = automatic.Reverse().Append(manual).ToArray();
+
+        var limited = AutoTune.ActiveChannels(lineup, 300);
+        var expected = automatic.Where(channel => channel.Enabled && channel.Number <= 301).Append(manual);
+        Assert.Equal(expected, limited);
+        Assert.Equal(expected, limited);
+        Assert.Equal(automatic.Where(channel => channel.Enabled).Append(manual), AutoTune.ActiveChannels(lineup, 412));
+    }
+
+    [Fact]
     public void AutoTunePreservesRenamedChannelsAndUsesOnlyEligibleLibraryItems()
     {
         var media = new[]

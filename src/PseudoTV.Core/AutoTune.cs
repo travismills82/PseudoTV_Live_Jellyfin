@@ -61,6 +61,18 @@ public static class AutoTune
     private const int MaximumPreviewDecisions = 500;
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
+    public static IEnumerable<ChannelDefinition> ActiveChannels(IEnumerable<ChannelDefinition> channels, int maximumAutomaticChannels)
+    {
+        var automatic = 0;
+        foreach (var channel in channels.Where(channel => channel.Enabled).OrderBy(channel => channel.Number))
+        {
+            if (channel.AutoKey is null || automatic++ < maximumAutomaticChannels)
+            {
+                yield return channel;
+            }
+        }
+    }
+
     public static ChannelDefinition[] Generate(
         IReadOnlyList<MediaItem> library,
         AutoTuneOptions options,

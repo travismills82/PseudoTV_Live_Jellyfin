@@ -1,5 +1,16 @@
 # Performance report
 
+## Native guide refresh window (0.2.0.19)
+
+On an isolated Jellyfin 12.4.0 instance, 13 synthetic channels shared a
+five-minute fixture and a 14-day PseudoTV schedule. Jellyfin's scheduled-task
+timestamps measured 41.53 seconds for a repeat refresh with seven native days
+and 12.03 seconds with three native days. The first shortened refresh took
+about 67 seconds while Jellyfin removed entries outside the new window.
+XMLTV still contained programming beyond day 12. Timing depends on the
+number of guide entries, server load and other native guide providers.
+Production timings for this candidate have not been measured.
+
 ## Core schedule and guide
 
 One Release run on the Intel N100 host generated the four synthetic media

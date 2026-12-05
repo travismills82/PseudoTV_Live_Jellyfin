@@ -27,13 +27,15 @@ public sealed class DiagnosticsController(
     {
         var state = lineup.State;
         var channels = state.Configuration.Channels;
+        var activeChannels = state.Configuration.ActiveChannels();
         var snapshot = library.Snapshot;
         return Ok(new
         {
             PluginVersion = typeof(Plugin).Assembly.GetName().Version?.ToString(),
             JellyfinVersion = host.ApplicationVersion.ToString(),
             ChannelCount = channels.Length,
-            EnabledChannels = channels.Count(channel => channel.Enabled),
+            EnabledChannels = activeChannels.Count,
+            AutomaticChannelsPausedByLimit = channels.Count(channel => channel.Enabled) - activeChannels.Count,
             ScheduledChannels = state.Schedules.Count,
             BroadcastEnabled = state.Configuration.Broadcast.Enabled,
             LibraryItemCount = snapshot.Items.Length,

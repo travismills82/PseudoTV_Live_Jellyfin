@@ -9,7 +9,7 @@ public interface IPseudoTvLineup
 {
     NativeTvOptions Options { get; }
 
-    IReadOnlyList<ChannelDefinition> GetChannels();
+    IReadOnlyDictionary<Guid, ChannelDefinition> GetChannels();
 
     ChannelSchedule? GetSchedule(Guid channelId);
 }
@@ -17,9 +17,14 @@ public interface IPseudoTvLineup
 /// <summary>Native broadcast controls and a fixed output format for programme transitions.</summary>
 public sealed record NativeTvOptions
 {
+    internal const int DefaultNativeGuideDays = 3;
+
     public bool Enabled { get; init; }
     public Guid[] SharedLibraryIds { get; init; } = [];
     public bool PublishProgrammeMetadata { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? NativeGuideDays { get; init; }
+    internal int PublishedGuideDays => NativeGuideDays ?? DefaultNativeGuideDays;
     public bool EnableAuthenticatedExports { get; init; }
     public bool AllowNativeRecordings { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -37,6 +42,11 @@ public sealed record NativeTvOptions
 
     public void Validate()
     {
+        if (NativeGuideDays is < 1 or > 31)
+        {
+            throw new ArgumentException("Native guide days must be between 1 and 31.");
+        }
+
         if (Hls is null || DefaultGraphicWatermarkId == Guid.Empty || SharedLibraryIds is null || SharedLibraryIds.Length > 1024 || SharedLibraryIds.Contains(Guid.Empty)
             || Width is < 320 or > 3840 || Width % 2 != 0
             || Height is < 180 or > 2160 || Height % 2 != 0

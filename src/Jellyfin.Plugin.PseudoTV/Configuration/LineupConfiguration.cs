@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Jellyfin.Plugin.PseudoTV.LiveTv;
 using PseudoTV.Core;
 
@@ -5,6 +6,8 @@ namespace Jellyfin.Plugin.PseudoTV.Configuration;
 
 public sealed record LineupConfiguration
 {
+    private static readonly ConditionalWeakTable<LineupConfiguration, Dictionary<Guid, ChannelDefinition>> PublishedChannels = new();
+
     public long Revision { get; init; }
     public ChannelDefinition[] Channels { get; init; } = [];
     public ChannelRules Defaults { get; init; } = new();
@@ -15,6 +18,11 @@ public sealed record LineupConfiguration
     public bool RefreshFutureProgrammingOnLibraryChange { get; init; } = true;
     public bool PublishGuideOnLineupRefresh { get; init; } = true;
     public NativeTvOptions Broadcast { get; init; } = new();
+
+    internal IReadOnlyDictionary<Guid, ChannelDefinition> ActiveChannels() =>
+        PublishedChannels.GetValue(this, static configuration =>
+            global::PseudoTV.Core.AutoTune.ActiveChannels(configuration.Channels, configuration.AutoTune.MaximumChannels)
+                .ToDictionary(channel => channel.Id));
 
     public void Validate()
     {

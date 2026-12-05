@@ -155,7 +155,7 @@
           <div class="pseudotv-fields pseudotv-search">
             <label>Search channels <input type="search" data-channel-search></label>
             <label>Sort <select data-channel-sort><option value="number">Channel number</option><option value="name">Name</option><option value="group">Group</option></select></label>
-            <label>Show <select data-channel-state><option value="all">All channels</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
+            <label>Show <select data-channel-state><option value="all">All channels</option><option value="enabled">Active</option><option value="paused">Paused by limit</option><option value="disabled">Disabled</option></select></label>
             <label>Created by <select data-channel-origin><option value="all">Any source</option><option value="automatic">Autotune</option><option value="manual">Manual setup</option></select></label>
           </div>
           <div class="pseudotv-actions">
@@ -375,13 +375,15 @@
             <p class="pseudotv-fields"><label>Include libraries <select name="IncludedLibraries" multiple size="5"></select></label>
             <label>Exclude libraries <select name="ExcludedLibraries" multiple size="5"></select></label></p>
             <p><label>Exclude genres <input name="ExcludedGenres" placeholder="Separated by commas"></label></p>
-            <p>The overall limit excludes manual channels. The per-refresh limit applies to background and lineup refreshes. Use Preview Autotune to review a larger batch. Leaving media types or included libraries empty allows all eligible values.</p>
+            <p>The overall limit keeps the lowest-numbered enabled automatic channels active. Channels over the limit are paused and retain their numbers and settings. Manual channels count separately. The per-refresh limit applies to new channels added during background and lineup refreshes.</p>
             </fieldset>
             <fieldset>
             <legend>Scheduling and programme guide</legend>
-            <p class="pseudotv-fields"><label>Guide days <input name="GuideDays" type="number" min="1" max="31"></label>
+            <p class="pseudotv-fields"><label>Schedule days <input name="GuideDays" type="number" min="1" max="31" required></label>
+            <label>Native guide days (Jellyfin) <input name="NativeGuideDays" type="number" min="1" max="31" required></label>
             <label>Protected minutes <input name="ProtectedMinutes" type="number" min="0" max="1440"></label>
             <label>Time zone <input name="TimeZoneId" maxlength="128"></label></p>
+            <p>Jellyfin imports up to three days by default, subject to its own guide settings. A shorter window reduces guide refresh work. Schedule days still control how far PseudoTV plans programming and exports guide data.</p>
             <p><label><input name="RefreshFutureProgrammingOnLibraryChange" type="checkbox"> Update future programming when library content changes</label></p>
             <p><label><input name="PublishGuideOnLineupRefresh" type="checkbox"> Refresh the Jellyfin guide when the lineup updates</label></p>
             <p>Currently airing programmes and the protected window retain their scheduled slots.</p>

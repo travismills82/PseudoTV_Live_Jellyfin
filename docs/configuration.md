@@ -10,7 +10,9 @@ Open **Dashboard → Plugins → Installed → PseudoTV Live for Jellyfin → Se
 4. Use **Preview network channels** to inspect network and streaming candidates. In **Channel Manager**, select **Preview Autotune**, review the result, then use **Create proposed channels**. Use **Create channel** for a manually programmed station.
 5. Open **Diagnostics** and choose **Refresh Jellyfin guide**. Use **Live TV → Channels** or **Guide** to start watching. Pick a channel to join whatever programme is scheduled at that time.
 
-The guide starts with a rolling 14-day window. Choose 1 to 31 days, an explicit IANA or supported system timezone, and the number of minutes of published programming to protect when regenerating a schedule. The default protected window is two hours. Source and category changes can increase the initial enrichment and guide processing time. [Automatic channels](automatic-channels.md) · [Network channels](network-channel-generation.md) · [Provider settings](metadata-provider-configuration.md)
+**Schedule days** defaults to 14 and controls PseudoTV scheduling and XMLTV exports. **Native guide days (Jellyfin)** defaults to three from 0.2.0.19 and limits how much PseudoTV data Jellyfin imports into its Live TV guide. Both settings accept 1 to 31 days. Jellyfin's own guide limit may shorten the native window further. A smaller native window gives Jellyfin fewer entries to import. The first refresh after reducing it may take longer while Jellyfin clears older entries. The native refresh also processes any other tuners configured in Jellyfin.
+
+Choose an explicit IANA or supported system timezone and the number of minutes of published programming to protect when regenerating a schedule. The default protected window is two hours. [Automatic channels](automatic-channels.md) · [Network channels](network-channel-generation.md) · [Provider settings](metadata-provider-configuration.md)
 
 ## Streaming and exports
 
