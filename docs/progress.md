@@ -15,6 +15,20 @@ The [0.2.0.20 public production preview](https://github.com/travismills82/Pseudo
   7.97 seconds. A new HLS encoder has ten seconds for its first packet
   before the four-second watchdog takes over. The regression runs in
   hosted native integration via `scripts/test-recovery.sh --hls-startup`.
+- PASS on the packaged source `a0f4eadd6b8ee7f1e2f96d2a8a430b804dc4cda3`
+  for 169 unit tests and both HLS regressions. The delayed-audio video
+  decoded in 7.92 seconds. An injected stall after startup recovered on
+  the original playlist in 4.79 seconds.
+- PASS for a Jellyfin 12.4.0 Web playback transition and staged catalogue
+  upgrade from 0.2.0.20, removal and rollback with lineup state preserved.
+- PASS for the dependency audit and byte-identical local and hosted
+  packages and SBOMs. ZIP SHA-256
+  `b35b13a90e2f361fe9835522b57521b090a64c50ab0344696e22abccd826daa9`.
+  [Hosted package](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47564707950) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47564707932)
+- PASS for hosted native integration, including the delayed-audio
+  startup regression and in-progress encoder stall.
+  [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47564707939)
 
 ## Public catalogue reset
 
