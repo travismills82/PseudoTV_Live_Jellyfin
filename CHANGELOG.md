@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0.17 (development)
+
+- Recover a stalled Live TV encoder with a station slate before it can close the viewer's HLS playlist. Log the encoder and muxer timeouts separately.
+
 ## 0.2.0.16 (production preview)
 
 - New Live TV sessions use the viewer's Jellyfin audio language preference when resolving each programme's audio track.

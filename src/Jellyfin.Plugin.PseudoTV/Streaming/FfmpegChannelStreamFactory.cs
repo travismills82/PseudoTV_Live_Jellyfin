@@ -24,6 +24,10 @@ namespace Jellyfin.Plugin.PseudoTV.Streaming;
 /// <summary>Owns bounded native tuner reservations and launches encoders only for active readers.</summary>
 public sealed class FfmpegChannelStreamFactory : IDisposable
 {
+    private static readonly TimeSpan TransportStallTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan HlsEncoderStallTimeout = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan HlsMuxerStallTimeout = TimeSpan.FromSeconds(30);
+
     private readonly IPseudoTvLineup _lineup;
     private readonly PseudoTvBroadcast _broadcast;
     private readonly SharedTvAccess _access;
@@ -187,6 +191,8 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         var cursor = _time.GetUtcNow();
         var transportOffset = TimeSpan.FromSeconds(1);
         var frame = TimeSpan.FromSeconds(1d / profile.FramesPerSecond);
+        var liveHls = sourceTime is not null;
+        var encoderStallTimeout = liveHls ? HlsEncoderStallTimeout : TransportStallTimeout;
         var viewer = viewerId == Guid.Empty ? null : _users.GetUserById(viewerId);
         var defaultSubtitles = profile.UseViewerSubtitlePreferences && viewerId != Guid.Empty
             ? new LiveSubtitleSettings { Mode = LiveSubtitleMode.ViewerPreference }
@@ -248,12 +254,15 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 Volatile.Write(ref _runtimeAcceleration, "Software fallback");
                 var rendered = AlignedElapsed(result.LastPcr, transportOffset, frame, duration);
                 var remaining = duration - rendered;
-                if (remaining >= frame)
+                if (remaining >= frame && !(liveHls && result.Stalled))
                 {
                     var backup = await RunAuthorized(channel, input, sourceId, acceleration, seek + rendered,
                         remaining, transportOffset + rendered, graphic).ConfigureAwait(false);
-                    result = new SegmentResult(backup.Passed, backup.LastPcr == TimeSpan.Zero ? result.LastPcr : backup.LastPcr,
-                        result.SentPackets || backup.SentPackets);
+                    result = backup with
+                    {
+                        LastPcr = backup.LastPcr == TimeSpan.Zero ? result.LastPcr : backup.LastPcr,
+                        SentPackets = result.SentPackets || backup.SentPackets
+                    };
                 }
             }
 
@@ -289,12 +298,12 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             {
                 using var subtitles = await PrepareSubtitles(source?.Subtitle, offset, length, lifetime.Token).ConfigureAwait(false);
                 var result = await RunSegment(ffmpeg, source, profile, mode, renderDevice, offset, length, timestamp, channel, graphic,
-                    continuity, output, lifetime.Token, subtitles).ConfigureAwait(false);
-                if (subtitles is not null && !result.Passed && !result.SentPackets)
+                    continuity, output, encoderStallTimeout, lifetime.Token, subtitles).ConfigureAwait(false);
+                if (subtitles is not null && !result.Passed && !result.SentPackets && !(liveHls && result.Stalled))
                 {
                     _logger.LogWarning("PseudoTV could not render live subtitles. Playing this programme without captions.");
                     return await RunSegment(ffmpeg, source, profile, mode, renderDevice, offset, length, timestamp, channel, graphic,
-                        continuity, output, lifetime.Token).ConfigureAwait(false);
+                        continuity, output, encoderStallTimeout, lifetime.Token).ConfigureAwait(false);
                 }
 
                 return result;
@@ -387,7 +396,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
-            stall.CancelAfter(TimeSpan.FromSeconds(15));
+            stall.CancelAfter(TransportStallTimeout);
             var initialization = await output.ReadInitializationAsync(stall.Token).ConfigureAwait(false);
             if (!initialize(initialization, output.VideoCodec))
             {
@@ -396,12 +405,17 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                stall.CancelAfter(TimeSpan.FromSeconds(15));
+                // Give the encoder time to replace a stalled programme input and emit a full fragment.
+                stall.CancelAfter(HlsMuxerStallTimeout);
                 if (!publish(await output.ReadFragmentAsync(stall.Token).ConfigureAwait(false)))
                 {
                     return;
                 }
             }
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested && stall.IsCancellationRequested)
+        {
+            throw new TimeoutException("The live HLS muxer stopped producing output.", exception);
         }
         finally
         {
@@ -584,7 +598,8 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
     private async Task<SegmentResult> RunSegment(
         string ffmpeg, VideoInput? input, NativeTvOptions profile, HardwareAcceleration acceleration, string renderDevice,
         TimeSpan seek, TimeSpan duration, TimeSpan transportOffset, ChannelDefinition channel, GraphicOverlay? graphic,
-        MpegTsContinuity continuity, System.IO.Pipelines.PipeWriter output, CancellationToken cancellationToken, LiveSubtitleFiles.RenderFile? subtitles = null)
+        MpegTsContinuity continuity, System.IO.Pipelines.PipeWriter output, TimeSpan encoderStallTimeout,
+        CancellationToken cancellationToken, LiveSubtitleFiles.RenderFile? subtitles = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var process = StartTracked(FfmpegArguments.Segment(ffmpeg, input, profile, acceleration, renderDevice,
@@ -602,7 +617,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             var stdout = process.StandardOutput.BaseStream;
             while (true)
             {
-                stallTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+                stallTimeout.CancelAfter(encoderStallTimeout);
                 var payload = output.GetMemory(packetCount)[..packetCount];
                 var count = await stdout.ReadAtLeastAsync(payload, packetCount, false, stallTimeout.Token).ConfigureAwait(false);
                 if (count == 0)
@@ -624,6 +639,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 output.Advance(count);
                 sentPackets = true;
                 waitingOnReader = true;
+                stallTimeout.CancelAfter(TransportStallTimeout);
                 var flushed = await output.FlushAsync(stallTimeout.Token).ConfigureAwait(false);
                 if (flushed.IsCanceled || flushed.IsCompleted)
                 {
@@ -633,13 +649,15 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
                 waitingOnReader = false;
             }
 
+            stallTimeout.CancelAfter(encoderStallTimeout);
             await process.WaitForExitAsync(stallTimeout.Token).ConfigureAwait(false);
             await Task.WhenAll(stderr, graphicWrite).ConfigureAwait(false);
             return new SegmentResult(process.ExitCode == 0, latestPcr, sentPackets);
         }
         catch (OperationCanceledException) when (!waitingOnReader && !cancellationToken.IsCancellationRequested && stallTimeout.IsCancellationRequested)
         {
-            return new SegmentResult(false, latestPcr, sentPackets);
+            _logger.LogWarning("A PseudoTV encoder stopped producing packets for {TimeoutSeconds} seconds.", encoderStallTimeout.TotalSeconds);
+            return new SegmentResult(false, latestPcr, sentPackets, Stalled: true);
         }
         finally
         {
@@ -732,7 +750,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
     internal void LogStreamError(Guid channelId, Type errorType)
         => _logger.LogWarning("PseudoTV channel {ChannelId} ended with {ErrorType}.", channelId, errorType.Name);
 
-    private sealed record SegmentResult(bool Passed, TimeSpan LastPcr, bool SentPackets);
+    private sealed record SegmentResult(bool Passed, TimeSpan LastPcr, bool SentPackets, bool Stalled = false);
 }
 
 public sealed record StreamDiagnostics(int Reservations, int ActiveReaders, int FfmpegProcesses, string HardwareAcceleration);

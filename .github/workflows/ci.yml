@@ -60,6 +60,7 @@ jobs:
           scripts/test-streaming.sh --native
           scripts/test-authorization.sh
           scripts/test-hls.sh
+          scripts/test-recovery.sh --hls
           scripts/test-artwork.sh
           scripts/test-graphics.sh
           scripts/test-recording.sh
