@@ -21,7 +21,7 @@ public sealed class RefreshAffiliationsTask(LineupCoordinator lineup, LibraryInd
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
         var settings = affiliations.State;
-        if (settings.EnableTvMaze || settings.EnableWikidata)
+        if (settings.HasEnabledProvider)
         {
             var library = await lineup.GetLibrary(cancellationToken).ConfigureAwait(false);
             var sharedLibraries = lineup.Options.SharedLibraryIds.ToHashSet();

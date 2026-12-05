@@ -44,6 +44,8 @@ public sealed class LibraryIndex : IDisposable
     private readonly AffiliationStore _affiliations;
     private readonly TvMazeNetworkProvider _tvMaze;
     private readonly WikidataDistributorProvider _wikidata;
+    private readonly TvdbAffiliationProvider _theTvdb;
+    private readonly ImdbCompanyProvider _imdb;
     private readonly object _changes = new();
     private readonly Dictionary<Guid, ChangeKind> _dirty = [];
     private bool _scanRequired = true;
@@ -55,18 +57,22 @@ public sealed class LibraryIndex : IDisposable
     private LibrarySnapshot _snapshot = LibrarySnapshot.Empty;
 
     internal LibraryIndex(ILibraryManager library, AffiliationStore affiliations, TvMazeNetworkProvider tvMaze,
-        WikidataDistributorProvider wikidata)
+        WikidataDistributorProvider wikidata, TvdbAffiliationProvider theTvdb, ImdbCompanyProvider imdb)
     {
         _library = library;
         _affiliations = affiliations;
         _tvMaze = tvMaze;
         _wikidata = wikidata;
+        _theTvdb = theTvdb;
+        _imdb = imdb;
         _library.ItemAdded += Invalidate;
         _library.ItemUpdated += Invalidate;
         _library.ItemRemoved += Invalidate;
     }
 
     public LibrarySnapshot Snapshot => Volatile.Read(ref _snapshot);
+    internal bool TheTvdbConfigured => _theTvdb.Configured;
+    internal bool ImdbConfigured => _imdb.Configured;
 
     public bool HasPendingChanges
     {
@@ -102,6 +108,8 @@ public sealed class LibraryIndex : IDisposable
             {
                 fullScan = previous.EnableTvMaze != affiliationSettings.EnableTvMaze
                     || previous.EnableWikidata != affiliationSettings.EnableWikidata
+                    || previous.EnableTheTvdb != affiliationSettings.EnableTheTvdb
+                    || previous.EnableImdb != affiliationSettings.EnableImdb
                     || !previous.Aliases.AsSpan().SequenceEqual(affiliationSettings.Aliases);
                 if (!fullScan)
                 {
@@ -116,7 +124,7 @@ public sealed class LibraryIndex : IDisposable
                 return Snapshot;
             }
 
-            var projection = new AffiliationProjection(affiliationSettings, _tvMaze, _wikidata);
+            var projection = new AffiliationProjection(affiliationSettings, _tvMaze, _wikidata, _theTvdb, _imdb);
             return fullScan ? Rebuild(roots, projection, cancellationToken) : Update(roots, dirty, projection, cancellationToken);
         }
         catch
@@ -187,7 +195,7 @@ public sealed class LibraryIndex : IDisposable
         Func<bool> mayAccessSharedLibraries, CancellationToken cancellationToken)
     {
         var settings = _affiliations.State;
-        if ((!settings.EnableTvMaze && !settings.EnableWikidata) || sharedLibraries.Count == 0 || snapshot.Truncated)
+        if (!settings.HasEnabledProvider || sharedLibraries.Count == 0 || snapshot.Truncated)
         {
             return false;
         }
@@ -196,9 +204,17 @@ public sealed class LibraryIndex : IDisposable
                 && item.Kind is MediaKind.Episode or MediaKind.Movie)
             .OrderByDescending(item => item.DateAdded).ThenBy(item => item.Id).ToArray();
         IReadOnlyList<TvMazeSeriesIds> changedSeries = [];
-        IReadOnlyList<WikidataMovieId> changedMovies = [];
+        IReadOnlyList<ImdbTitleId> changedMovies = [];
+        IReadOnlySet<TvdbTitle>? changedTvdb = null;
+        IReadOnlySet<ImdbTitleId>? changedImdb = null;
         try
         {
+            if (settings.EnableImdb)
+            {
+                changedImdb = await _imdb.RefreshAsync(eligible.SelectMany(ImdbTitleId.ForItem), cancellationToken,
+                    () => _affiliations.State.EnableImdb && mayAccessSharedLibraries()).ConfigureAwait(false);
+            }
+
             if (settings.EnableTvMaze)
             {
                 var series = eligible.Where(item => item.Kind == MediaKind.Episode && item.SeriesId.HasValue)
@@ -214,38 +230,49 @@ public sealed class LibraryIndex : IDisposable
             if (settings.EnableWikidata && _affiliations.State.EnableWikidata)
             {
                 var movies = eligible.Where(item => item.Kind == MediaKind.Movie)
-                    .Select(item => WikidataMovieId.From(item.ProviderIds)).OfType<WikidataMovieId>().ToArray();
+                    .Select(item => ImdbTitleId.From(item.ProviderIds)).OfType<ImdbTitleId>().ToArray();
                 if (movies.Length > 0)
                 {
                     changedMovies = await _wikidata.RefreshAsync(movies, cancellationToken,
                         () => _affiliations.State.EnableWikidata && mayAccessSharedLibraries()).ConfigureAwait(false);
                 }
             }
+
+            if (settings.EnableTheTvdb && _theTvdb.Configured)
+            {
+                var titles = eligible.Select(TvdbTitle.From).Where(title => title.HasValue).Select(title => title.GetValueOrDefault());
+                changedTvdb = await _theTvdb.RefreshAsync(titles, cancellationToken,
+                    () => _affiliations.State.EnableTheTvdb && mayAccessSharedLibraries()).ConfigureAwait(false);
+            }
         }
         finally
         {
             // A provider that completed before another request was canceled still changed its cache.
-            if (changedSeries.Count > 0 || changedMovies.Count > 0)
+            if (Changed())
             {
-                QueueExternalChanges(changedSeries, changedMovies);
+                QueueExternalChanges(changedSeries, changedMovies, changedTvdb, changedImdb);
             }
         }
 
-        return changedSeries.Count > 0 || changedMovies.Count > 0;
+        return Changed();
+
+        bool Changed() => changedSeries.Count > 0 || changedMovies.Count > 0 || changedTvdb is { Count: > 0 } || changedImdb is { Count: > 0 };
     }
 
-    private void QueueExternalChanges(IReadOnlyList<TvMazeSeriesIds> changedSeries, IReadOnlyList<WikidataMovieId> changedMovies)
+    private void QueueExternalChanges(IReadOnlyList<TvMazeSeriesIds> changedSeries, IReadOnlyList<ImdbTitleId> changedMovies,
+        IReadOnlySet<TvdbTitle>? changedTvdb, IReadOnlySet<ImdbTitleId>? changedImdb)
     {
         var seriesKeys = changedSeries.Select(ids => ids.Key).ToHashSet(StringComparer.Ordinal);
         var movieKeys = changedMovies.ToHashSet();
-        var revised = Snapshot.Items.Where(item => item.Kind switch
+        var revised = Snapshot.Items.Where(item => (item.Kind switch
             {
                 MediaKind.Episode => seriesKeys.Count > 0 && TvMazeSeriesIds.From(item.SeriesProviderIds) is { } ids
                     && seriesKeys.Contains(ids.Key),
-                MediaKind.Movie => movieKeys.Count > 0 && WikidataMovieId.From(item.ProviderIds) is { } ids
+                MediaKind.Movie => movieKeys.Count > 0 && ImdbTitleId.From(item.ProviderIds) is { } ids
                     && movieKeys.Contains(ids),
                 _ => false
-            })
+            }) || (changedTvdb is { Count: > 0 } && TvdbTitle.From(item) is { } title && changedTvdb.Contains(title))
+            || (changedImdb is { Count: > 0 } && ImdbTitleId.ForItem(item).Any(changedImdb.Contains)))
             .Select(item => item.Id).ToArray();
         lock (_changes)
         {

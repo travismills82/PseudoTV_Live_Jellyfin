@@ -4,6 +4,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" PrivateAssets="all" />
@@ -17,6 +18,9 @@
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationModels.cs" Link="Library/AffiliationModels.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationResolver.cs" Link="Library/AffiliationResolver.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/WikidataDistributorProvider.cs" Link="Library/WikidataDistributorProvider.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/AffiliationJson.cs" Link="Library/AffiliationJson.cs" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/Imdb*.cs" Link="Library/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Library/TvdbAffiliationProvider.cs" Link="Library/TvdbAffiliationProvider.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/HlsCache*.cs" Link="Streaming/%(Filename)%(Extension)" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/LiveSubtitleCues.cs" Link="Streaming/LiveSubtitleCues.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.PseudoTV/Streaming/LiveSubtitleFiles.cs" Link="Streaming/LiveSubtitleFiles.cs" />

@@ -51,3 +51,9 @@ including normalized adaptations. Wikidata's runtime structured claims are
 CC0 and retain the source item link.
 [TVmaze API licence](https://www.tvmaze.com/api#licensing) ·
 [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
+
+The optional TheTVDB and IMDb integrations use administrator-supplied
+access and data under their respective provider terms. The project does not
+bundle provider credentials or licensed title exports. The classification
+view attributes each provider and links to the source. [TheTVDB data licensing](https://www.thetvdb.com/api-information) ·
+[IMDb bulk data licensing](https://data.imdb.com/documentation/bulk-data-documentation/)

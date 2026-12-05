@@ -9,6 +9,7 @@ python3 "$project_root/tests/PseudoTV.IntegrationTests/smoke.py" "$test_root" "$
 python3 "$project_root/tests/PseudoTV.IntegrationTests/migration.py" "$test_root" "$test_port"
 python3 "$project_root/tests/PseudoTV.IntegrationTests/metadata.py" "$test_root" "$test_port"
 python3 "$project_root/tests/PseudoTV.IntegrationTests/networks.py" "$test_root" "$test_port"
+python3 "$project_root/tests/PseudoTV.IntegrationTests/licensed_metadata.py" "$test_root" "$test_port"
 if [[ "${PSEUDOTV_TEST_AUTOTUNE_LIFECYCLE:-0}" == 1 ]]; then
     python3 "$project_root/tests/PseudoTV.IntegrationTests/autotune_lifecycle.py" "$test_root" "$test_port"
 fi

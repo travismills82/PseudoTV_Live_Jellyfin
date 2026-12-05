@@ -392,12 +392,20 @@ export default function (view) {
 
     async function showNetworkSettings() {
         providerSettings = await api('Networks/Settings');
-        for (const name of ['EnableTvMaze', 'EnableWikidata']) {
-            networkSettings.elements[name].checked = providerSettings[name];
-        }
-        networkSettings.elements.Aliases.value = json(providerSettings.Aliases);
+        renderProviderSettings();
         networkSettings.hidden = false;
         renderNetworkGeneration();
+    }
+
+    const providerToggles = ['EnableTvMaze', 'EnableWikidata', 'EnableTheTvdb', 'EnableImdb'];
+
+    function renderProviderSettings() {
+        for (const name of providerToggles) {
+            networkSettings.elements[name].checked = providerSettings[name] ?? false;
+        }
+        networkSettings.elements.Aliases.value = json(providerSettings.Aliases);
+        query('[data-tvdb-setup]').hidden = providerSettings.TheTvdbConfigured;
+        query('[data-imdb-setup]').hidden = providerSettings.ImdbConfigured;
     }
 
     function clearNetworkPreview() {
@@ -414,11 +422,12 @@ export default function (view) {
         run(async () => {
             const fields = networkSettings.elements;
             providerSettings = await api('Networks/Settings', 'PUT', {
-                Revision: providerSettings.Revision, EnableTvMaze: fields.EnableTvMaze.checked,
-                EnableWikidata: fields.EnableWikidata.checked, Aliases: JSON.parse(fields.Aliases.value)
+                Revision: providerSettings.Revision, Aliases: JSON.parse(fields.Aliases.value),
+                ...Object.fromEntries(providerToggles.map(name => [name, fields[name].checked]))
             });
+            renderProviderSettings();
             clearNetworkPreview();
-        }, 'Metadata settings saved. Lookups run during a library or lineup refresh.');
+        }, 'Metadata settings saved. Providers run during the scheduled enrichment task.');
     });
 
     networkGeneration.addEventListener('submit', event => {
@@ -476,9 +485,11 @@ export default function (view) {
                 enumValue(evidence.Confidence, ['Unverified', 'Inferred', 'Verified']),
                 enumValue(evidence.Granularity, ['Unknown', 'Movie', 'Series', 'Season', 'Episode']), identity
             ].filter(Boolean).join(' · '));
-            if (/^https:\/\/www\.(tvmaze\.com\/shows\/|wikidata\.org\/wiki\/)/.test(evidence.SourceId ?? '')) {
+            const sourceUrl = evidence.SourceId ?? '';
+            if (/^https:\/\/www\.(tvmaze\.com\/shows\/|wikidata\.org\/wiki\/)/.test(sourceUrl)
+                || /^https:\/\/(thetvdb\.com\/\?tab=(movie|series)&id=\d+|www\.imdb\.com\/title\/tt\d{7,12}\/companycredits\/)$/u.test(sourceUrl)) {
                 const source = element('a', 'Source');
-                source.href = evidence.SourceId;
+                source.href = sourceUrl;
                 source.target = '_blank';
                 source.rel = 'noopener noreferrer';
                 row.append(document.createTextNode(' · '), source);

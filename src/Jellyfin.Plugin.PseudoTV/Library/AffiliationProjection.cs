@@ -6,13 +6,14 @@ using PseudoTV.Core;
 namespace Jellyfin.Plugin.PseudoTV.Library;
 
 internal sealed class AffiliationProjection(AffiliationSettings settings, TvMazeNetworkProvider tvMaze,
-    WikidataDistributorProvider wikidata)
+    WikidataDistributorProvider wikidata, TvdbAffiliationProvider theTvdb, ImdbCompanyProvider imdb)
 {
     private readonly AffiliationResolver _resolver = new(settings);
     private readonly Dictionary<Guid, AffiliationLevel> _levels = [];
     private readonly Dictionary<Guid, Dictionary<string, string>> _ids = [];
     private readonly Dictionary<(Guid, int?), MediaAffiliation[]> _providerEvidence = [];
-    private readonly Dictionary<WikidataMovieId, MediaAffiliation[]> _distributors = [];
+    private readonly Dictionary<ImdbTitleId, MediaAffiliation[]> _distributors = [];
+    private readonly Dictionary<(ImdbTitleId, MediaAffiliationGranularity), MediaAffiliation[]> _imdbCredits = [];
 
     internal AffiliationSettings Settings { get; } = settings;
 
@@ -36,6 +37,20 @@ internal sealed class AffiliationProjection(AffiliationSettings settings, TvMaze
         MediaAffiliation[] provider = series is not null && Settings.EnableTvMaze
             ? GetTvEvidence(series.Id, season?.IndexNumber ?? media.SeasonNumber, seriesProviderIds)
             : item is Movie && Settings.EnableWikidata ? GetDistributorEvidence(providerIds) : [];
+        if (Settings.EnableTheTvdb && (series is null || provider.Length == 0)
+            && TvdbTitle.From(media.Kind, media.Kind == MediaKind.Episode ? seriesProviderIds : providerIds) is { } tvdbTitle)
+        {
+            provider = FillMissingRoles(provider, theTvdb.GetCached(tvdbTitle));
+        }
+
+        if (Settings.EnableImdb && item is Movie or Episode)
+        {
+            var direct = GetImdbCredits(providerIds,
+                item is Movie ? MediaAffiliationGranularity.Movie : MediaAffiliationGranularity.Episode);
+            var seriesClaims = series is null ? [] : GetImdbCredits(seriesProviderIds, MediaAffiliationGranularity.Series);
+            provider = FillMissingRoles(provider, FillMissingRoles(direct, seriesClaims));
+        }
+
         var (affiliations, conflicts) = _resolver.Resolve(levels, provider);
         if (conflicts.Length > 0)
         {
@@ -128,7 +143,7 @@ internal sealed class AffiliationProjection(AffiliationSettings settings, TvMaze
 
     private MediaAffiliation[] GetDistributorEvidence(IReadOnlyDictionary<string, string> providerIds)
     {
-        if (WikidataMovieId.From(providerIds) is not { } id)
+        if (ImdbTitleId.From(providerIds) is not { } id)
         {
             return [];
         }
@@ -152,4 +167,26 @@ internal sealed class AffiliationProjection(AffiliationSettings settings, TvMaze
 
         return distributors;
     }
+
+    private MediaAffiliation[] GetImdbCredits(IReadOnlyDictionary<string, string> ids, MediaAffiliationGranularity granularity)
+    {
+        if (ImdbTitleId.From(ids) is not { } id)
+        {
+            return [];
+        }
+
+        var key = (id, granularity);
+        if (!_imdbCredits.TryGetValue(key, out var credits))
+        {
+            credits = imdb.GetCached(id).Select(credit => credit with { Granularity = granularity }).ToArray();
+            _imdbCredits.Add(key, credits);
+        }
+
+        return credits;
+    }
+
+    // Keep existing provider evidence for each populated role when additional sources are enabled.
+    private static MediaAffiliation[] FillMissingRoles(MediaAffiliation[] existing, MediaAffiliation[] fallback)
+        => existing.Length == 0 ? fallback : fallback.Length == 0 ? existing
+            : [.. existing, .. fallback.Where(candidate => !existing.Any(claim => claim.Kind == candidate.Kind))];
 }

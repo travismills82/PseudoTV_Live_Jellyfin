@@ -8,8 +8,12 @@ public sealed record AffiliationSettings
     public long Revision { get; init; }
     public bool EnableTvMaze { get; init; }
     public bool EnableWikidata { get; init; }
+    public bool EnableTheTvdb { get; init; }
+    public bool EnableImdb { get; init; }
     public MediaAffiliationAlias[] Aliases { get; init; } = [];
     public AffiliationOverride[] Overrides { get; init; } = [];
+
+    internal bool HasEnabledProvider => EnableTvMaze || EnableWikidata || EnableTheTvdb || EnableImdb;
 }
 
 public sealed record AffiliationOverride(Guid ItemId, MediaAffiliationKind[] Roles, MediaAffiliation[] Values)

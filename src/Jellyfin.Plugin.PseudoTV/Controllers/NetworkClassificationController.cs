@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.PseudoTV.Controllers;
 [ApiController]
 [Authorize(Policy = Policies.RequiresElevation)]
 [Route("PseudoTV/Networks")]
-public sealed class NetworkClassificationController(LineupCoordinator lineup, AffiliationStore store, TimeProvider clock)
+public sealed class NetworkClassificationController(LineupCoordinator lineup, AffiliationStore store, LibraryIndex index, TimeProvider clock)
     : ControllerBase
 {
     [HttpGet("Settings")]
@@ -21,8 +21,15 @@ public sealed class NetworkClassificationController(LineupCoordinator lineup, Af
     public Task<ActionResult> SaveSettings(NetworkProviderRequest request, CancellationToken cancellationToken)
     {
         var previous = store.State;
-        return Save(previous with { Revision = request.Revision, EnableTvMaze = request.EnableTvMaze, EnableWikidata = request.EnableWikidata, Aliases = request.Aliases },
-            cancellationToken);
+        return Save(previous with
+        {
+            Revision = request.Revision,
+            EnableTvMaze = request.EnableTvMaze,
+            EnableWikidata = request.EnableWikidata,
+            EnableTheTvdb = request.EnableTheTvdb ?? previous.EnableTheTvdb,
+            EnableImdb = request.EnableImdb ?? previous.EnableImdb,
+            Aliases = request.Aliases
+        }, cancellationToken);
     }
 
     [HttpGet("Items/{id:guid}")]
@@ -198,9 +205,11 @@ public sealed class NetworkClassificationController(LineupCoordinator lineup, Af
         }
     }
 
-    private static object SettingsView(AffiliationSettings settings) => new
+    private object SettingsView(AffiliationSettings settings) => new
     {
-        settings.Revision, settings.EnableTvMaze, settings.EnableWikidata, settings.Aliases, OverrideCount = settings.Overrides.Length
+        settings.Revision, settings.EnableTvMaze, settings.EnableWikidata, settings.EnableTheTvdb, settings.EnableImdb,
+        TheTvdbConfigured = index.TheTvdbConfigured, ImdbConfigured = index.ImdbConfigured,
+        settings.Aliases, OverrideCount = settings.Overrides.Length
     };
 
     private static bool HasReleaseEvidence(MediaItem item) => item.Affiliations.Any(evidence => MediaAffiliations.IsVerified(evidence)
@@ -218,7 +227,8 @@ public enum NetworkOverrideScope { Item, Season, Series }
 
 public enum NetworkOverrideMode { Assign, Suppress, RemoveOverride }
 
-public sealed record NetworkProviderRequest(long Revision, bool EnableTvMaze, bool EnableWikidata, MediaAffiliationAlias[] Aliases);
+public sealed record NetworkProviderRequest(long Revision, bool EnableTvMaze, bool EnableWikidata, MediaAffiliationAlias[] Aliases,
+    bool? EnableTheTvdb = null, bool? EnableImdb = null);
 
 public sealed record NetworkOverrideRequest(long Revision, Guid ItemId, NetworkOverrideScope Scope, MediaAffiliationKind Kind,
     NetworkOverrideMode Mode, string? Name, string? CountryCode);

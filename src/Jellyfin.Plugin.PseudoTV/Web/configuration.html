@@ -292,7 +292,11 @@
               <p>Local classification uses explicit relationship tags. External lookups send provider IDs for eligible items and run in the background.</p>
               <label><input name="EnableTvMaze" type="checkbox"> TVmaze for original TV networks and streaming outlets by season</label>
               <label><input name="EnableWikidata" type="checkbox"> Wikidata for documented movie distributors</label>
-              <p>Sources licensed under <a href="https://www.tvmaze.com/api" target="_blank" rel="noopener noreferrer">TVmaze API terms (CC BY-SA 4.0)</a> and <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener noreferrer">Wikidata (CC0)</a>.</p>
+              <label><input name="EnableTheTvdb" type="checkbox"> TheTVDB for original TV networks and movie company credits</label>
+              <p data-tvdb-setup hidden>TheTVDB requires a licensed v4 API key. <a href="https://github.com/travismills82/PseudoTV_Live_Jellyfin/blob/main/docs/metadata-provider-configuration.md#thetvdb" target="_blank" rel="noopener noreferrer">TheTVDB setup</a></p>
+              <label><input name="EnableImdb" type="checkbox"> IMDb for production and distributor credits from a licensed local export</label>
+              <p data-imdb-setup hidden>IMDb requires a local company-credits export. <a href="https://github.com/travismills82/PseudoTV_Live_Jellyfin/blob/main/docs/metadata-provider-configuration.md#imdb" target="_blank" rel="noopener noreferrer">IMDb setup</a></p>
+              <p>Sources include <a href="https://www.tvmaze.com/api" target="_blank" rel="noopener noreferrer">TVmaze (CC BY-SA 4.0)</a>, <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener noreferrer">Wikidata (CC0)</a>, <a href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">TheTVDB</a> and <a href="https://www.imdb.com/" target="_blank" rel="noopener noreferrer">IMDb</a>.</p>
               <p><label>Network aliases <textarea name="Aliases" rows="4" maxlength="262144"></textarea></label></p>
               <p>Enter a JSON list of aliases with Kind, Name, CanonicalName and optional EntityId. The relationship Kind keeps similarly named studios and networks separate.</p>
               <div class="pseudotv-actions"><button class="raised button-submit" is="emby-button" type="submit">Save metadata settings</button></div>

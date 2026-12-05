@@ -149,8 +149,8 @@ public sealed class WikidataDistributorProviderTests
         using var provider = fixture.Create(handler);
         var titleAndInvalidId = new Dictionary<string, string> { ["Title"] = "Fixture title", ["Imdb"] = "tt000001;" };
         var contradictoryIds = new Dictionary<string, string> { ["Imdb"] = First, ["IMDB"] = Second };
-        Assert.Null(WikidataMovieId.From(titleAndInvalidId));
-        Assert.Null(WikidataMovieId.From(contradictoryIds));
+        Assert.Null(ImdbTitleId.From(titleAndInvalidId));
+        Assert.Null(ImdbTitleId.From(contradictoryIds));
         Assert.Empty(await provider.RefreshAsync([], CancellationToken.None));
 
         using var aborted = new CancellationTokenSource();
@@ -176,8 +176,8 @@ public sealed class WikidataDistributorProviderTests
         Assert.Single(handler.Requests);
     }
 
-    private static WikidataMovieId Id(string value) =>
-        Assert.IsType<WikidataMovieId>(WikidataMovieId.From(new Dictionary<string, string> { ["Imdb"] = value }));
+    private static ImdbTitleId Id(string value) =>
+        Assert.IsType<ImdbTitleId>(ImdbTitleId.From(new Dictionary<string, string> { ["Imdb"] = value }));
 
     private static HttpResponseMessage Results(params Dictionary<string, object>[] rows) =>
         new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new { results = new { bindings = rows } })) };

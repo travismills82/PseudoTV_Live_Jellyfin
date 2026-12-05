@@ -4,23 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace Jellyfin.Plugin.PseudoTV.Library;
 
-internal sealed record WikidataMovieId
-{
-    private WikidataMovieId(string imdb) => Imdb = imdb;
-
-    internal string Imdb { get; }
-
-    internal static WikidataMovieId? From(IReadOnlyDictionary<string, string> providerIds)
-    {
-        var candidates = providerIds.Where(pair => pair.Key.Equals("Imdb", StringComparison.OrdinalIgnoreCase))
-            .Select(pair => pair.Value?.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).Take(2).ToArray();
-        return candidates is [string id] && IsValid(id) ? new WikidataMovieId(id) : null;
-    }
-
-    internal static bool IsValid(string? value) => value is { Length: >= 9 and <= 14 }
-        && value.StartsWith("tt", StringComparison.Ordinal) && value[2..].All(char.IsAsciiDigit);
-}
-
 internal sealed record WikidataDistributorEvidence(string Name, string EntityId, string AttributionUrl, DateTimeOffset ObservedAt,
     bool IsStreamingOutlet);
 
@@ -65,7 +48,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
         _state = ReadCache();
     }
 
-    internal IReadOnlyList<WikidataDistributorEvidence> GetCached(WikidataMovieId id)
+    internal IReadOnlyList<WikidataDistributorEvidence> GetCached(ImdbTitleId id)
     {
         var state = Volatile.Read(ref _state);
         if (!state.Entries.TryGetValue(id.Imdb, out var found) || found.Work is not { } work
@@ -79,7 +62,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
             new WikidataDistributorEvidence(item.Name, item.Id, link, found.ObservedAt, item.IsStreamingOutlet)).ToArray();
     }
 
-    internal async Task<IReadOnlyList<WikidataMovieId>> RefreshAsync(IEnumerable<WikidataMovieId> requested,
+    internal async Task<IReadOnlyList<ImdbTitleId>> RefreshAsync(IEnumerable<ImdbTitleId> requested,
         CancellationToken cancellationToken, Func<bool>? isAuthorized = null)
     {
         await _refresh.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -152,7 +135,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
         }
     }
 
-    private async Task<(CacheEntry[] Entries, DateTimeOffset NextRequest)> Lookup(WikidataMovieId[] ids,
+    private async Task<(CacheEntry[] Entries, DateTimeOffset NextRequest)> Lookup(ImdbTitleId[] ids,
         CancellationToken cancellationToken, Func<bool>? isAuthorized)
     {
         var values = string.Join(' ', ids.Select(id => "\"" + id.Imdb + "\""));
@@ -212,7 +195,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
         var document = JsonSerializer.Deserialize<ResponseDocument>(payload.GetBuffer().AsSpan(0, (int)payload.Length), JsonOptions);
         if (document?.Results?.Bindings is not { Length: <= MaximumRows } rows
             || rows.Any(row => row is not { Imdb.Type: "literal", Imdb.Value: not null, Work.Type: "uri" }
-                || !WikidataMovieId.IsValid(row.Imdb.Value) || DecodeEntity(row.Work?.Value) is null))
+                || !ImdbTitleId.IsValid(row.Imdb.Value) || DecodeEntity(row.Work?.Value) is null))
         {
             throw new JsonException("Wikidata returned an incomplete movie response.");
         }
@@ -221,7 +204,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
         return (ids.Select(id => CreateEntry(id, grouped[id.Imdb], now)).ToArray(), now + _requestSpacing);
     }
 
-    private static CacheEntry CreateEntry(WikidataMovieId id, IEnumerable<ResponseRow> rows, DateTimeOffset observedAt)
+    private static CacheEntry CreateEntry(ImdbTitleId id, IEnumerable<ResponseRow> rows, DateTimeOffset observedAt)
     {
         var matches = rows.GroupBy(row => DecodeEntity(row.Work!.Value), StringComparer.Ordinal).Take(2).ToArray();
         if (matches is [var match] && match.Key is { } work)
@@ -262,7 +245,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
                 {
                     var now = _clock.GetUtcNow();
                     var entries = stored.Entries.Where(entry => entry is { Distributors: not null }
-                            && WikidataMovieId.IsValid(entry.Imdb)
+                            && ImdbTitleId.IsValid(entry.Imdb)
                             && entry.ObservedAt <= now && entry.ExpiresAt > entry.ObservedAt
                             && entry.ExpiresAt - entry.ObservedAt <= PositiveLifetime
                             && entry.Distributors.Length <= MaximumDistributorsPerMovie
@@ -272,7 +255,7 @@ internal sealed class WikidataDistributorProvider : IDisposable
                         .DistinctBy(entry => entry.Imdb).Take(MaximumCacheEntries)
                         .ToDictionary(entry => entry.Imdb, StringComparer.Ordinal);
                     return new CacheState(entries, stored.NextRequest <= now + MaximumBackoff ? stored.NextRequest : now,
-                        WikidataMovieId.IsValid(stored.LastSearched) ? stored.LastSearched : null);
+                        ImdbTitleId.IsValid(stored.LastSearched) ? stored.LastSearched : null);
                 }
             }
         }
