@@ -2,6 +2,27 @@
 
 The [0.2.0.16 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.16) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release qualification](qualification-0.2.0.15.md).
 
+## HLS encoder stall recovery
+
+Wholphin 1.1.2 on Fire TV reported HTTP 404 after about eight hours of
+playback. The server recorded an HLS worker cancellation and closed its
+tuner reservation eight seconds before the client error. The logs did not
+capture the first cause of the gap in muxer output.
+
+- FAIL on the exact 0.2.0.16 release. Pausing a synthetic programme encoder
+  returned HTTP 404 on the same media playlist after 15.47 seconds.
+- PASS on 0.2.0.17. The same fault caused the encoder to switch to a slate.
+  The existing playlist advanced and delivered a decodable fragment in
+  5.00 seconds. Viewer disconnect reclaimed the workers.
+- PASS for HLS cache retention, access revocation, cross-user denial and
+  idle cleanup. Native MPEG-TS also recovered from a missing source and a
+  terminated encoder. Decoded MPEG-TS and fMP4 passed mixed-codec transitions.
+- PASS for the local Release build and all 164 unit tests. The tested ZIP
+  was built from `4e60daa6f27cae09bb49b4140776c0c5bbc7b886` and its
+  SHA-256 is `c2beedb3cec516bbcb12422addcfa1a6b76d4841b7aa1df4f4681ec371fff982`.
+- Physical Wholphin on Fire TV is NOT TESTED. This checkpoint is a local
+  candidate. The 24-hour qualification remains DEFERRED.
+
 ## Live TV viewer preferences preview
 
 Version 0.2.0.16 uses Jellyfin's audio preference when tuning and adds an
