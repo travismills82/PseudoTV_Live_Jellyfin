@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0.18 (development)
+## 0.2.0.18 (production preview)
 
 - Add optional TheTVDB v4 network and company enrichment and local licensed IMDb company credits in **Networks & streaming → Metadata enrichment**.
 

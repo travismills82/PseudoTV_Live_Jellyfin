@@ -16,7 +16,7 @@ The plugin runs inside Jellyfin and uses Jellyfin's FFmpeg installation. Your ex
 
 ## Install
 
-**Version 0.2.0.17 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.17.md)
+**Version 0.2.0.18 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.18.md)
 
 1. Sign in as a Jellyfin administrator. Open **Dashboard → Plugins → Manage Repositories**.
 2. Choose **New Repository**. Set **Repository Name** to `PseudoTV Live for Jellyfin`, paste the URL below into **Repository URL**, and select **Add**.
@@ -54,7 +54,7 @@ These are captures of the functioning plugin with synthetic libraries. The [full
 
 1. In the plugin toolbar, select **Settings** to open **Configuration**. Under **Scheduling and programme guide**, select your movie, television and music libraries under **Shared libraries**, then turn on **Enable native Live TV**. Share only libraries whose content can be accessed by every enabled Jellyfin account. Turn on **Display authorized programme details in the Jellyfin guide** if you want titles and artwork in the native guide.
 2. Under **Autotune**, choose **Channel categories**, **Media types**, and any **Include libraries** or **Exclude libraries** filters. Start with **Genres**, **Original television networks**, **Streaming-service TV**, **Streaming-service movies** and **Movie studios**. Keep **Add new automatic channels during refresh** enabled to let eligible new channels appear as Jellyfin's library changes. Select **Save settings**.
-3. In **Network and Streaming Channels**, choose the network and streaming sources for the lineup. The optional **TVmaze** and **Wikidata** switches enrich eligible items using public provider IDs in the background. Save metadata and lineup settings separately. **Preview network channels** lists the proposed stations and representative programmes.
+3. In **Network and Streaming Channels**, choose the network and streaming sources for the lineup. Optional metadata enrichment uses TVmaze, Wikidata, TheTVDB or a licensed local IMDb export. Save metadata and lineup settings separately. **Preview network channels** lists the proposed stations and representative programmes. [Provider setup](docs/metadata-provider-configuration.md)
 4. In **Channel Manager**, select **Preview Autotune**, review the lineup, and select **Create proposed channels**. Use **Create channel** for a custom station. In **Diagnostics**, select **Refresh Jellyfin guide** when the lineup is ready.
 5. Open **Live TV → Channels** or **Live TV → Guide** in Jellyfin, then pick a station. Playback starts at the scheduled position in the current programme.
 
@@ -70,7 +70,7 @@ New installations start numbering at **1**, skip numbers already assigned within
 
 ### Network and streaming channels
 
-PseudoTV classifies your local media using explicit Jellyfin metadata and optional TVmaze and Wikidata enrichment. Original-network evidence identifies a broadcaster that first aired a programme or season. Original streaming evidence identifies its release service. Studio credits identify production companies, and distributor credits describe who brought a film to an audience. Historical affiliations and current regional streaming availability each require their own evidence. Aliases and manual corrections keep the resulting classifications understandable, and persistent caches let provider lookups run outside playback. [Network classification](docs/network-classification.md) · [Metadata enrichment](docs/metadata-enrichment.md)
+PseudoTV classifies your local media using explicit Jellyfin metadata and optional provider enrichment. Original-network evidence identifies a broadcaster that first aired a programme or season. Original streaming evidence identifies its release service. Studio credits identify production companies, and distributor credits describe who brought a film to an audience. Historical affiliations and current regional streaming availability each require their own evidence. Aliases and manual corrections keep the resulting classifications understandable, and persistent caches let provider lookups run outside playback. [Network classification](docs/network-classification.md) · [Metadata enrichment](docs/metadata-enrichment.md)
 
 Depending on your library and available evidence, you may see local stations such as **Nickelodeon**, **Cartoon Network**, **Disney Channel**, **HBO**, **AMC**, **Netflix Movies**, **Netflix TV**, **Prime Video Movies**, **Prime Video TV**, **Apple TV+** and movie studio channels. PseudoTV only plays media available in your Jellyfin libraries. Subscription streams and actual cable feeds require their own services.
 
@@ -92,7 +92,7 @@ Native DVR support passed isolated testing. Provision a dedicated administrator-
 | --- | --- |
 | Jellyfin server | **12.4.0** with plugin ABI **12.4.0.0** and **.NET 10** |
 | Stock Jellyfin Web | Tested administration, native guide and playback |
-| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.17 is **NOT TESTED**. |
+| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.18 is **NOT TESTED**. |
 | Streaming | Tested Intel VA-API and software streaming, including fallback |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE |
 
@@ -135,4 +135,4 @@ The Android timing measures the server-side playback report. Hardware, library s
 
 PseudoTV Live for Jellyfin is an independently maintained port of the original [PseudoTV Live project](https://github.com/PseudoTV/PseudoTV_Live) for [Jellyfin](https://jellyfin.org/). It is distributed under GPL-3.0-or-later. Network and service names identify affiliations in your media metadata. [License](LICENSE) · [Notices](NOTICE) · [Authors](AUTHORS.md) · [Third-party licenses](THIRD_PARTY_LICENSES.md)
 
-Optional metadata comes from [TVmaze](https://www.tvmaze.com/api) and [Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access). Their data terms and attribution are described in [provider configuration](docs/metadata-provider-configuration.md).
+Optional metadata providers include TVmaze, Wikidata, TheTVDB and IMDb. [Provider configuration and attribution](docs/metadata-provider-configuration.md)

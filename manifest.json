@@ -8,6 +8,14 @@
     "category": "Live TV",
     "versions": [
       {
+        "version": "0.2.0.18",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.18/PseudoTV.Live.Jellyfin-0.2.0.18.zip",
+        "checksum": "f793858d0a339b0a6660dd77b0e7246f",
+        "timestamp": "2026-12-05T17:18:09+00:00",
+        "changelog": "Adds optional TheTVDB v4 network and movie company enrichment and licensed local IMDb production and distributor credits. Both providers default to off."
+      },
+      {
         "version": "0.2.0.17",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.17/PseudoTV.Live.Jellyfin-0.2.0.17.zip",

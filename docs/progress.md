@@ -1,8 +1,8 @@
 # Development progress
 
-The [0.2.0.17 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.17) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release notes](releases/0.2.0.16.md).
+The [0.2.0.18 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.18) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release notes](releases/0.2.0.17.md).
 
-## TheTVDB and IMDb development checkpoint
+## TheTVDB and IMDb preview
 
 - PASS on a clean 0.2.0.18 Release build with 168 unit tests. Source
   `d5bc48936ef28217aef05f06a37cb12146f3708e` produced the verified ZIP
@@ -17,8 +17,14 @@ The [0.2.0.17 public production preview](https://github.com/travismills82/Pseudo
   studio and distributor credits. Disabling IMDb removed its evidence.
   Stock Jellyfin Web also passed native guide and HLS playback across a
   scheduled boundary.
-- The licensed IMDb production export is NOT TESTED. The catalogue still
-  serves the 0.2.0.17 production preview. See the [provider setup](metadata-provider-configuration.md).
+- PASS for a staged catalogue install of 0.2.0.17, upgrade to 0.2.0.18,
+  removal and rollback. The synthetic channel configuration was preserved.
+- PASS for the hosted package and dependency audit. The unauthenticated
+  public ZIP and CycloneDX SBOM matched the tested local artifacts byte for
+  byte. Jellyfin catalogue MD5 `f793858d0a339b0a6660dd77b0e7246f`.
+  [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47546873815) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47546873298)
+- The licensed IMDb production export is NOT TESTED. See [provider setup](metadata-provider-configuration.md).
 
 ## HLS encoder stall recovery
 
