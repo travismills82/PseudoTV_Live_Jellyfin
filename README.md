@@ -16,7 +16,7 @@ The plugin runs inside Jellyfin and uses Jellyfin's FFmpeg installation. Your ex
 
 ## Install
 
-**Version 0.2.0.16 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.16.md)
+**Version 0.2.0.17 targets Jellyfin 12.4.0, plugin ABI 12.4.0.0, and the .NET 10 runtime.** Check your server version in its Dashboard before installing. [Production-preview release notes](docs/releases/0.2.0.17.md)
 
 1. Sign in as a Jellyfin administrator. Open **Dashboard → Plugins → Manage Repositories**.
 2. Choose **New Repository**. Set **Repository Name** to `PseudoTV Live for Jellyfin`, paste the URL below into **Repository URL**, and select **Add**.
@@ -92,7 +92,7 @@ Native DVR support passed isolated testing. Provision a dedicated administrator-
 | --- | --- |
 | Jellyfin server | **12.4.0** with plugin ABI **12.4.0.0** and **.NET 10** |
 | Stock Jellyfin Web | Tested administration, native guide and playback |
-| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.16 is **NOT TESTED**. |
+| Official Jellyfin Android 2.7.3 | Physical playback passed on 0.2.0.14. Physical playback on 0.2.0.17 is **NOT TESTED**. |
 | Streaming | Tested Intel VA-API and software streaming, including fallback |
 | Other physical clients | NOT TESTED — OUTSIDE REQUIRED QUALIFICATION SCOPE |
 

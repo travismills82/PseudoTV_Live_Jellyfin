@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0.17 (development)
+## 0.2.0.17 (production preview)
 
 - Recover a stalled Live TV encoder with a station slate before it can close the viewer's HLS playlist. Log the encoder and muxer timeouts separately.
 

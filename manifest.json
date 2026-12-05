@@ -8,6 +8,14 @@
     "category": "Live TV",
     "versions": [
       {
+        "version": "0.2.0.17",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.17/PseudoTV.Live.Jellyfin-0.2.0.17.zip",
+        "checksum": "78b234569ed2aa7259980d58f878c956",
+        "timestamp": "2026-12-05T16:36:58+00:00",
+        "changelog": "A stalled programme encoder now gives way to a station slate while the existing HLS playlist stays open. Encoder stalls and HLS muxer timeouts have distinct diagnostics."
+      },
+      {
         "version": "0.2.0.16",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.16/PseudoTV.Live.Jellyfin-0.2.0.16.zip",

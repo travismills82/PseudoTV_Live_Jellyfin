@@ -1,6 +1,6 @@
 # Development progress
 
-The [0.2.0.16 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.16) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release qualification](qualification-0.2.0.15.md).
+The [0.2.0.17 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.17) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release notes](releases/0.2.0.16.md).
 
 ## HLS encoder stall recovery
 
@@ -20,8 +20,15 @@ capture the first cause of the gap in muxer output.
 - PASS for the local Release build and all 164 unit tests. The tested ZIP
   was built from `4e60daa6f27cae09bb49b4140776c0c5bbc7b886` and its
   SHA-256 is `c2beedb3cec516bbcb12422addcfa1a6b76d4841b7aa1df4f4681ec371fff982`.
-- Physical Wholphin on Fire TV is NOT TESTED. This checkpoint is a local
-  candidate. The 24-hour qualification remains DEFERRED.
+- PASS for a staged catalogue install of 0.2.0.16, upgrade to 0.2.0.17,
+  removal and rollback with the synthetic channel configuration preserved.
+- PASS for the hosted package and dependency audit. The unauthenticated
+  public ZIP and CycloneDX SBOM matched the tested local artifacts byte for
+  byte. Jellyfin catalogue MD5 `78b234569ed2aa7259980d58f878c956`.
+  [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47542875222) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47542876171)
+- Physical Wholphin on Fire TV and the production upgrade are NOT TESTED
+  for 0.2.0.17. The 24-hour qualification remains DEFERRED.
 
 ## Live TV viewer preferences preview
 
