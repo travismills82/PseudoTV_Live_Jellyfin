@@ -24,6 +24,12 @@ The [0.2.0.18 public production preview](https://github.com/travismills82/Pseudo
   byte. Jellyfin catalogue MD5 `f793858d0a339b0a6660dd77b0e7246f`.
   [Release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47546873815) ·
   [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47546873298)
+- PASS for the stock **Update Plugins** task using the public catalogue.
+  Isolated Jellyfin upgraded 0.2.0.17 to 0.2.0.18 and preserved all four
+  channel configurations after restart. The guide and both new dashboard
+  options loaded, and the installed assemblies matched the public ZIP.
+  The published build also passed the scheduled IMDb enrichment and
+  disablement test. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47546873219)
 - The licensed IMDb production export is NOT TESTED. See [provider setup](metadata-provider-configuration.md).
 
 ## HLS encoder stall recovery
