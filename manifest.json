@@ -8,6 +8,14 @@
     "category": "Live TV",
     "versions": [
       {
+        "version": "0.2.0.19",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.19/PseudoTV.Live.Jellyfin-0.2.0.19.zip",
+        "checksum": "85e3ad55cd870cca018513d57723f135",
+        "timestamp": "2026-12-05T18:55:20+00:00",
+        "changelog": "Applies a lower automatic channel limit to existing stations without deleting their settings. Adds an adjustable native guide window that defaults to three days for faster refreshes."
+      },
+      {
         "version": "0.2.0.18",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.18/PseudoTV.Live.Jellyfin-0.2.0.18.zip",

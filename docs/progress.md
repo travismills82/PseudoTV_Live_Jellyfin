@@ -1,6 +1,6 @@
 # Development progress
 
-The [0.2.0.18 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.18) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release notes](releases/0.2.0.17.md).
+The [0.2.0.19 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.19) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.19.md).
 
 ## Automatic channel limit and native guide window
 
@@ -26,7 +26,7 @@ The [0.2.0.18 public production preview](https://github.com/travismills82/Pseudo
 - The native import defaults to three days. The 14-day PseudoTV schedule
   and XMLTV horizon are independently configurable. [Native guide measurements](performance-report.md#native-guide-refresh-window-02019)
 - Production and physical Android runtime qualification for 0.2.0.19 are
-  NOT TESTED. The package is a development checkpoint.
+  NOT TESTED. Production DVR and 24-hour endurance are DEFERRED.
 
 ## TheTVDB and IMDb preview
 
