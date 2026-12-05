@@ -2,6 +2,24 @@
 
 The [0.2.0.17 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.17) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [previous release notes](releases/0.2.0.16.md).
 
+## TheTVDB and IMDb development checkpoint
+
+- PASS on a clean 0.2.0.18 Release build with 168 unit tests. Source
+  `d5bc48936ef28217aef05f06a37cb12146f3708e` produced the verified ZIP
+  SHA-256 `5056e9318eb55085369a683882972e3a9b847adc6f4715af8527742283e70af3`.
+- PASS in simulated TheTVDB tests for login, exact movie and series ID
+  lookups, conflicting networks, cached source attribution, credential
+  privacy and revocation between requests. Live TheTVDB credentials were
+  unavailable for an API qualification run.
+- PASS in isolated Jellyfin 12.4.0 for both settings switches and their
+  persistence after the page reload. The scheduled enrichment task used a
+  synthetic IMDb JSON Lines fixture and added the matching title's verified
+  studio and distributor credits. Disabling IMDb removed its evidence.
+  Stock Jellyfin Web also passed native guide and HLS playback across a
+  scheduled boundary.
+- The licensed IMDb production export is NOT TESTED. The catalogue still
+  serves the 0.2.0.17 production preview. See the [provider setup](metadata-provider-configuration.md).
+
 ## HLS encoder stall recovery
 
 Wholphin 1.1.2 on Fire TV reported HTTP 404 after about eight hours of
