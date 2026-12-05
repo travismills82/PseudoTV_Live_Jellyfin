@@ -197,7 +197,8 @@
               <legend>Live subtitles</legend>
               <p class="pseudotv-fields"><span class="pseudotv-field"><label for="pseudotv-live-subtitle-mode">Live subtitle mode</label>
               <select id="pseudotv-live-subtitle-mode" name="LiveSubtitleMode">
-                <option value="Off">Off</option>
+                <option value="">Use Live TV default</option>
+                <option value="Off">Off for this channel</option>
                 <option value="Default">Default or forced track</option>
                 <option value="ForcedOnly">Forced tracks only</option>
                 <option value="Preferred">Preferred track</option>
@@ -388,6 +389,8 @@
             </fieldset>
             <fieldset>
             <legend>Streaming and hardware acceleration</legend>
+            <p><label><input name="UseViewerSubtitlePreferences" type="checkbox"> Follow Jellyfin viewer subtitle preferences by default</label></p>
+            <p>For channels without an override, choose a language and mode in your Jellyfin subtitle settings, then reopen the channel. Text captions are rendered into the video.</p>
             <p><label><input name="AllowNativeRecordings" type="checkbox"> Enable administrator-owned native recordings</label></p>
             <p>Recordings require an administrator-only Jellyfin recording location under the PseudoTV data root.</p>
             <p><label>Default station graphic <select name="DefaultGraphic"></select></label></p>

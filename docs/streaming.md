@@ -21,6 +21,21 @@ profile to fit the host. Each active viewer presently receives an independent
 pipeline. Unopened reservations expire, and disconnect closes the active
 worker. See [progress](progress.md) for native and fixture timing evidence.
 
+## Live audio language
+
+Starting with 0.2.0.16, PseudoTV uses your Jellyfin profile's **Preferred
+audio language** when you tune into a channel. Open the Jellyfin Web user
+menu, select **Playback**, and choose a language. Clear **Play default audio
+track regardless of language** if the language should take precedence over
+the source's default. Save, stop the live stream and reopen the channel.
+
+Each programme is resolved against those preferences. Programmes without
+a matching track use Jellyfin's normal fallback audio selection. Native
+recordings retain the station's first audio track. The live MPEG-TS and
+HLS transports each provide one audio track, so there is no in-player
+language switch. Versions 0.2.0.14 and 0.2.0.15 use the first source track
+regardless of the viewer's profile.
+
 ## Station watermark
 
 Enable the optional badge per channel in the [channel manager](channel-manager.md).

@@ -129,7 +129,7 @@ def tune_point(lead_id):
     time.sleep(max(0, starts[0] - time.time()))
 
 
-def verify_hls(channel, user_id, token, lead_id):
+def verify_hls(channel, user_id, token, lead_id, *, expect_captions, revoke=False):
     tune_point(lead_id)
     live_id = open_channel(channel, token)
     master = f"Videos/{channel}/master.m3u8?" + urlencode({"liveStreamId": live_id})
@@ -146,20 +146,21 @@ def verify_hls(channel, user_id, token, lead_id):
         captured = root / "native-live-subtitle-fragment.mp4"
         captured.write_bytes(init_bytes + fragment_bytes)
         runs = decode_stream(captured)
-        assert runs and runs[0][0] == "Alpha" and any(runs[0][1]), runs
+        assert runs and runs[0][0] == "Alpha" and any(runs[0][1]) == expect_captions, runs
 
-        policy = api("Users/" + user_id)["Policy"]
-        policy["EnableLiveTvAccess"] = False
-        api("Users/" + user_id + "/Policy", "POST", policy, status=204)
-        for path, credentials in ((media, token), (init, token), (fragment, token), (fragment, None)):
-            try:
-                with request(path, token=credentials):
-                    raise AssertionError("Revoked subtitle-bearing HLS resource remained accessible")
-            except HTTPError as error:
-                assert error.code in (401, 403, 404)
+        if revoke:
+            policy = api("Users/" + user_id)["Policy"]
+            policy["EnableLiveTvAccess"] = False
+            api("Users/" + user_id + "/Policy", "POST", policy, status=204)
+            for path, credentials in ((media, token), (init, token), (fragment, token), (fragment, None)):
+                try:
+                    with request(path, token=credentials):
+                        raise AssertionError("Revoked subtitle-bearing HLS resource remained accessible")
+                except HTTPError as error:
+                    assert error.code in (401, 403, 404)
     finally:
         api("LiveStreams/Close?" + urlencode({"liveStreamId": live_id}), "POST", status=204)
-    wait("revoked subtitle HLS cleanup", lambda: api("PseudoTV/Diagnostics")["Hls"]["ActivePlaylists"] == 0, 15)
+    wait("subtitle HLS cleanup", lambda: api("PseudoTV/Diagnostics")["Hls"]["ActivePlaylists"] == 0, 15)
 
 
 def run():
@@ -220,7 +221,19 @@ def run():
         assert len(alpha) > 60 and all(alpha[:18]) and not any(alpha[-18:]), runs
         assert len(commercial) >= 27 and not any(commercial), runs
         assert len(beta) >= 30 and not any(beta[:5]) and any(beta[15:35]), runs
-        verify_hls(native, user_id, token, items["Subtitle Alpha"])
+
+        preferences = api("Users/Me", token=token)["Configuration"]
+        preferences.update(SubtitleLanguagePreference="eng", SubtitleMode="Always")
+        api("Users/Configuration", "POST", preferences, token=token, status=204)
+        updated = api("PseudoTV/Configuration")
+        updated["Broadcast"]["UseViewerSubtitlePreferences"] = True
+        updated["Channels"][0]["Subtitles"] = {"Mode": "Off"}
+        api("PseudoTV/Configuration", "PUT", updated)
+        verify_hls(native, user_id, token, items["Subtitle Alpha"], expect_captions=False)
+        updated = api("PseudoTV/Configuration")
+        updated["Channels"][0].pop("Subtitles")
+        api("PseudoTV/Configuration", "PUT", updated)
+        verify_hls(native, user_id, token, items["Subtitle Alpha"], expect_captions=True, revoke=True)
         wait("caption worker cleanup", lambda: api("PseudoTV/Diagnostics")["Streaming"]["FfmpegProcesses"] == 0, 15)
         directory = root / "cache/pseudotv-subtitles-v1"
         assert not list(directory.glob("caption-*.srt"))
@@ -228,7 +241,7 @@ def run():
                                   for name, frames in runs]}
         (root / "live-subtitles-result.json").write_text(json.dumps(result, indent=2) + "\n")
         print("PASS Native subtitle timing and language, filler clearing, HEVC transition, symlink exclusion, "
-              "stream ownership, captioned HLS revocation and cleanup.", flush=True)
+              "stream ownership, viewer subtitle default, explicit channel Off, captioned HLS revocation and cleanup.", flush=True)
     finally:
         if live_id:
             api("LiveStreams/Close?" + urlencode({"liveStreamId": live_id}), "POST", status=204)

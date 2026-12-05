@@ -187,6 +187,10 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         var cursor = _time.GetUtcNow();
         var transportOffset = TimeSpan.FromSeconds(1);
         var frame = TimeSpan.FromSeconds(1d / profile.FramesPerSecond);
+        var viewer = viewerId == Guid.Empty ? null : _users.GetUserById(viewerId);
+        var defaultSubtitles = profile.UseViewerSubtitlePreferences && viewerId != Guid.Empty
+            ? new LiveSubtitleSettings { Mode = LiveSubtitleMode.ViewerPreference }
+            : null;
         LiveSubtitleInput? lastSubtitle = null;
         var subtitleWriteTime = DateTime.MinValue;
         LiveSubtitleCues? cachedCues = null;
@@ -218,7 +222,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
 
             duration = TimeSpan.FromSeconds(frames / profile.FramesPerSecond);
             var input = programme?.MediaId is { } itemId
-                ? Resolve(itemId, programme.Kind == ProgrammeKind.Media ? channel.Subtitles : null, viewerId)
+                ? Resolve(itemId, programme.Kind == ProgrammeKind.Media ? channel.Subtitles ?? defaultSubtitles : null, viewer)
                 : null;
             var seek = programme?.PositionAt(cursor) ?? TimeSpan.Zero;
             var sourceId = input is not null ? programme?.MediaId : null;
@@ -428,7 +432,7 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
         }
     }
 
-    private VideoInput? Resolve(Guid itemId, LiveSubtitleSettings? subtitles, Guid viewerId)
+    private VideoInput? Resolve(Guid itemId, LiveSubtitleSettings? subtitles, User? viewer)
     {
         var item = _access.FindShared(itemId);
         if (item is not Video && item is not MediaBrowser.Controller.Entities.Audio.Audio)
@@ -445,14 +449,24 @@ public sealed class FfmpegChannelStreamFactory : IDisposable
             return null;
         }
 
+        var audioTracks = source.MediaStreams
+            .Where(track => track.Type == MediaStreamType.Audio && !track.IsExternal)
+            .OrderBy(track => track.Index)
+            .ToArray();
+        var audioOrdinal = 0;
+        if (audioTracks.Length > 1 && item is Video && viewer is not null)
+        {
+            _mediaSources.SetDefaultAudioAndSubtitleStreamIndices(item, source, viewer);
+            // Jellyfin selects by its media stream index. FFmpeg maps by the embedded audio ordinal.
+            audioOrdinal = Math.Max(0, Array.FindIndex(audioTracks, track => track.Index == source.DefaultAudioStreamIndex));
+        }
+
         var subtitle = subtitles is { Mode: not LiveSubtitleMode.Off } && item is Video
-            ? LiveSubtitleSource.Resolve(source, subtitles,
-                subtitles.Mode == LiveSubtitleMode.ViewerPreference && viewerId != Guid.Empty ? _users.GetUserById(viewerId) : null,
-                _languages)
+            ? LiveSubtitleSource.Resolve(source, subtitles, viewer, _languages, audioTracks.ElementAtOrDefault(audioOrdinal)?.Language)
             : null;
         return new VideoInput(source.Path, item is Video,
-            item is MediaBrowser.Controller.Entities.Audio.Audio || source.MediaStreams.Any(track => track.Type == MediaStreamType.Audio),
-            subtitle);
+            item is MediaBrowser.Controller.Entities.Audio.Audio || audioTracks.Length > 0,
+            subtitle, audioOrdinal);
     }
 
     private async Task<LiveSubtitleCues?> ReadSubtitle(string ffmpeg, LiveSubtitleInput subtitle, CancellationToken cancellationToken)

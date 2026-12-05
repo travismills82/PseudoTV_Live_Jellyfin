@@ -258,7 +258,7 @@ export default function (view) {
         fields.ExportLabel.value = channel.ExportRules?.Label ?? '';
         fields.HiddenExportGroups.value = (channel.ExportRules?.HiddenGroups ?? []).join('\n');
         fields.PlaylistStartNumber.value = channel.ExportRules?.PlaylistStartNumber ?? '';
-        fields.LiveSubtitleMode.value = enumValue(channel.Subtitles?.Mode, liveSubtitleModes) || 'Off';
+        fields.LiveSubtitleMode.value = enumValue(channel.Subtitles?.Mode, liveSubtitleModes);
         fields.LiveSubtitleLanguage.value = channel.Subtitles?.Language ?? '';
         fields.LiveSubtitleSdh.checked = channel.Subtitles?.PreferHearingImpaired ?? false;
         const sources = channel.Sources ?? {};
@@ -302,6 +302,7 @@ export default function (view) {
         fields.PublishProgrammeMetadata.checked = config.Broadcast.PublishProgrammeMetadata;
         fields.EnableAuthenticatedExports.checked = config.Broadcast.EnableAuthenticatedExports;
         fields.AllowNativeRecordings.checked = config.Broadcast.AllowNativeRecordings;
+        fields.UseViewerSubtitlePreferences.checked = config.Broadcast.UseViewerSubtitlePreferences ?? false;
         setGraphicOptions(fields.DefaultGraphic, config.Broadcast.DefaultGraphicWatermarkId, [['', 'No default graphic']]);
         const libraries = sourceChoices.filter(source => source.Kind === 'Library').map(source => [source.Id, source.Name]);
         options(fields.SharedLibraryIds, libraries, config.Broadcast.SharedLibraryIds);
@@ -724,7 +725,7 @@ export default function (view) {
                 OpacityPercent: Number(fields.WatermarkOpacity.value), SizePercent: Number(fields.WatermarkSize.value)
             },
             GraphicWatermark: fields.GraphicEnabled.checked || editing.GraphicWatermark ? readGraphic() : undefined,
-            Subtitles: fields.LiveSubtitleMode.value === 'Off' ? undefined : {
+            Subtitles: fields.LiveSubtitleMode.value === '' ? undefined : {
                 Mode: fields.LiveSubtitleMode.value, Language: fields.LiveSubtitleLanguage.value.trim() || undefined,
                 PreferHearingImpaired: fields.LiveSubtitleSdh.checked
             },
@@ -783,6 +784,9 @@ export default function (view) {
             broadcast.PublishProgrammeMetadata = fields.PublishProgrammeMetadata.checked;
             broadcast.EnableAuthenticatedExports = fields.EnableAuthenticatedExports.checked;
             broadcast.AllowNativeRecordings = fields.AllowNativeRecordings.checked;
+            if (fields.UseViewerSubtitlePreferences.checked !== (config.Broadcast.UseViewerSubtitlePreferences ?? false)) {
+                broadcast.UseViewerSubtitlePreferences = fields.UseViewerSubtitlePreferences.checked;
+            }
             broadcast.DefaultGraphicWatermarkId = fields.DefaultGraphic.value || undefined;
             broadcast.SharedLibraryIds = selection(fields.SharedLibraryIds);
             broadcast.HardwareAcceleration = fields.HardwareAcceleration.value;

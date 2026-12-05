@@ -14,7 +14,8 @@ internal static class LiveSubtitleSource
     private const long MaximumSidecarBytes = 4 * 1024 * 1024;
 
     internal static LiveSubtitleInput? Resolve(
-        MediaSourceInfo media, LiveSubtitleSettings settings, User? viewer, ILocalizationManager languages)
+        MediaSourceInfo media, LiveSubtitleSettings settings, User? viewer, ILocalizationManager languages,
+        string? selectedAudioLanguage)
     {
         var streams = media.MediaStreams;
         var mode = settings.Mode == LiveSubtitleMode.ViewerPreference
@@ -36,8 +37,7 @@ internal static class LiveSubtitleSource
             : settings.Language);
         if (settings.Mode == LiveSubtitleMode.ViewerPreference && viewer?.SubtitleMode == SubtitlePlaybackMode.Smart
             && preferred is not null
-            && string.Equals(preferred, Normalize(streams.FirstOrDefault(track => track.Type == MediaStreamType.Audio && !track.IsExternal)?.Language),
-                StringComparison.OrdinalIgnoreCase))
+            && string.Equals(preferred, Normalize(selectedAudioLanguage), StringComparison.OrdinalIgnoreCase))
         {
             mode = LiveSubtitleMode.ForcedOnly;
         }

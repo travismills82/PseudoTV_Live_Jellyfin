@@ -6,7 +6,7 @@ using PseudoTV.Core;
 
 namespace Jellyfin.Plugin.PseudoTV.Streaming;
 
-internal sealed record VideoInput(string Path, bool HasVideo, bool HasAudio, LiveSubtitleInput? Subtitle = null);
+internal sealed record VideoInput(string Path, bool HasVideo, bool HasAudio, LiveSubtitleInput? Subtitle = null, int AudioStreamOrdinal = 0);
 
 internal sealed record LiveSubtitleInput(string FilePath, int Index, string? SidecarFormat);
 
@@ -71,7 +71,9 @@ internal static class FfmpegArguments
         }
 
         var video = input is { HasVideo: false } ? "1:v:0" : "0:v:0";
-        var audio = input is { HasAudio: true } ? "0:a:0" : input is { HasVideo: false } ? "2:a:0" : "1:a:0";
+        var audio = input is { HasAudio: true }
+            ? FormattableString.Invariant($"0:a:{input.AudioStreamOrdinal}")
+            : input is { HasVideo: false } ? "2:a:0" : "1:a:0";
         if (graphic is null)
         {
             if (subtitleFilter is not null)

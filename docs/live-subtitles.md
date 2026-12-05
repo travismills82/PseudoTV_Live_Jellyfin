@@ -1,14 +1,33 @@
 # Live subtitles
 
-In the channel editor, choose a Live subtitle mode. The default is **Off**.
+PseudoTV can render text captions into the live video. Selectable subtitles in
+the player are unavailable on a PseudoTV channel.
+
+To enable your Jellyfin subtitle preferences across the lineup, open the PseudoTV
+**Settings** panel. Under **Streaming and hardware acceleration**, enable
+**Follow Jellyfin viewer subtitle preferences by default** and save. This setting
+is off by default. In your Jellyfin profile's **Subtitles** settings, select your
+preferred language and **Always play subtitles**, then reopen the channel. You
+can choose a different mode there if you want only forced captions or automatic
+selection. The lineup default applies only to scheduled video for an authenticated
+viewer. A channel's explicit subtitle setting takes precedence. New recordings
+use the channel's own subtitle mode.
+
+On versions 0.2.0.14 and 0.2.0.15, go to **Channels → Edit → Live subtitles** on
+each channel you want to change. Set **Follow Jellyfin viewer preferences**, or
+choose **Preferred track** and a subtitle language for everyone watching that
+channel. Save the channel and reopen its stream.
+
+## Channel settings
 
 | Mode | Selection |
 |---|---|
-| Off | Keep the existing video and audio output. |
+| Use Live TV default | Follow the broadcast option above. |
+| Off for this channel | Disable captions for all viewers and new recordings on the channel. |
 | Default or forced track | Choose a forced track before a default track. |
 | Forced tracks only | Choose a track marked forced. |
 | Preferred track | Choose an eligible text track even without a default flag. |
-| Follow Jellyfin viewer preferences | Use the current viewer's preferred subtitle language and subtitle mode. Smart mode chooses forced captions only when the first source audio track matches the preferred language. The background recorder uses the channel language and the default-or-forced rule in this mode. |
+| Follow Jellyfin viewer preferences | Use the current viewer's preferred subtitle language and subtitle mode. Smart mode chooses forced captions only when the selected audio track matches the preferred subtitle language. The background recorder uses the channel language and the default-or-forced rule in this mode. |
 
 Set a language such as `en`, `fra` or `pt-BR` to match eligible tracks in that
 language. Leave it empty to let any language qualify. Language aliases and
@@ -74,6 +93,7 @@ With the plugin installed in an isolated test server, run
 `scripts/test-live-subtitles.sh` to decode a live mid-programme tune, the next
 commercial and the following HEVC source with a different selected caption.
 The fixture also checks invalid configuration, native reservation ownership,
-symlink sidecar exclusion, stale HLS authorization after permission revocation,
-and FFmpeg and caption-file cleanup. Physical Android
-playback of the exact release package is a separate qualification gate.
+symlink sidecar exclusion, the viewer subtitle default, per-channel Off,
+stale HLS authorization after permission revocation, and FFmpeg and caption-file
+cleanup. Physical Android playback of the exact release package is a separate
+qualification gate.

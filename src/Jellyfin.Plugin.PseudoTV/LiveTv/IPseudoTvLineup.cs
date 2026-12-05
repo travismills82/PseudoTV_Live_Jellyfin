@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Jellyfin.Plugin.PseudoTV.Streaming;
 using PseudoTV.Core;
 
@@ -21,6 +22,8 @@ public sealed record NativeTvOptions
     public bool PublishProgrammeMetadata { get; init; }
     public bool EnableAuthenticatedExports { get; init; }
     public bool AllowNativeRecordings { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseViewerSubtitlePreferences { get; init; }
     public Guid? DefaultGraphicWatermarkId { get; init; }
     public HlsCacheOptions Hls { get; init; } = new();
     public int Width { get; init; } = 1280;

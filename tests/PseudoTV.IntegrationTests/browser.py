@@ -63,6 +63,7 @@ with sync_playwright() as playwright:
     expect(settings_panel.locator('[name="AutomaticAdditionsPerRefresh"]')).to_have_value("25")
     expect(settings_panel.locator('[name="RefreshFutureProgrammingOnLibraryChange"]')).to_be_checked()
     expect(settings_panel.locator('[name="PublishGuideOnLineupRefresh"]')).to_be_checked()
+    expect(settings_panel.get_by_label("Follow Jellyfin viewer subtitle preferences by default")).not_to_be_checked()
     assert "Genres" in settings_panel.locator('[name="IncludedCategories"]').evaluate(
         "field => [...field.selectedOptions].map(option => option.value)"
     )
@@ -103,6 +104,7 @@ with sync_playwright() as playwright:
     editor = dashboard.locator("[data-channel-form]")
     editor.get_by_label("Name", exact=True).fill("Browser fixture channel")
     editor.get_by_label("Number", exact=True).fill("877")
+    expect(editor.get_by_label("Live subtitle mode", exact=True)).to_have_value("")
     editor.get_by_label("Live subtitle mode", exact=True).select_option("Preferred")
     editor.get_by_label("Subtitle language", exact=True).fill("en")
     editor.get_by_label("Prefer hearing-impaired captions").check()
