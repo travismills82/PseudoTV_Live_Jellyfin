@@ -1,6 +1,32 @@
 # Development progress
 
-The [0.2.0.19 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.19) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.19.md).
+The [0.2.0.20 public production preview](https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/tag/v0.2.0.20) targets Jellyfin 12.4.0 on .NET 10. See [catalogue installation](installation.md) and the [release notes](releases/0.2.0.20.md).
+
+## Public catalogue reset
+
+- The new catalogue baseline builds the latest prior main commit with a
+  version increment for existing installations. Tagged source
+  `d11869264fb38f394d57faf30c0dd7dd0b8cf272`. Jellyfin ABI
+  `12.4.0.0` and the permanent plugin GUID are retained.
+- PASS for 169 unit tests, assembly identity, dependency audit and
+  byte-identical local and hosted ZIPs and SBOMs. SHA-256
+  `bf9db2dafd1e122db3cba56c58aff8ec592f7cce5f2858d800190654c6a2d3c8`.
+  [Build and draft](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47558528235) ·
+  [Dependency audit](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47558481721)
+- PASS in isolated Jellyfin 12.4.0 for channel limits, native guide
+  windows, artwork and authorized metadata, imports, Autotune,
+  XMLTV exports and stock Web playback across a programme boundary.
+  With 13 synthetic stations, a repeat native refresh took 11.64 seconds
+  at seven days and 6.04 seconds at three days.
+- PASS in a staged catalogue for upgrade from 0.2.0.19, plugin removal
+  and rollback, with the saved channel definitions and settings preserved.
+- PASS for all 20 synthetic benchmark scenarios. With 100,000 items and
+  500 channels, initial scheduling took 396.5 ms and the two-hour
+  extension took 118.0 ms.
+- PASS for hosted build, unit tests and native integration.
+  [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47558481678)
+- Production installation and physical Android playback on this version
+  are NOT TESTED. Production DVR and 24-hour endurance are DEFERRED.
 
 ## Automatic channel limit and native guide window
 

@@ -8,44 +8,12 @@
     "category": "Live TV",
     "versions": [
       {
-        "version": "0.2.0.19",
+        "version": "0.2.0.20",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.19/PseudoTV.Live.Jellyfin-0.2.0.19.zip",
-        "checksum": "85e3ad55cd870cca018513d57723f135",
-        "timestamp": "2026-12-05T18:55:20+00:00",
-        "changelog": "Applies a lower automatic channel limit to existing stations without deleting their settings. Adds an adjustable native guide window that defaults to three days for faster refreshes."
-      },
-      {
-        "version": "0.2.0.18",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.18/PseudoTV.Live.Jellyfin-0.2.0.18.zip",
-        "checksum": "f793858d0a339b0a6660dd77b0e7246f",
-        "timestamp": "2026-12-05T17:18:09+00:00",
-        "changelog": "Adds optional TheTVDB v4 network and movie company enrichment and licensed local IMDb production and distributor credits. Both providers default to off."
-      },
-      {
-        "version": "0.2.0.17",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.17/PseudoTV.Live.Jellyfin-0.2.0.17.zip",
-        "checksum": "78b234569ed2aa7259980d58f878c956",
-        "timestamp": "2026-12-05T16:36:58+00:00",
-        "changelog": "A stalled programme encoder now gives way to a station slate while the existing HLS playlist stays open. Encoder stalls and HLS muxer timeouts have distinct diagnostics."
-      },
-      {
-        "version": "0.2.0.16",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.16/PseudoTV.Live.Jellyfin-0.2.0.16.zip",
-        "checksum": "28ca4946101ae36bc7cdee7dc12279c0",
-        "timestamp": "2026-12-05T02:09:45+00:00",
-        "changelog": "Live TV now follows each viewer's Jellyfin audio language preference when tuning. Adds an optional lineup default for viewer subtitle settings, with individual channel overrides. Documents recovery from an old guide time on Android TV and Fire TV."
-      },
-      {
-        "version": "0.2.0.15",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.15/PseudoTV.Live.Jellyfin-0.2.0.15.zip",
-        "checksum": "87f5112ef7e5944fd582a4d8bef877e8",
-        "timestamp": "2026-12-03T02:19:13+00:00",
-        "changelog": "Initial public production preview for Jellyfin 12.4.0. Adds native Live TV, verified network and streaming-service stations, Autotune, optional presentation controls, and Kodi migration. This version keeps provider metadata caches owner-only and reports software fallback across programme transitions."
+        "sourceUrl": "https://github.com/travismills82/PseudoTV_Live_Jellyfin/releases/download/v0.2.0.20/PseudoTV.Live.Jellyfin-0.2.0.20.zip",
+        "checksum": "949e1343acfb4eaba972a6a399652b72",
+        "timestamp": "2026-12-05T19:25:48+00:00",
+        "changelog": "First release in the reset public catalogue. Includes the latest native channel, Autotune and guide refresh improvements. Upgrades from 0.2.0.19 preserve the existing lineup."
       }
     ],
     "imageUrl": "https://raw.githubusercontent.com/travismills82/PseudoTV_Live_Jellyfin/main/assets/pseudotv-catalogue.png"
