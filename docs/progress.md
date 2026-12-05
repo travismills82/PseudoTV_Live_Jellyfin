@@ -23,6 +23,18 @@ The [0.2.0.19 public production preview](https://github.com/travismills82/Pseudo
   the saved lineup.
 - PASS for hosted build, unit tests and native integration, including the
   automatic limit and guide regression. [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47555116634)
+- PASS for the public prerelease ZIP, SHA-256, Jellyfin archive checksum
+  and SBOM. The public files match the qualified local build and the
+  release tag resolves to the tested source. [Draft-release workflow](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47556395183)
+- PASS for a clean install from the public catalogue on isolated Jellyfin
+  12.4.0, including Autotune, the native guide, stock Web playback across
+  a programme boundary and plugin removal with Jellyfin libraries intact.
+  The stock **Update Plugins** task also upgraded an existing 0.2.0.18
+  fixture and preserved all four channel definitions and its settings.
+  Both instances loaded assemblies matching the public ZIP.
+- The 0.2.0.16 through 0.2.0.18 GitHub release ZIP URLs returned HTTP 404
+  during this publication. The upgrade test started with the preserved
+  0.2.0.18 installation.
 - The native import defaults to three days. The 14-day PseudoTV schedule
   and XMLTV horizon are independently configurable. [Native guide measurements](performance-report.md#native-guide-refresh-window-02019)
 - Production and physical Android runtime qualification for 0.2.0.19 are
