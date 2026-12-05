@@ -25,6 +25,15 @@ The [0.2.0.20 public production preview](https://github.com/travismills82/Pseudo
   extension took 118.0 ms.
 - PASS for hosted build, unit tests and native integration.
   [Hosted CI](https://github.com/travismills82/PseudoTV_Live_Jellyfin/actions/runs/47558481678)
+- PASS for the single-entry public catalogue, including clean
+  installation, native guide, Web playback across a programme boundary,
+  and removal with library data intact. Jellyfin's built-in updater
+  upgraded 0.2.0.19 and preserved the four saved channel definitions
+  and configuration. Installed assemblies matched the public ZIP.
+- The public catalogue and GitHub Releases list each contain only
+  0.2.0.20. The retired 0.2.0.15 and 0.2.0.19 release records were
+  removed after verifying local backups of the historical assets,
+  original release metadata and catalogue. Git source tags were preserved.
 - Production installation and physical Android playback on this version
   are NOT TESTED. Production DVR and 24-hour endurance are DEFERRED.
 
